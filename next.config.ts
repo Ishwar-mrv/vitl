@@ -1,0 +1,160 @@
+import type { NextConfig } from "next";
+import dns from "node:dns";
+
+if (typeof dns.setDefaultResultOrder === "function") {
+  dns.setDefaultResultOrder("ipv4first");
+}
+const withPWA = require('next-pwa')({
+  dest: 'public',
+  disable: process.env.NODE_ENV === 'development',
+  register: false,
+  skipWaiting: true,
+  importScripts: ['/sw-push.js'],
+  fallbacks: {
+    document: '/offline', // Fallback to /offline page when network fails
+  },
+  runtimeCaching: [
+    {
+      urlPattern: /^https:\/\/res\.cloudinary\.com\/.*/i,
+      handler: 'CacheFirst',
+      options: {
+        cacheName: 'cloudinary-images',
+        expiration: {
+          maxEntries: 200,
+          maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
+        },
+        cacheableResponse: {
+          statuses: [0, 200]
+        }
+      }
+    },
+    {
+      urlPattern: /^https:\/\/.*\.supabase\.co\/storage\/v1\/object\/public\/.*/i,
+      handler: 'CacheFirst',
+      options: {
+        cacheName: 'supabase-storage',
+        expiration: {
+          maxEntries: 100,
+          maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
+        },
+        cacheableResponse: {
+          statuses: [0, 200]
+        }
+      }
+    },
+    {
+      urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
+      handler: 'CacheFirst',
+      options: {
+        cacheName: 'google-fonts',
+        expiration: {
+          maxEntries: 20,
+          maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
+        }
+      }
+    },
+    {
+      urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|avif|pdf)$/i,
+      handler: 'CacheFirst',
+      options: {
+        cacheName: 'static-assets',
+        expiration: {
+          maxEntries: 100,
+          maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
+        }
+      }
+    },
+    {
+      // Exclude authentication, session and logout endpoints from Workbox caching
+      urlPattern: /^https?:\/\/[^/]+\/api\/(?:auth|logout)(?:\/.*)?$/i,
+      handler: 'NetworkOnly',
+      options: {},
+    },
+    {
+      urlPattern: /\/api\/.*$/i,
+      handler: 'NetworkFirst',
+      options: {
+        cacheName: 'api-responses',
+        networkTimeoutSeconds: 3,
+        expiration: {
+          maxEntries: 100,
+          maxAgeSeconds: 60 * 60 * 24 // 24 hours
+        },
+        cacheableResponse: {
+          statuses: [0, 200]
+        },
+        backgroundSync: {
+          name: 'api-sync',
+          options: {
+            maxRetentionTime: 60 * 60 * 24 // 24 hours
+          }
+        }
+      }
+    },
+    {
+      // RSC Payload Caching: Must come BEFORE app-pages to intercept App Router RSC streams
+      urlPattern: ({ request, url }: any) => {
+        return request?.headers?.get?.('RSC') === '1' || url?.searchParams?.has('_rsc');
+      },
+      handler: 'StaleWhileRevalidate',
+      options: {
+        cacheName: 'next-rsc-payloads',
+        expiration: {
+          maxEntries: 200,
+          maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
+        },
+        cacheableResponse: {
+          statuses: [0, 200]
+        }
+      }
+    },
+    {
+      // App Pages Caching: Full HTML document navigations
+      urlPattern: ({ request, url }: any) => {
+        if (url?.pathname?.startsWith('/api/')) return false;
+        if (request?.headers?.get?.('RSC') === '1' || url?.searchParams?.has('_rsc')) return false;
+        return (
+          request?.mode === 'navigate' ||
+          request?.destination === 'document' ||
+          /^\/(?:dashboard|courses|lessons|curriculum|materials|tests|attendance|fees|calendar|certificates|settings|notifications|profile|offline|login)?$/i.test(url?.pathname || '')
+        );
+      },
+      handler: 'NetworkFirst',
+      options: {
+        cacheName: 'app-pages',
+        networkTimeoutSeconds: 3,
+        expiration: {
+          maxEntries: 100,
+          maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
+        },
+        cacheableResponse: {
+          statuses: [0, 200]
+        }
+      }
+    }
+  ]
+});
+
+
+const nextConfig: NextConfig = {
+  devIndicators: false,
+  images: {
+    formats: ['image/avif', 'image/webp'],
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'res.cloudinary.com',
+        port: '',
+        pathname: '/**',
+      },
+    ],
+  },
+  compiler: {
+    removeConsole: process.env.NODE_ENV === 'production',
+  },
+  // Explicitly set empty turbopack config to silence warnings in Next.js 16
+  // while we force Webpack mode for PWA support.
+  turbopack: {},
+};
+
+export default withPWA(nextConfig);

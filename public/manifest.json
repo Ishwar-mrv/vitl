@@ -1,0 +1,59 @@
+{
+  "id": "com.visionitinstitute.learn",
+  "name": "Vision Learn",
+  "short_name": "VisionLearn",
+  "description": "Premium Learning Management System for Vision IT Computer Institute students. Access courses, attendance, and tests offline.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "lang": "en-US",
+  "dir": "ltr",
+  "icons": [
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "My Courses",
+      "url": "/courses",
+      "description": "View and manage your enrolled courses"
+    },
+    {
+      "name": "Attendance",
+      "url": "/attendance",
+      "description": "Track your daily institute attendance"
+    },
+    {
+      "name": "My Fees",
+      "url": "/fees",
+      "description": "Check fees breakdown and receipts"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/desktop.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Desktop Dashboard"
+    },
+    {
+      "src": "/screenshots/mobile.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "label": "Mobile Dashboard"
+    }
+  ],
+  "categories": [
+    "education",
+    "productivity"
+  ],
+  "prefer_related_applications": false
+}
