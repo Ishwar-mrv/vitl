@@ -71,41 +71,53 @@ async function CurriculumContent({
 
   const activeBatch = selectedEnrollment?.batch || student?.batch;
 
-  // 2. Fetch Course, Modules, Progress, Schedules, Tests, Materials, Batches, Chapters, and Assignments in parallel
+  // 2. Slim Initial Load: Fetch ONLY Course shell, Units (Modules) names + lesson IDs for progress, User Progress, Schedules, and Batches
+  // Chapters, Lesson lists, Full Lesson content, Tests, Materials, and Assignments are lazy-loaded & cached on demand!
   const [
     courseRes,
-    modulesRes, 
-    progressRes, 
-    schedulesRes, 
-    testsRes, 
-    materialsRes, 
-    batchesRes, 
-    chaptersRes,
-    assignmentsRes,
-    submissionsRes
+    modulesRes,
+    progressRes,
+    schedulesRes,
+    batchesRes,
   ] = await Promise.all([
-    supabase.from("courses").select("*").eq("id", courseId).single(),
-    supabase.from("lms_modules").select(`id, title, order_index, lessons (*)`).eq("course_id", courseId).order("order_index"),
-    supabase.from("user_progress").select("lesson_id").eq("user_id", userId).eq("completed", true),
-    supabase.from("schedules").select("title, batch, type, date, start_time").eq("course_id", courseId),
-    supabase.from("tests").select("*").eq("course_id", courseId).eq("is_published", true),
-    supabase.from("materials").select("*").eq("course_id", courseId).eq("is_published", true),
-    supabase.from("batches").select("*").eq("course_id", courseId),
-    supabase.from("lms_chapters").select("*").order("order_index"),
-    supabase.from("assignments").select("id").eq("course_id", courseId),
-    supabase.from("submissions").select("assignment_id").eq("student_id", userId)
+    supabase
+      .from("courses")
+      .select("id, title, course_code, duration, learning_format, description, key_features")
+      .eq("id", courseId)
+      .single(),
+    supabase
+      .from("lms_modules")
+      .select("id, course_id, title, order_index, batches, lessons(id)")
+      .eq("course_id", courseId)
+      .order("order_index"),
+    supabase
+      .from("user_progress")
+      .select("lesson_id")
+      .eq("user_id", userId)
+      .eq("completed", true),
+    supabase
+      .from("schedules")
+      .select("title, batch, type, date, start_time")
+      .eq("course_id", courseId),
+    supabase
+      .from("batches")
+      .select("id, title, timing, course_id")
+      .eq("course_id", courseId),
   ]);
 
   const courseData = courseRes.data;
-  const modulesData = modulesRes.data || [];
+  const modulesData = (modulesRes.data || []).map((m: any) => ({
+    id: m.id,
+    course_id: m.course_id,
+    title: m.title,
+    order_index: m.order_index,
+    batches: m.batches,
+    lesson_ids: (m.lessons || []).map((l: any) => l.id),
+    lessons: [], // Lazy-loaded per unit/chapter on demand
+  }));
   const initialProgress = progressRes.data?.map(p => p.lesson_id) || [];
   const rawSchedules = schedulesRes.data || [];
-  const testsData = testsRes.data || [];
-  const materialsData = materialsRes.data || [];
   const batchesData = batchesRes.data || [];
-  const chaptersData = chaptersRes.data || [];
-  const assignmentsCount = assignmentsRes.data?.length || 0;
-  const completedAssignmentsCount = submissionsRes.data?.length || 0;
 
   // Filter schedules in JS
   const normalizedActiveBatch = activeBatch?.trim().toLowerCase();
@@ -115,14 +127,6 @@ async function CurriculumContent({
     return batchMatch;
   });
 
-  // Resolve activeBatchId from batchesData
-  const activeBatchLower = activeBatch?.trim().toLowerCase();
-  const activeBatchMatch = batchesData.find((b: any) => {
-    const title = b.title?.trim().toLowerCase();
-    return title && (title.includes(activeBatchLower) || activeBatchLower.includes(title));
-  });
-  const activeBatchId = activeBatchMatch?.id || null;
-
   return (
     <CurriculumClient 
       initialModules={modulesData} 
@@ -130,15 +134,16 @@ async function CurriculumContent({
       studentId={userId} 
       initialSchedules={scheduledItems}
       initialAllSchedules={rawSchedules}
-      initialTests={testsData}
-      initialMaterials={materialsData}
+      initialTests={[]}
+      initialMaterials={[]}
       initialBatch={activeBatch}
       initialCourseId={courseId}
       availableBatches={batchesData}
-      initialChapters={chaptersData}
+      initialChapters={[]}
       courseInfo={courseData}
-      assignmentsCount={assignmentsCount}
-      completedAssignmentsCount={completedAssignmentsCount}
+      assignmentsCount={0}
+      completedAssignmentsCount={0}
+      lazyMode={true}
     />
   );
 }

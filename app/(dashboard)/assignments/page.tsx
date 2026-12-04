@@ -153,7 +153,6 @@ export default async function AssignmentsPage() {
     <div className="max-w-4xl mx-auto space-y-4 animate-in fade-in duration-200">
       <ScreenHeader
         title="Active Projects"
-        subtitle="Manage tasks, assignments & deliverables"
         backHref="/dashboard"
         rightSlot={
           <span className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2.5 py-1 rounded-full shrink-0">

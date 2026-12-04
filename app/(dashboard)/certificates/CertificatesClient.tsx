@@ -265,25 +265,28 @@ export default function CertificatesClient({
       </div>
 
       {/* 2. Hero Banner (Desktop) */}
-      <div className="hidden sm:flex bg-gradient-to-r from-blue-50/70 via-indigo-50/50 to-purple-50/40 rounded-2xl border border-blue-100/70 p-5 items-center justify-between gap-4 relative overflow-hidden shadow-2xs">
+      <div className="hidden sm:flex bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-5 items-center justify-between gap-4 relative overflow-hidden">
         <div className="flex items-center gap-3.5 z-10 min-w-0">
-          <div className="w-13 h-13 rounded-2xl bg-blue-100/90 border border-blue-200/80 text-blue-600 flex items-center justify-center shrink-0 shadow-2xs">
+          <div
+            className="w-12 h-12 rounded-xl border border-[var(--border)] flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)",
+              color: "#60A5FA",
+            }}
+          >
             <Award size={24} className="stroke-[1.9]" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-xl font-bold text-slate-900 leading-tight">
+            <h2 className="text-lg font-bold text-[var(--text)] leading-tight">
               My Verified Certificates
             </h2>
-            <p className="text-xs text-slate-600 mt-0.5 font-normal truncate">
-              Earn accredited certificates by completing courses and passing test evaluations
-            </p>
-            <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-slate-600 font-medium">
-              <span className="inline-flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-md border border-blue-100">
-                <ShieldCheck size={12} className="text-blue-600" />
+            <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-[var(--text-muted)] font-medium">
+              <span className="inline-flex items-center gap-1.5 bg-[var(--surface-2)] px-2.5 py-0.5 rounded-md border border-[var(--border)]">
+                <ShieldCheck size={12} className="text-[#60A5FA]" />
                 Verified Credentials
               </span>
-              <span className="inline-flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-md border border-blue-100">
-                <Download size={12} className="text-blue-600" />
+              <span className="inline-flex items-center gap-1.5 bg-[var(--surface-2)] px-2.5 py-0.5 rounded-md border border-[var(--border)]">
+                <Download size={12} className="text-[#60A5FA]" />
                 Instant PDF Export
               </span>
             </div>
@@ -291,9 +294,9 @@ export default function CertificatesClient({
         </div>
 
         {/* Right Graphic */}
-        <div className="flex items-center pr-2 shrink-0 opacity-90">
-          <div className="w-12 h-12 rounded-2xl bg-white/80 border border-blue-100 flex items-center justify-center text-blue-600 shadow-2xs">
-            <Sparkles size={24} />
+        <div className="flex items-center pr-1 shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-[#60A5FA]">
+            <Sparkles size={22} />
           </div>
         </div>
       </div>
@@ -470,7 +473,6 @@ export default function CertificatesClient({
                   </div>
                   <p className="text-xs text-slate-600 font-medium truncate">
                     <span>{formatTitleCase(cert.subtitle)}</span>
-                    <span className="hidden sm:inline"> • {cert.description}</span>
                   </p>
                   <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-1.5 text-xs text-slate-600">
                     <span className="font-mono text-xs text-slate-600 max-w-[140px] sm:max-w-none truncate">#{cert.certCode}</span>

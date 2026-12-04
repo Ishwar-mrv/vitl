@@ -2,7 +2,7 @@ import { FileText, BookOpen, Clock } from "lucide-react";
 
 export default function MaterialsLoading() {
   return (
-    <div className="space-y-8 animate-pulse">
+    <div className="space-y-8 skeleton-wave">
       {/* Course Filter Skeleton */}
       <div className="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-hide">
         {[1, 2, 3, 4, 5].map((i) => (

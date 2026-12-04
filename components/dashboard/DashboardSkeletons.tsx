@@ -10,7 +10,7 @@ import {
 
 export function HeaderSkeleton() {
   return (
-    <section className="flex flex-col md:flex-row md:items-center justify-between gap-4 animate-pulse">
+    <section className="flex flex-col md:flex-row md:items-center justify-between gap-4 skeleton-wave">
       <div>
         <div className="h-8 w-48 bg-slate-200 rounded-lg mb-2" />
         <div className="h-4 w-64 bg-slate-100 rounded-md" />
@@ -22,7 +22,7 @@ export function HeaderSkeleton() {
 
 export function StatsSkeleton() {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 animate-pulse">
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 skeleton-wave">
       {[1, 2, 3, 4].map((i) => (
         <div key={i} className="bg-slate-50/50 p-4 rounded-xl border border-slate-100 flex items-center gap-3">
           <div className="w-9 h-9 bg-slate-200 rounded-lg shrink-0" />
@@ -38,7 +38,7 @@ export function StatsSkeleton() {
 
 export function CourseCardSkeleton() {
   return (
-    <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm animate-pulse">
+    <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm skeleton-wave">
       <div className="flex flex-col md:flex-row gap-6 items-center">
         <div className="w-36 h-36 rounded-full bg-slate-100 border-4 border-slate-50 shrink-0" />
         <div className="flex-1 space-y-4 w-full">
@@ -51,7 +51,7 @@ export function CourseCardSkeleton() {
             <div className="h-6 w-24 bg-slate-50 rounded-lg border border-slate-100" />
             <div className="h-6 w-24 bg-slate-50 rounded-lg border border-slate-100" />
           </div>
-          <div className="h-11 w-44 bg-slate-900/10 rounded-xl" />
+          <div className="h-11 w-44 bg-slate-200 rounded-xl" />
         </div>
       </div>
     </div>
@@ -60,7 +60,7 @@ export function CourseCardSkeleton() {
 
 export function ProfileSkeleton() {
   return (
-    <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4 animate-pulse">
+    <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4 skeleton-wave">
       <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-100">
         <div className="w-11 h-11 bg-slate-200 rounded-xl" />
         <div className="space-y-1">
@@ -79,7 +79,7 @@ export function ProfileSkeleton() {
 
 export function NextLessonSkeleton() {
   return (
-    <div className="bg-slate-100 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-6 animate-pulse">
+    <div className="bg-slate-100 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-6 skeleton-wave">
       <div className="flex items-center gap-4 w-full">
         <div className="w-12 h-12 bg-slate-200 rounded-xl shrink-0" />
         <div className="space-y-2 flex-1">
@@ -94,7 +94,7 @@ export function NextLessonSkeleton() {
 
 export function QuickLinksSkeleton() {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 animate-pulse">
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 skeleton-wave">
       {[1, 2, 3, 4].map((i) => (
         <div key={i} className="h-16 bg-white rounded-xl border border-slate-100" />
       ))}
@@ -104,7 +104,7 @@ export function QuickLinksSkeleton() {
 
 export function CurriculumSkeleton() {
   return (
-    <div className="max-w-4xl mx-auto space-y-3 pb-20 animate-pulse">
+    <div className="max-w-4xl mx-auto space-y-3 pb-20 skeleton-wave">
       {/* Course Header Skeleton */}
       <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-2xs space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -149,7 +149,7 @@ export function CurriculumSkeleton() {
 
 export function AttendanceSkeleton() {
   return (
-    <div className="space-y-3.5 animate-pulse">
+    <div className="space-y-3.5 skeleton-wave">
       {/* Compact Overview Card Skeleton */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs space-y-3">
         <div className="flex items-center justify-between">
@@ -200,7 +200,7 @@ export function AttendanceSkeleton() {
 
 export function ProfilePageSkeleton() {
   return (
-    <div className="max-w-4xl space-y-4 pb-10 animate-pulse">
+    <div className="max-w-4xl space-y-4 pb-10 skeleton-wave">
       {/* Header Skeleton */}
       <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
         <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-200" />
@@ -250,7 +250,7 @@ export function ProfilePageSkeleton() {
 
 export function CalendarSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse">
+    <div className="space-y-6 skeleton-wave">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Calendar Grid Skeleton */}
         <div className="lg:col-span-2 bg-white rounded-[2.5rem] border border-slate-100 p-8 shadow-sm space-y-6">
@@ -295,7 +295,7 @@ export function CalendarSkeleton() {
 
 export default function DashboardLoadingSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Loading dashboard">
+    <div className="space-y-6 skeleton-wave" aria-busy="true" aria-label="Loading dashboard">
       {/* Welcome Banner Skeleton */}
       <div
         className="rounded-[14px] border p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6"

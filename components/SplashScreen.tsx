@@ -65,10 +65,10 @@ export function SplashScreen() {
     <div
       id="vision-learn-splash"
       aria-hidden="true"
-      className={`fixed inset-0 z-[99999] flex flex-col items-center justify-between py-12 px-6 select-none bg-white overflow-hidden transition-all duration-400 ease-out ${
+      className={`fixed inset-0 z-[99999] flex flex-col items-center justify-between py-12 px-6 select-none overflow-hidden transition-all duration-400 ease-out ${
         isFading ? "opacity-0 scale-[1.02] pointer-events-none" : "opacity-100 scale-100"
       }`}
-      style={{ backgroundColor: "#ffffff" }}
+      style={{ backgroundColor: "var(--bg)", color: "var(--text)" }}
     >
       {/* ── Background Floating Study-Related Icons ── */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
@@ -132,9 +132,11 @@ export function SplashScreen() {
           <FileText size={32} className="sm:w-9 sm:h-9" />
         </div>
 
-        {/* Subtle Ambient Radial Gradients */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-gradient-to-tr from-indigo-100/40 via-sky-100/30 to-transparent blur-3xl" />
-        <div className="absolute bottom-1/4 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-gradient-to-br from-violet-100/30 via-indigo-50/20 to-transparent blur-3xl" />
+        {/* Subtle Ambient Radial Glow */}
+        <div
+          className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full blur-3xl"
+          style={{ backgroundColor: "color-mix(in srgb, var(--primary) 16%, transparent)" }}
+        />
       </div>
 
       {/* Top spacer to balance vertical layout */}
@@ -143,44 +145,44 @@ export function SplashScreen() {
       {/* ── Center Hero Section: App Icon + Branding ── */}
       <div className="relative z-10 flex flex-col items-center justify-center animate-splash-pop">
         {/* Soft Glowing Aura */}
-        <div className="absolute w-44 h-44 rounded-full bg-indigo-500/10 blur-2xl animate-pulse pointer-events-none" />
+        <div
+          className="absolute w-44 h-44 rounded-full blur-2xl animate-pulse pointer-events-none"
+          style={{ backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)" }}
+        />
 
         {/* App Squircle Icon Container */}
-        <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white p-3 shadow-2xl shadow-indigo-600/15 border border-slate-100/90 flex items-center justify-center overflow-hidden animate-splash-pulse">
+        <div
+          className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-3xl p-2 shadow-xl border border-[var(--border)] flex items-center justify-center overflow-hidden animate-splash-pulse"
+          style={{ backgroundColor: "#FFFFFF" }}
+        >
           <img
             src="/icons/icon-512.png"
             alt="Vision Learn Logo"
-            className="w-full h-full object-contain drop-shadow-xs"
+            className="w-full h-full object-contain rounded-2xl"
             loading="eager"
             decoding="sync"
           />
         </div>
 
         {/* App Title */}
-        <div className="mt-5 text-center space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-none">
+        <div className="mt-5 text-center space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-black text-[var(--text)] tracking-tight leading-none">
             Vision Learn
           </h1>
-          <p className="text-[10px] sm:text-[11px] font-bold text-slate-400 tracking-[0.22em] uppercase leading-none">
-            Institute of Excellence
+          <p className="text-xs font-semibold text-[var(--text-muted)] tracking-[0.2em] uppercase leading-none">
+            Vision IT Institute
           </p>
         </div>
       </div>
 
       {/* ── Bottom Section: Progress Line & Status ── */}
-      <div className="relative z-10 w-full max-w-xs flex flex-col items-center justify-center space-y-3 pb-6">
+      <div className="relative z-10 w-full max-w-xs flex flex-col items-center justify-center pb-6">
         {/* Sleek Progress Line Bar */}
-        <div className="w-48 sm:w-56 h-1.5 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200/60 shadow-inner">
+        <div className="w-48 sm:w-56 h-1.5 bg-[var(--surface-2)] rounded-full overflow-hidden border border-[var(--border)]">
           <div
-            className="h-full bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-500 rounded-full transition-all duration-300 ease-out shadow-xs"
+            className="h-full bg-[var(--primary)] rounded-full transition-all duration-300 ease-out"
             style={{ width: `${progress}%` }}
           />
-        </div>
-
-        {/* Subtitle status label */}
-        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-400">
-          <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-ping inline-block" />
-          <span>Setting up your learning workspace...</span>
         </div>
       </div>
     </div>

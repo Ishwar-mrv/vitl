@@ -120,7 +120,6 @@ export default function StudentNotificationsClient({
     <div className="space-y-4">
       <ScreenHeader
         title="Notifications"
-        subtitle="Official messages and updates from Vision Institute"
         backHref="/dashboard"
         rightSlot={
           unreadCount > 0 ? (

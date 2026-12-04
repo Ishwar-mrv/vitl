@@ -157,9 +157,12 @@ export default function OfflinePage() {
   const attStatus = getAttendanceStatus(attendanceStats.percentage || 0);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans pb-[env(safe-area-inset-bottom)]">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-col font-sans pb-[env(safe-area-inset-bottom)]">
       {/* Top Offline Mode Header */}
-      <header className="safe-top-bar sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-2.5 sm:px-6">
+      <header
+        className="safe-top-bar sticky top-0 z-40 backdrop-blur-md border-b border-[var(--border)] px-4 py-2.5 sm:px-6"
+        style={{ backgroundColor: "color-mix(in srgb, var(--surface) 92%, transparent)" }}
+      >
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isOnline ? "bg-emerald-50 text-emerald-600 border border-emerald-200" : "bg-amber-50 text-amber-600 border border-amber-200"}`}>
@@ -227,40 +230,40 @@ export default function OfflinePage() {
         ) : (
           <>
             {/* Student Info Card */}
-            <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 text-white rounded-3xl p-4 sm:p-6 shadow-xl relative overflow-hidden flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div className="welcome-banner text-white rounded-[14px] p-4 sm:p-6 relative overflow-hidden flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div className="relative z-10 space-y-1 min-w-0">
-                <span className="text-xs font-bold text-indigo-200 bg-white/10 px-2.5 py-0.5 rounded-md inline-block">
+                <span className="text-xs font-semibold text-[#60A5FA] bg-blue-500/15 border border-blue-500/30 px-2.5 py-0.5 rounded-md inline-block">
                   Offline Learning Hub
                 </span>
                 <h2 className="text-xl sm:text-2xl font-bold tracking-tight line-clamp-2">
                   {student?.name || "Student"}
                 </h2>
-                <p className="text-xs text-indigo-200 font-medium truncate">
+                <p className="text-xs text-[var(--text-muted)] font-medium truncate">
                   {formatTitleCase(mainCourse?.title) || "Enrolled Course"} • Batch: {student?.batch || "Active"}
                 </p>
               </div>
 
               <div className="flex items-center gap-3 relative z-10 w-full sm:w-auto">
-                <div className="bg-white/10 backdrop-blur-md rounded-2xl px-4 py-2.5 border border-white/15 flex-1 sm:flex-initial text-center sm:text-right">
-                  <span className="text-xs font-bold text-indigo-200 block">Attendance</span>
+                <div className="bg-[var(--surface-2)] rounded-xl px-4 py-2.5 border border-[var(--border)] flex-1 sm:flex-initial text-center sm:text-right">
+                  <span className="text-xs font-semibold text-[var(--text-muted)] block">Attendance</span>
                   <span className="text-xl font-bold text-white">{attendanceStats.percentage}%</span>
                 </div>
-                <div className="bg-white/10 backdrop-blur-md rounded-2xl px-4 py-2.5 border border-white/15 flex-1 sm:flex-initial text-center sm:text-right">
-                  <span className="text-xs font-bold text-indigo-200 block">Modules</span>
+                <div className="bg-[var(--surface-2)] rounded-xl px-4 py-2.5 border border-[var(--border)] flex-1 sm:flex-initial text-center sm:text-right">
+                  <span className="text-xs font-semibold text-[var(--text-muted)] block">Modules</span>
                   <span className="text-xl font-bold text-white">{modules.length || 1}</span>
                 </div>
               </div>
             </div>
 
             {/* Offline Navigation Tabs */}
-            <div className="flex items-center gap-1.5 p-1.5 bg-slate-200/70 rounded-2xl overflow-x-auto scrollbar-none">
+            <div className="flex items-center gap-1.5 p-1.5 bg-[var(--surface-2)] border border-[var(--border)] rounded-2xl overflow-x-auto scrollbar-none">
               <button
                 type="button"
                 onClick={() => setActiveTab("dashboard")}
                 className={`min-h-[44px] px-4 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 ${
                   activeTab === "dashboard"
-                    ? "bg-white text-indigo-700 shadow-xs"
-                    : "text-slate-700 hover:text-slate-900"
+                    ? "bg-[var(--primary)] text-white"
+                    : "text-[var(--text-muted)] hover:text-[var(--text)]"
                 }`}
               >
                 <Sparkles size={14} /> Overview
@@ -270,8 +273,8 @@ export default function OfflinePage() {
                 onClick={() => setActiveTab("curriculum")}
                 className={`min-h-[44px] px-4 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 ${
                   activeTab === "curriculum"
-                    ? "bg-white text-indigo-700 shadow-xs"
-                    : "text-slate-700 hover:text-slate-900"
+                    ? "bg-[var(--primary)] text-white"
+                    : "text-[var(--text-muted)] hover:text-[var(--text)]"
                 }`}
               >
                 <BookOpen size={14} /> Lessons ({modules.reduce((acc: number, m: any) => acc + (m.lessons?.length || 0), 0)})
@@ -281,8 +284,8 @@ export default function OfflinePage() {
                 onClick={() => setActiveTab("attendance")}
                 className={`min-h-[44px] px-4 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 ${
                   activeTab === "attendance"
-                    ? "bg-white text-indigo-700 shadow-xs"
-                    : "text-slate-700 hover:text-slate-900"
+                    ? "bg-[var(--primary)] text-white"
+                    : "text-[var(--text-muted)] hover:text-[var(--text)]"
                 }`}
               >
                 <CheckCircle2 size={14} /> Attendance ({attendanceRecords.length})
@@ -292,8 +295,8 @@ export default function OfflinePage() {
                 onClick={() => setActiveTab("tests")}
                 className={`min-h-[44px] px-4 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 ${
                   activeTab === "tests"
-                    ? "bg-white text-indigo-700 shadow-xs"
-                    : "text-slate-700 hover:text-slate-900"
+                    ? "bg-[var(--primary)] text-white"
+                    : "text-[var(--text-muted)] hover:text-[var(--text)]"
                 }`}
               >
                 <FileText size={14} /> Tests ({savedTests.length})

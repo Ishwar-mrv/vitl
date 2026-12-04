@@ -76,7 +76,7 @@ function TypewriterText({
     <span className={className}>
       {displayText || "\u00A0"}
       {!isDone && (
-        <span className="inline-block w-[3px] h-[0.85em] bg-indigo-600 ml-1 rounded-full animate-pulse align-middle" />
+        <span className="inline-block w-[3px] h-[0.85em] bg-[var(--primary)] ml-1 rounded-full animate-pulse align-middle" />
       )}
     </span>
   );
@@ -122,16 +122,16 @@ function TypewriterHeading({
   const [part1, part2] = displayText.split("\n");
 
   return (
-    <h1 className="text-3xl sm:text-4xl font-medium text-black tracking-tight leading-tight mb-2 min-h-[5.5rem]">
+    <h1 className="text-3xl sm:text-4xl font-semibold text-[var(--text)] tracking-tight leading-tight mb-2 min-h-[5.5rem]">
       {part1 || "\u00A0"}
       {displayText.includes("\n") && (
         <>
           <br />
-          <span className="text-indigo-600 font-medium">{part2 || ""}</span>
+          <span className="text-blue-600 dark:text-[#60A5FA] font-semibold">{part2 || ""}</span>
         </>
       )}
       {!isDone && (
-        <span className="inline-block w-[3px] h-[0.85em] bg-indigo-600 ml-1 rounded-full animate-pulse align-middle" />
+        <span className="inline-block w-[3px] h-[0.85em] bg-[var(--primary)] ml-1 rounded-full animate-pulse align-middle" />
       )}
     </h1>
   );
@@ -296,7 +296,7 @@ export function WelcomeOnboarding() {
   };
 
   return (
-    <main className="relative min-h-screen w-full bg-slate-50 text-slate-800 flex flex-col justify-between overflow-x-hidden select-none">
+    <main className="relative min-h-screen w-full bg-[var(--bg)] text-[var(--text)] flex flex-col justify-between overflow-x-hidden select-none">
       {/* ─────────────────────────────────────────────────────────────
           BACKGROUND FLOATING STUDY-RELATED ICONS
       ───────────────────────────────────────────────────────────── */}
@@ -304,59 +304,65 @@ export function WelcomeOnboarding() {
         className="absolute inset-0 pointer-events-none overflow-hidden"
         aria-hidden="true"
       >
-        <div className="absolute top-10 left-6 sm:top-14 sm:left-16 text-indigo-400/25 animate-float-slow">
+        <div className="absolute top-10 left-6 sm:top-14 sm:left-16 text-blue-400/20 animate-float-slow">
           <GraduationCap className="w-10 h-10 sm:w-12 sm:h-12 -rotate-12" />
         </div>
-        <div className="absolute top-12 right-6 sm:top-16 sm:right-16 text-blue-400/25 animate-float-medium">
+        <div className="absolute top-12 right-6 sm:top-16 sm:right-16 text-blue-400/20 animate-float-medium">
           <BookOpen className="w-9 h-9 sm:w-11 sm:h-11 rotate-12" />
         </div>
-        <div className="absolute top-32 left-16 sm:top-36 sm:left-36 text-sky-400/20 animate-float-fast">
+        <div className="absolute top-32 left-16 sm:top-36 sm:left-36 text-sky-400/18 animate-float-fast">
           <Laptop className="w-7 h-7 sm:w-9 sm:h-9 -rotate-6" />
         </div>
-        <div className="absolute top-36 right-16 sm:top-40 sm:right-32 text-amber-400/30 animate-float-slow">
+        <div className="absolute top-36 right-16 sm:top-40 sm:right-32 text-amber-400/20 animate-float-slow">
           <Sparkles className="w-7 h-7 sm:w-9 sm:h-9 rotate-12" />
         </div>
-        <div className="absolute top-1/2 -translate-y-24 left-5 sm:left-14 text-violet-400/25 animate-float-medium">
+        <div className="absolute top-1/2 -translate-y-24 left-5 sm:left-14 text-indigo-400/20 animate-float-medium">
           <Brain className="w-9 h-9 sm:w-11 sm:h-11 -rotate-12" />
         </div>
-        <div className="absolute top-1/2 -translate-y-20 right-5 sm:right-14 text-amber-400/25 animate-float-slow">
+        <div className="absolute top-1/2 -translate-y-20 right-5 sm:right-14 text-amber-400/20 animate-float-slow">
           <Lightbulb className="w-8 h-8 sm:w-10 sm:h-10 rotate-6" />
         </div>
-        <div className="absolute bottom-52 left-8 sm:bottom-60 sm:left-24 text-emerald-400/25 animate-float-fast">
+        <div className="absolute bottom-52 left-8 sm:bottom-60 sm:left-24 text-emerald-400/20 animate-float-fast">
           <Pencil className="w-7 h-7 sm:w-9 sm:h-9 -rotate-45" />
         </div>
-        <div className="absolute bottom-48 right-8 sm:bottom-56 sm:right-28 text-indigo-400/25 animate-float-medium">
+        <div className="absolute bottom-48 right-8 sm:bottom-56 sm:right-28 text-blue-400/20 animate-float-medium">
           <Award className="w-9 h-9 sm:w-11 sm:h-11 rotate-12" />
         </div>
-        <div className="absolute bottom-16 left-8 sm:bottom-20 sm:left-20 text-rose-400/20 animate-float-slow">
+        <div className="absolute bottom-16 left-8 sm:bottom-20 sm:left-20 text-rose-400/18 animate-float-slow">
           <Bookmark className="w-7 h-7 sm:w-8 sm:h-8 rotate-6" />
         </div>
-        <div className="absolute bottom-16 right-8 sm:bottom-20 sm:right-20 text-sky-400/25 animate-float-fast">
+        <div className="absolute bottom-16 right-8 sm:bottom-20 sm:right-20 text-sky-400/20 animate-float-fast">
           <FileText className="w-7 h-7 sm:w-9 sm:h-9 -rotate-12" />
         </div>
 
-        {/* Soft Ambient Radial Blur */}
-        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-indigo-100/40 blur-3xl" />
+        {/* Soft Ambient Blue Glow */}
+        <div
+          className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full blur-3xl"
+          style={{ backgroundColor: "color-mix(in srgb, var(--primary) 16%, transparent)" }}
+        />
       </div>
 
       {/* ─────────────────────────────────────────────────────────────
-          1. FIRST WELCOME SCREEN (CLEAN, NO AI-SLOP, NO LOGIN BTN)
+          1. FIRST WELCOME SCREEN
       ───────────────────────────────────────────────────────────── */}
       {screen === "welcome" && (
         <div className="relative z-10 flex-1 flex flex-col justify-between p-6 sm:p-8 max-w-sm mx-auto w-full animate-in fade-in duration-300">
           <div className="pt-2 text-center">
-            <span className="text-[11px] font-semibold uppercase tracking-widest text-black">
+            <span className="text-xs font-semibold uppercase tracking-widest text-[var(--text-muted)]">
               Vision IT Institute
             </span>
           </div>
 
           <div className="flex-1 flex flex-col items-center justify-center py-6 text-center">
             <div className="relative mb-6 flex items-center justify-center">
-              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white p-3.5 shadow-xl shadow-indigo-500/10 border border-slate-100 flex items-center justify-center">
+              <div
+                className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl p-2 border border-[var(--border)] shadow-lg flex items-center justify-center overflow-hidden"
+                style={{ backgroundColor: "#FFFFFF" }}
+              >
                 <img
                   src="/icons/icon-512.png"
                   alt="Vision Learn"
-                  className="w-full h-full object-contain"
+                  className="w-full h-full object-contain rounded-2xl"
                   loading="eager"
                   decoding="sync"
                 />
@@ -380,7 +386,7 @@ export function WelcomeOnboarding() {
               <button
                 type="button"
                 onClick={() => setScreen("auth")}
-                className="w-full min-h-[52px] bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-medium text-base rounded-2xl shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                className="w-full min-h-[52px] bg-[var(--primary)] hover:bg-[var(--primary-hover)] active:scale-[0.98] text-white font-semibold text-base rounded-2xl transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
               >
                 <span>Get Started</span>
                 <ArrowRight size={18} />
@@ -388,11 +394,7 @@ export function WelcomeOnboarding() {
             </div>
           </div>
 
-          <div className="text-center pb-4">
-            <p className="text-[11px] text-black font-medium">
-              Empowering Digital Education
-            </p>
-          </div>
+          <div className="pb-4" />
         </div>
       )}
 
@@ -406,18 +408,21 @@ export function WelcomeOnboarding() {
               type="button"
               onClick={() => setScreen("welcome")}
               aria-label="Go back to welcome"
-              className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-medium text-slate-900 hover:text-indigo-600 px-2.5 -ml-2.5 rounded-xl transition-colors touch-manipulation cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text)] hover:text-[#60A5FA] hover:bg-[var(--surface-2)] px-2.5 -ml-2.5 rounded-xl transition-colors touch-manipulation cursor-pointer"
             >
               <ArrowLeft size={18} />
               <span>Back</span>
             </button>
-            <span className="text-xs font-semibold uppercase tracking-widest text-slate-800">
+            <span className="text-xs font-semibold uppercase tracking-widest text-[var(--text-muted)]">
               Vision Learn
             </span>
           </div>
 
           <div className="flex-1 flex flex-col items-center justify-center py-6 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-white p-2.5 shadow-lg shadow-indigo-500/10 border border-slate-100 flex items-center justify-center mb-5">
+            <div
+              className="w-16 h-16 rounded-2xl p-1.5 border border-[var(--border)] shadow-lg flex items-center justify-center mb-5 overflow-hidden"
+              style={{ backgroundColor: "#FFFFFF" }}
+            >
               <img
                 src="/icons/icon-512.png"
                 alt="Vision Learn logo"
@@ -425,26 +430,17 @@ export function WelcomeOnboarding() {
                 height={44}
                 loading="lazy"
                 decoding="async"
-                className="w-full h-full object-contain"
+                className="w-full h-full object-contain rounded-xl"
               />
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-medium text-black tracking-tight mb-1.5 min-h-[2.5rem] flex items-center justify-center">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--text)] tracking-tight mb-6 min-h-[2.5rem] flex items-center justify-center">
               <TypewriterText
                 text="Welcome"
                 speed={28}
                 onComplete={() => setCompletedStepKey("auth-1")}
               />
             </h2>
-            <p
-              className={`text-xs sm:text-sm text-black font-normal max-w-xs mb-6 transition-all duration-400 transform ${
-                isTypingDone
-                  ? "opacity-100 translate-y-0"
-                  : "opacity-0 translate-y-2 pointer-events-none"
-              }`}
-            >
-              Sign in to your account or register as a new student to continue.
-            </p>
 
             <div
               className={`w-full max-w-xs space-y-3 transition-all duration-400 delay-100 transform ${
@@ -456,7 +452,7 @@ export function WelcomeOnboarding() {
               <button
                 type="button"
                 onClick={() => router.push("/login")}
-                className="w-full min-h-[52px] bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-medium text-base rounded-2xl shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2.5 touch-manipulation cursor-pointer"
+                className="w-full min-h-[52px] bg-[var(--primary)] hover:bg-[var(--primary-hover)] active:scale-[0.98] text-white font-semibold text-base rounded-2xl transition-all flex items-center justify-center gap-2.5 touch-manipulation cursor-pointer"
               >
                 <LogIn size={18} />
                 <span>Login</span>
@@ -465,9 +461,9 @@ export function WelcomeOnboarding() {
               <button
                 type="button"
                 onClick={handleStartSignUp}
-                className="w-full min-h-[52px] bg-white hover:bg-slate-50 active:scale-[0.98] text-black font-medium text-base rounded-2xl border-2 border-slate-200 hover:border-slate-300 transition-all flex items-center justify-center gap-2.5 touch-manipulation cursor-pointer shadow-xs"
+                className="w-full min-h-[52px] bg-[var(--surface)] hover:bg-[var(--surface-2)] active:scale-[0.98] text-[var(--text)] font-semibold text-base rounded-2xl border border-[var(--border)] hover:border-[var(--primary)] transition-all flex items-center justify-center gap-2.5 touch-manipulation cursor-pointer"
               >
-                <UserPlus size={18} className="text-indigo-600" />
+                <UserPlus size={18} className="text-blue-600 dark:text-[#60A5FA]" />
                 <span>Sign Up</span>
               </button>
             </div>
@@ -480,11 +476,11 @@ export function WelcomeOnboarding() {
                 : "opacity-0 translate-y-2 pointer-events-none"
             }`}
           >
-            <p className="text-[11px] text-black font-medium">
+            <p className="text-xs text-[var(--text-muted)] font-medium">
               Need assistance?{" "}
               <a
                 href="tel:+918103170595"
-                className="font-semibold text-indigo-600 hover:underline"
+                className="font-semibold text-blue-600 dark:text-[#60A5FA] hover:underline"
               >
                 Contact Institute
               </a>
@@ -512,12 +508,12 @@ export function WelcomeOnboarding() {
                     }
                   }}
                   aria-label="Go back"
-                  className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-medium text-slate-900 hover:text-indigo-600 px-2.5 -ml-2.5 rounded-xl transition-colors touch-manipulation cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--text)] hover:text-[#60A5FA] hover:bg-[var(--surface-2)] px-2.5 -ml-2.5 rounded-xl transition-colors touch-manipulation cursor-pointer"
                 >
-                  <ArrowLeft size={18} className="text-slate-900" />
+                  <ArrowLeft size={18} />
                   <span>Back</span>
                 </button>
-                <span className="text-xs font-semibold text-indigo-600">
+                <span className="text-xs font-semibold text-blue-600 dark:text-[#60A5FA]">
                   Step {step} of 5
                 </span>
               </div>
@@ -527,10 +523,10 @@ export function WelcomeOnboarding() {
                 {[1, 2, 3, 4, 5].map((seg) => (
                   <div
                     key={seg}
-                    className="flex-1 h-full bg-slate-200/80 rounded-full overflow-hidden"
+                    className="flex-1 h-full bg-[var(--surface-2)] border border-[var(--border)] rounded-full overflow-hidden"
                   >
                     <div
-                      className={`h-full bg-indigo-600 rounded-full transition-all duration-500 ease-out ${
+                      className={`h-full bg-[var(--primary)] rounded-full transition-all duration-500 ease-out ${
                         step >= seg ? "w-full" : "w-0"
                       }`}
                     />
@@ -543,23 +539,14 @@ export function WelcomeOnboarding() {
           {/* ── STEP 1: WELCOME & NAME ── */}
           {step === 1 && (
             <div className="flex-1 flex flex-col justify-center py-4 animate-in fade-in slide-in-from-right-4 duration-200">
-              <div className="mb-5">
-                <h2 className="text-2xl sm:text-3xl font-medium text-black tracking-tight min-h-[3.75rem] flex items-center">
+              <div className="mb-4">
+                <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--text)] tracking-tight min-h-[3.75rem] flex items-center">
                   <TypewriterText
                     text="What's your name?"
                     speed={22}
                     onComplete={() => setCompletedStepKey("signup-1")}
                   />
                 </h2>
-                <p
-                  className={`text-xs sm:text-sm text-black font-normal mt-1 transition-all duration-400 transform ${
-                    isTypingDone
-                      ? "opacity-100 translate-y-0"
-                      : "opacity-0 translate-y-2 pointer-events-none"
-                  }`}
-                >
-                  Welcome to Vision Learn! Tell us a little about yourself.
-                </p>
               </div>
 
               <div
@@ -578,7 +565,7 @@ export function WelcomeOnboarding() {
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && name.trim()) setStep(2);
                   }}
-                  className="w-full px-4 py-3.5 rounded-2xl bg-white border-2 border-slate-200 focus:border-indigo-600 outline-none text-base font-normal text-black placeholder:text-slate-400 shadow-xs transition-all"
+                  className="w-full min-h-[48px] px-4 py-3.5 rounded-2xl bg-[var(--surface)] border-2 border-[var(--border)] focus:border-[var(--primary)] outline-none text-base font-normal text-[var(--text)] placeholder:text-[var(--text-muted)] transition-all"
                 />
 
                 {/* Continue button directly below the input field */}
@@ -586,7 +573,7 @@ export function WelcomeOnboarding() {
                   type="button"
                   disabled={!name.trim()}
                   onClick={() => setStep(2)}
-                  className="w-full min-h-[52px] bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] text-white font-medium text-base rounded-2xl shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                  className="w-full min-h-[52px] bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-base rounded-2xl transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
                 >
                   <span>Continue</span>
                   <ArrowRight size={18} />
@@ -599,22 +586,13 @@ export function WelcomeOnboarding() {
           {step === 2 && (
             <div className="flex-1 flex flex-col justify-center py-4 animate-in fade-in slide-in-from-right-4 duration-200">
               <div className="mb-4">
-                <h2 className="text-2xl sm:text-3xl font-medium text-black tracking-tight min-h-[3.75rem] flex items-center">
+                <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--text)] tracking-tight min-h-[3.75rem] flex items-center">
                   <TypewriterText
                     text="What are you currently studying?"
                     speed={20}
                     onComplete={() => setCompletedStepKey("signup-2")}
                   />
                 </h2>
-                <p
-                  className={`text-xs sm:text-sm text-black font-normal mt-1 transition-all duration-400 transform ${
-                    isTypingDone
-                      ? "opacity-100 translate-y-0"
-                      : "opacity-0 translate-y-2 pointer-events-none"
-                  }`}
-                >
-                  Select your current status to help us personalize your courses.
-                </p>
               </div>
 
               <div className="space-y-2.5">
@@ -638,21 +616,21 @@ export function WelcomeOnboarding() {
                           : "opacity-0 translate-y-3 pointer-events-none"
                       } ${
                         isSelected
-                          ? "bg-indigo-50/80 border-indigo-600 shadow-sm"
-                          : "bg-white border-slate-200 hover:border-slate-300"
+                          ? "bg-blue-500/12 border-[var(--primary)]"
+                          : "bg-[var(--surface)] border-[var(--border)] hover:border-[color-mix(in_srgb,var(--primary)_40%,var(--border))]"
                       }`}
                     >
                       <div className="flex items-center gap-3">
                         <div
                           className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                             isSelected
-                              ? "bg-indigo-600 text-white"
-                              : "bg-slate-100 text-black"
+                              ? "bg-[var(--primary)] text-white"
+                              : "bg-[var(--surface-2)] text-[var(--text)]"
                           }`}
                         >
                           <Icon size={20} />
                         </div>
-                        <span className="font-medium text-sm text-black">
+                        <span className="font-medium text-sm text-[var(--text)]">
                           {opt.label}
                         </span>
                       </div>
@@ -660,8 +638,8 @@ export function WelcomeOnboarding() {
                       <div
                         className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
                           isSelected
-                            ? "border-indigo-600 bg-indigo-600 text-white"
-                            : "border-slate-300 bg-white"
+                            ? "border-[var(--primary)] bg-[var(--primary)] text-white"
+                            : "border-[var(--border)] bg-[var(--surface-2)]"
                         }`}
                       >
                         {isSelected && <Check size={12} className="stroke-[3]" />}
@@ -683,7 +661,7 @@ export function WelcomeOnboarding() {
                   type="button"
                   disabled={!studying}
                   onClick={() => setStep(3)}
-                  className="w-full min-h-[52px] bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] text-white font-medium text-base rounded-2xl shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                  className="w-full min-h-[52px] bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-base rounded-2xl transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
                 >
                   <span>Continue</span>
                   <ArrowRight size={18} />
@@ -695,23 +673,14 @@ export function WelcomeOnboarding() {
           {/* ── STEP 3: CLASS / LEVEL BUBBLE SELECTION (DYNAMIC BASED ON STUDYING STATUS) ── */}
           {step === 3 && (
             <div className="flex-1 flex flex-col justify-center py-4 animate-in fade-in slide-in-from-right-4 duration-200">
-              <div className="mb-5 text-center">
-                <h2 className="text-2xl sm:text-3xl font-medium text-black tracking-tight min-h-[3.75rem] flex items-center justify-center">
+              <div className="mb-4 text-center">
+                <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--text)] tracking-tight min-h-[3.75rem] flex items-center justify-center">
                   <TypewriterText
                     text={getClassConfig().title}
                     speed={20}
                     onComplete={() => setCompletedStepKey("signup-3")}
                   />
                 </h2>
-                <p
-                  className={`text-xs sm:text-sm text-black font-normal mt-1 max-w-xs mx-auto transition-all duration-400 transform ${
-                    isTypingDone
-                      ? "opacity-100 translate-y-0"
-                      : "opacity-0 translate-y-2 pointer-events-none"
-                  }`}
-                >
-                  {getClassConfig().subtitle}
-                </p>
               </div>
 
               {/* Bubble Text Pills */}
@@ -726,14 +695,14 @@ export function WelcomeOnboarding() {
                       style={{
                         transitionDelay: isTypingDone ? `${idx * 40}ms` : "0ms",
                       }}
-                      className={`px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl text-xs sm:text-sm font-medium border-2 transition-all duration-200 active:scale-95 touch-manipulation cursor-pointer flex items-center gap-1.5 transform ${
+                      className={`min-h-[44px] px-4 sm:px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-medium border-2 transition-all duration-200 active:scale-95 touch-manipulation cursor-pointer flex items-center gap-1.5 transform ${
                         isTypingDone
                           ? "opacity-100 translate-y-0 pointer-events-auto"
                           : "opacity-0 translate-y-3 pointer-events-none"
                       } ${
                         isSelected
-                          ? "bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-200 scale-[1.04]"
-                          : "bg-white text-black border-slate-200 hover:border-slate-300 hover:bg-slate-50 shadow-2xs"
+                          ? "bg-[var(--primary)] text-white border-[var(--primary)] scale-[1.03]"
+                          : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--primary)] hover:bg-[var(--surface-2)]"
                       }`}
                     >
                       {isSelected && <Check size={14} className="stroke-[3]" />}
@@ -755,7 +724,7 @@ export function WelcomeOnboarding() {
                   type="button"
                   disabled={!selectedClass}
                   onClick={() => setStep(4)}
-                  className="w-full min-h-[52px] bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] text-white font-medium text-base rounded-2xl shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                  className="w-full min-h-[52px] bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-base rounded-2xl transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
                 >
                   <span>Continue</span>
                   <ArrowRight size={18} />
@@ -768,22 +737,13 @@ export function WelcomeOnboarding() {
           {step === 4 && (
             <div className="flex-1 flex flex-col justify-center py-4 animate-in fade-in slide-in-from-right-4 duration-200">
               <div className="mb-4">
-                <h2 className="text-2xl sm:text-3xl font-medium text-black tracking-tight min-h-[3.75rem] flex items-center">
+                <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--text)] tracking-tight min-h-[3.75rem] flex items-center">
                   <TypewriterText
                     text="What do you want to learn?"
                     speed={20}
                     onComplete={() => setCompletedStepKey("signup-4")}
                   />
                 </h2>
-                <p
-                  className={`text-xs sm:text-sm text-black font-normal mt-1 transition-all duration-400 transform ${
-                    isTypingDone
-                      ? "opacity-100 translate-y-0"
-                      : "opacity-0 translate-y-2 pointer-events-none"
-                  }`}
-                >
-                  Choose one or more areas that interest you.
-                </p>
               </div>
 
               <div className="space-y-2">
@@ -804,8 +764,8 @@ export function WelcomeOnboarding() {
                           : "opacity-0 translate-y-3 pointer-events-none"
                       } ${
                         isSelected
-                          ? "bg-indigo-50/80 border-indigo-600 shadow-sm"
-                          : "bg-white border-slate-200 hover:border-slate-300"
+                          ? "bg-blue-500/12 border-[var(--primary)]"
+                          : "bg-[var(--surface)] border-[var(--border)] hover:border-[color-mix(in_srgb,var(--primary)_40%,var(--border))]"
                       }`}
                     >
                       <div className="flex items-center gap-3">
@@ -814,7 +774,7 @@ export function WelcomeOnboarding() {
                         >
                           <Icon size={16} />
                         </div>
-                        <p className="font-medium text-sm text-black">
+                        <p className="font-medium text-sm text-[var(--text)]">
                           {opt.label}
                         </p>
                       </div>
@@ -822,8 +782,8 @@ export function WelcomeOnboarding() {
                       <div
                         className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
                           isSelected
-                            ? "border-indigo-600 bg-indigo-600 text-white"
-                            : "border-slate-300 bg-white"
+                            ? "border-[var(--primary)] bg-[var(--primary)] text-white"
+                            : "border-[var(--border)] bg-[var(--surface-2)]"
                         }`}
                       >
                         {isSelected && <Check size={12} className="stroke-[3]" />}
@@ -845,7 +805,7 @@ export function WelcomeOnboarding() {
                   type="button"
                   disabled={interests.length === 0}
                   onClick={() => setStep(5)}
-                  className="w-full min-h-[52px] bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] text-white font-medium text-base rounded-2xl shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                  className="w-full min-h-[52px] bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-base rounded-2xl transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
                 >
                   <span>Continue ({interests.length} selected)</span>
                   <ArrowRight size={18} />
@@ -857,23 +817,14 @@ export function WelcomeOnboarding() {
           {/* ── STEP 5: MOBILE NUMBER ── */}
           {step === 5 && (
             <div className="flex-1 flex flex-col justify-center py-4 animate-in fade-in slide-in-from-right-4 duration-200">
-              <div className="mb-5">
-                <h2 className="text-2xl sm:text-3xl font-medium text-black tracking-tight min-h-[3.75rem] flex items-center">
+              <div className="mb-4">
+                <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--text)] tracking-tight min-h-[3.75rem] flex items-center">
                   <TypewriterText
                     text="What's your mobile number?"
                     speed={20}
                     onComplete={() => setCompletedStepKey("signup-5")}
                   />
                 </h2>
-                <p
-                  className={`text-xs sm:text-sm text-black font-normal mt-1 transition-all duration-400 transform ${
-                    isTypingDone
-                      ? "opacity-100 translate-y-0"
-                      : "opacity-0 translate-y-2 pointer-events-none"
-                  }`}
-                >
-                  We&apos;ll use this to send your student onboarding details &amp; admission updates.
-                </p>
               </div>
 
               <div
@@ -884,10 +835,10 @@ export function WelcomeOnboarding() {
                 }`}
               >
                 <div className="relative flex items-center">
-                  <div className="absolute left-4 flex items-center gap-1.5 text-sm font-semibold text-black pointer-events-none">
+                  <div className="absolute left-4 flex items-center gap-1.5 text-sm font-semibold text-[var(--text)] pointer-events-none">
                     <span>🇮🇳</span>
                     <span>+91</span>
-                    <span className="text-slate-400">|</span>
+                    <span className="text-[var(--text-muted)]">|</span>
                   </div>
                   <input
                     type="tel"
@@ -901,12 +852,12 @@ export function WelcomeOnboarding() {
                         handleSubmitRegistration();
                       }
                     }}
-                    className="w-full pl-20 pr-4 py-3.5 rounded-2xl bg-white border-2 border-slate-200 focus:border-indigo-600 outline-none text-base font-normal text-black placeholder:text-slate-400 shadow-xs transition-all tracking-wider"
+                    className="w-full min-h-[48px] pl-20 pr-4 py-3.5 rounded-2xl bg-[var(--surface)] border-2 border-[var(--border)] focus:border-[var(--primary)] outline-none text-base font-normal text-[var(--text)] placeholder:text-[var(--text-muted)] transition-all tracking-wider"
                   />
                 </div>
 
-                <div className="p-3 bg-indigo-50/60 rounded-xl border border-indigo-100 flex items-start gap-2 text-[11px] text-indigo-950 font-medium">
-                  <Phone size={14} className="text-indigo-600 shrink-0 mt-0.5" />
+                <div className="p-3 bg-blue-500/10 rounded-xl border border-blue-500/25 flex items-start gap-2 text-xs text-[var(--text)] font-medium">
+                  <Phone size={14} className="text-blue-600 dark:text-[#60A5FA] shrink-0 mt-0.5" />
                   <span>Your number is safely verified with Vision IT Institute. No spam calls.</span>
                 </div>
 
@@ -915,7 +866,7 @@ export function WelcomeOnboarding() {
                   type="button"
                   disabled={phone.length < 10 || isSubmitting}
                   onClick={handleSubmitRegistration}
-                  className="w-full min-h-[52px] bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] text-white font-medium text-base rounded-2xl shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                  className="w-full min-h-[52px] bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-base rounded-2xl transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
                 >
                   <span>{isSubmitting ? "Submitting..." : "Submit Registration"}</span>
                   <ArrowRight size={18} />
@@ -924,53 +875,53 @@ export function WelcomeOnboarding() {
             </div>
           )}
 
-          {/* ── STEP 6: REGISTRATION COMPLETE & CONFIRMATION (COMPACT & FULLY IN VIEWPORT) ── */}
+          {/* ── STEP 6: REGISTRATION COMPLETE & CONFIRMATION ── */}
           {step === 6 && (
             <div className="flex-1 flex flex-col items-center justify-center py-2 text-center animate-in fade-in zoom-in-95 duration-300">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-2 shadow-xs">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2">
                 <CheckCircle2 size={28} className="stroke-[2.5]" />
               </div>
 
-              <h2 className="text-2xl font-semibold text-black tracking-tight">
+              <h2 className="text-2xl font-semibold text-[var(--text)] tracking-tight">
                 {isExistingAccount ? "Welcome Back!" : "Account Created!"}
               </h2>
-              <p className="text-xs text-black font-normal max-w-xs mt-0.5 mb-4">
+              <p className="text-xs text-[var(--text-muted)] font-normal max-w-xs mt-0.5 mb-4">
                 {isExistingAccount ? (
                   <>
-                    Aapka account pehle se registered hai, <span className="font-semibold text-black">{name}</span>!
+                    Aapka account pehle se registered hai, <span className="font-semibold text-[var(--text)]">{name}</span>!
                   </>
                 ) : (
                   <>
-                    Welcome, <span className="font-semibold text-black">{name}</span>! Here are your login credentials:
+                    Welcome, <span className="font-semibold text-[var(--text)]">{name}</span>! Here are your login credentials:
                   </>
                 )}
               </p>
 
-              {/* Clean Human-Designed Unified Credentials Card */}
-              <div className="w-full bg-white rounded-2xl border border-slate-200/90 p-3.5 divide-y divide-slate-100 shadow-xs mb-4 text-left">
+              {/* Clean Unified Credentials Card */}
+              <div className="w-full bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-4 divide-y divide-[var(--border)] mb-4 text-left">
                 {/* Student ID */}
                 <div className="flex items-center justify-between pb-3">
                   <div>
-                    <span className="text-xs uppercase font-semibold text-black tracking-wider block">
+                    <span className="text-xs uppercase font-semibold text-[var(--text-muted)] tracking-wider block">
                       Student ID
                     </span>
-                    <span className="font-mono text-lg font-bold text-indigo-600 tracking-wide">
+                    <span className="font-mono text-lg font-bold text-blue-600 dark:text-[#60A5FA] tracking-wide">
                       {createdStudentId}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleCopy(createdStudentId, "id")}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-50 border border-slate-200 text-black hover:bg-slate-100 active:scale-95 transition-all cursor-pointer"
+                    className="min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)] active:scale-95 transition-all cursor-pointer"
                   >
                     {copiedField === "id" ? (
                       <>
-                        <Check size={13} className="text-emerald-600" />
-                        <span className="text-emerald-600 font-semibold">Copied</span>
+                        <Check size={13} className="text-emerald-500" />
+                        <span className="text-emerald-500 font-semibold">Copied</span>
                       </>
                     ) : (
                       <>
-                        <Copy size={13} className="text-black" />
+                        <Copy size={13} className="text-[var(--text-muted)]" />
                         <span>Copy</span>
                       </>
                     )}
@@ -980,26 +931,26 @@ export function WelcomeOnboarding() {
                 {/* Password */}
                 <div className="flex items-center justify-between pt-3">
                   <div>
-                    <span className="text-xs uppercase font-semibold text-black tracking-wider block">
+                    <span className="text-xs uppercase font-semibold text-[var(--text-muted)] tracking-wider block">
                       Password (Mobile No.)
                     </span>
-                    <span className="font-mono text-base font-semibold text-black tracking-wide">
+                    <span className="font-mono text-base font-semibold text-[var(--text)] tracking-wide">
                       {phone}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleCopy(phone, "pass")}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-50 border border-slate-200 text-black hover:bg-slate-100 active:scale-95 transition-all cursor-pointer"
+                    className="min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)] active:scale-95 transition-all cursor-pointer"
                   >
                     {copiedField === "pass" ? (
                       <>
-                        <Check size={13} className="text-emerald-600" />
-                        <span className="text-emerald-600 font-semibold">Copied</span>
+                        <Check size={13} className="text-emerald-500" />
+                        <span className="text-emerald-500 font-semibold">Copied</span>
                       </>
                     ) : (
                       <>
-                        <Copy size={13} className="text-black" />
+                        <Copy size={13} className="text-[var(--text-muted)]" />
                         <span>Copy</span>
                       </>
                     )}
@@ -1007,12 +958,12 @@ export function WelcomeOnboarding() {
                 </div>
               </div>
 
-              {/* Action Buttons (Completely above the fold, no cut-off) */}
+              {/* Action Buttons */}
               <div className="w-full space-y-2.5">
                 <button
                   type="button"
                   onClick={() => router.push("/dashboard")}
-                  className="w-full min-h-[48px] bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-medium text-sm sm:text-base rounded-2xl shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                  className="w-full min-h-[48px] bg-[var(--primary)] hover:bg-[var(--primary-hover)] active:scale-[0.98] text-white font-semibold text-sm sm:text-base rounded-2xl transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
                 >
                   <LogIn size={18} />
                   <span>{isExistingAccount ? "Continue to Dashboard" : "Login to Vision Learn"}</span>
@@ -1022,9 +973,9 @@ export function WelcomeOnboarding() {
                   href={`https://wa.me/918103170595?text=Hello%20Vision%20IT%20Institute%2C%20my%20name%20is%20${encodeURIComponent(name)}.%20I%20have%20registered%20on%20Vision%20Learn%20app%20with%20Student%20ID%20${encodeURIComponent(createdStudentId)}%20for%20${encodeURIComponent(interests.join(", ") || "Course Admission")}.%20Please%20guide%20me.`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full min-h-[44px] bg-white hover:bg-slate-50 active:scale-[0.98] text-black border border-slate-200 font-medium text-xs sm:text-sm rounded-2xl transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer shadow-2xs"
+                  className="w-full min-h-[44px] bg-[var(--surface)] hover:bg-[var(--surface-2)] active:scale-[0.98] text-[var(--text)] border border-[var(--border)] hover:border-emerald-500/40 font-medium text-xs sm:text-sm rounded-2xl transition-all flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
                 >
-                  <MessageCircle size={16} className="text-emerald-600" />
+                  <MessageCircle size={16} className="text-emerald-500" />
                   <span>WhatsApp Admission Helpdesk</span>
                 </a>
               </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useMemo } from "react";
-import { X, Video, ExternalLink, FileText, BookOpen, Clock, Tv, CheckCircle2, HelpCircle, XCircle, Award, RotateCcw, Upload, Loader2, FileUp, Check, ChevronLeft, ChevronRight, ShieldAlert, ZoomIn, ZoomOut } from "lucide-react";
+import { X, Video, ExternalLink, FileText, BookOpen, Clock, Tv, CheckCircle2, HelpCircle, XCircle, Award, RotateCcw, Upload, Loader2, FileUp, Check, ChevronLeft, ChevronRight, ShieldAlert, ZoomIn, ZoomOut, WifiOff, ListOrdered } from "lucide-react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { safeCopyToClipboard, safeClearClipboard } from "@/lib/utils";
@@ -77,6 +77,9 @@ interface LessonViewerProps {
   currentSchedules: any[];
   now: Date;
   studentId: string;
+  isLoadingContent?: boolean;
+  contentError?: string | null;
+  onRetryLoad?: () => void;
 }
 
 export default function LessonViewer({ 
@@ -89,12 +92,22 @@ export default function LessonViewer({
   initialMaterials,
   currentSchedules,
   now,
-  studentId
+  studentId,
+  isLoadingContent = false,
+  contentError = null,
+  onRetryLoad,
 }: LessonViewerProps) {
   const lessonType = (lesson?.lesson_type || lesson?.type || 'video').toLowerCase();
   const [theaterMode, setTheaterMode] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [zoomLevel, setZoomLevel] = useState(16); // Default 16px (100%)
+  const [headings, setHeadings] = useState<{ id: string; text: string; level: number; domIndex: number }[]>([]);
+  const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
+  const tocScrollRef = useRef<HTMLDivElement>(null);
+  const railContainerRef = useRef<HTMLDivElement>(null);
+  const trackFillRef = useRef<HTMLDivElement>(null);
+  const activePillRef = useRef<HTMLDivElement>(null);
+  const headingsRef = useRef<{ id: string; text: string; level: number; domIndex: number }[]>([]);
 
   // Pre-render syntax highlighting, macOS header, and copy button directly into HTML
   const highlightedContent = useMemo(() => {
@@ -279,16 +292,206 @@ export default function LessonViewer({
     };
   }, [lessonType, onClose]);
 
-  const handleScroll = () => {
-    if (scrollRef.current) {
-      const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
-      const totalScroll = scrollHeight - clientHeight;
-      if (totalScroll > 0) {
-        setScrollProgress((scrollTop / totalScroll) * 100);
-      } else {
-        setScrollProgress(0);
+  const getHeadingDomNodes = () => {
+    const article = articleRef.current;
+    if (!article) return [] as HTMLElement[];
+    return (Array.from(article.querySelectorAll('h1, h2, h3, h4, h5')) as HTMLElement[]).filter(
+      (node) => (node.textContent || '').replace(/\s+/g, ' ').trim().length > 0
+    );
+  };
+
+  const updateTimelineVisuals = (
+    activeIdx: number,
+    sectionProgress: number
+  ) => {
+    const rail = railContainerRef.current;
+    const fill = trackFillRef.current;
+    if (!rail || !fill) return;
+
+    const buttons = Array.from(rail.querySelectorAll('button[data-heading-id]')) as HTMLElement[];
+    if (buttons.length === 0) return;
+
+    const getDotY = (btn: HTMLElement) => {
+      const dot = btn.querySelector('[data-dot="true"]') as HTMLElement | null;
+      return btn.offsetTop + (dot ? dot.offsetTop + dot.offsetHeight / 2 : btn.offsetHeight / 2);
+    };
+
+    const firstY = getDotY(buttons[0]);
+    const lastY = getDotY(buttons[buttons.length - 1]);
+    const totalSpan = Math.max(1, lastY - firstY);
+
+    const clampedIdx = Math.min(Math.max(0, activeIdx), buttons.length - 1);
+    const currY = getDotY(buttons[clampedIdx]);
+    const nextY = clampedIdx < buttons.length - 1 ? getDotY(buttons[clampedIdx + 1]) : lastY;
+    const targetY = currY + Math.min(1, Math.max(0, sectionProgress)) * (nextY - currY);
+    const scaleRatio = buttons.length <= 1 ? 1 : Math.min(1, Math.max(0, (targetY - firstY) / totalSpan));
+
+    fill.style.transform = `scaleY(${scaleRatio.toFixed(4)})`;
+
+    const pill = activePillRef.current;
+    const activeBtn = buttons[clampedIdx];
+    if (pill && activeBtn) {
+      pill.style.transform = `translateY(${activeBtn.offsetTop}px)`;
+      pill.style.height = `${activeBtn.offsetHeight}px`;
+      pill.style.opacity = '1';
+    }
+  };
+
+  const syncScrollTracking = () => {
+    const container = scrollRef.current;
+    if (!container) return;
+
+    const { scrollTop, scrollHeight, clientHeight } = container;
+    const totalScroll = scrollHeight - clientHeight;
+    if (totalScroll > 0) {
+      setScrollProgress((scrollTop / totalScroll) * 100);
+    } else {
+      setScrollProgress(0);
+    }
+
+    const currentHeadings = headingsRef.current;
+    if (currentHeadings.length === 0) return;
+
+    const domNodes = getHeadingDomNodes();
+    if (domNodes.length === 0) return;
+
+    const containerTop = container.getBoundingClientRect().top;
+    const isAtBottom = totalScroll > 0 && scrollHeight - scrollTop - clientHeight <= 24;
+
+    if (isAtBottom) {
+      const lastIdx = currentHeadings.length - 1;
+      setActiveHeadingId((prev) => (prev === currentHeadings[lastIdx].id ? prev : currentHeadings[lastIdx].id));
+      updateTimelineVisuals(lastIdx, 1);
+      return;
+    }
+
+    const activeThreshold = Math.max(150, Math.round(clientHeight * 0.25));
+    let activeIdx = 0;
+
+    for (let i = 0; i < currentHeadings.length; i++) {
+      const h = currentHeadings[i];
+      const el = domNodes[h.domIndex] || document.getElementById(h.id);
+      if (!el) continue;
+
+      const offsetFromTop = el.getBoundingClientRect().top - containerTop;
+      if (offsetFromTop <= activeThreshold) {
+        activeIdx = i;
       }
     }
+
+    // Calculate smooth sub-section progress between current heading and next heading
+    let sectionPct = 0;
+    const currEl = domNodes[currentHeadings[activeIdx]?.domIndex];
+    if (currEl && activeIdx < currentHeadings.length - 1) {
+      const nextEl = domNodes[currentHeadings[activeIdx + 1]?.domIndex];
+      if (nextEl) {
+        const currTop = currEl.getBoundingClientRect().top - containerTop;
+        const nextTop = nextEl.getBoundingClientRect().top - containerTop;
+        const span = Math.max(1, nextTop - currTop);
+        sectionPct = Math.min(1, Math.max(0, (activeThreshold - currTop) / span));
+      }
+    }
+
+    const currentId = currentHeadings[activeIdx].id;
+    setActiveHeadingId((prev) => (prev === currentId ? prev : currentId));
+    updateTimelineVisuals(activeIdx, sectionPct);
+  };
+
+  const handleScroll = () => {
+    syncScrollTracking();
+  };
+
+  // Extract topics & sub-topics from rendered rich-text notes for Tablet/Desktop Left Track Timeline
+  useEffect(() => {
+    if (lessonType === 'video' || lessonType === 'mcq' || lessonType === 'quiz' || !highlightedContent) {
+      headingsRef.current = [];
+      setHeadings([]);
+      setActiveHeadingId(null);
+      return;
+    }
+
+    const extractHeadings = () => {
+      const domNodes = getHeadingDomNodes();
+      const extracted: { id: string; text: string; level: number; domIndex: number }[] = [];
+
+      domNodes.forEach((node, idx) => {
+        const text = (node.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!text) return;
+        const id = `lesson-heading-${lesson?.id || 'doc'}-${idx}`;
+        node.id = id;
+        node.style.scrollMarginTop = '24px';
+        const level = parseInt(node.tagName.replace('H', ''), 10) || 2;
+        extracted.push({ id, text, level, domIndex: idx });
+      });
+
+      headingsRef.current = extracted;
+      setHeadings(extracted);
+      if (extracted.length > 0) {
+        syncScrollTracking();
+      } else {
+        setActiveHeadingId(null);
+      }
+    };
+
+    const frame = requestAnimationFrame(extractHeadings);
+    const timer = setTimeout(extractHeadings, 120);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [lesson?.id, lessonType, highlightedContent]);
+
+  // Ensure native scroll listener is attached even across layout changes
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+
+    const onScroll = () => syncScrollTracking();
+    container.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+
+    return () => {
+      container.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [lesson?.id, headings.length]);
+
+  // Keep active topic/sub-topic visible & aligned inside sticky sidebar scroll area
+  useEffect(() => {
+    if (!activeHeadingId || !tocScrollRef.current) return;
+    requestAnimationFrame(() => syncScrollTracking());
+    const container = tocScrollRef.current;
+    const activeBtn = container.querySelector(`[data-heading-id="${activeHeadingId}"]`) as HTMLElement | null;
+    if (activeBtn) {
+      const btnTop = activeBtn.offsetTop;
+      const btnBottom = btnTop + activeBtn.offsetHeight;
+      const viewTop = container.scrollTop;
+      const viewBottom = viewTop + container.clientHeight;
+      if (btnTop < viewTop + 12) {
+        container.scrollTo({ top: Math.max(0, btnTop - 16), behavior: 'smooth' });
+      } else if (btnBottom > viewBottom - 12) {
+        container.scrollTo({ top: btnBottom - container.clientHeight + 16, behavior: 'smooth' });
+      }
+    }
+  }, [activeHeadingId, headings.length]);
+
+  const scrollToHeading = (headingId: string, domIndex?: number) => {
+    const container = scrollRef.current;
+    const domNodes = getHeadingDomNodes();
+    const target =
+      (typeof domIndex === 'number' ? domNodes[domIndex] : undefined) ||
+      document.getElementById(headingId);
+    if (!container || !target) return;
+
+    const topOffset =
+      target.getBoundingClientRect().top -
+      container.getBoundingClientRect().top +
+      container.scrollTop -
+      18;
+
+    setActiveHeadingId(headingId);
+    container.scrollTo({ top: Math.max(0, topOffset), behavior: 'smooth' });
   };
 
   const isCompleted = userProgress.includes(lesson.id);
@@ -581,8 +784,38 @@ export default function LessonViewer({
           onScroll={handleScroll}
           className={`flex-1 overflow-y-auto overflow-x-hidden w-full max-w-full min-w-0 bg-white scrollbar-hide relative min-h-0 ${isFullScreen ? 'p-3 sm:p-5' : 'p-3 sm:p-5'}`}
         >
-          <div className="max-w-4xl mx-auto w-full min-w-0 overflow-x-hidden">
-             {lessonType === 'video' ? (
+          <div className={`${headings.length > 0 && lessonType !== 'video' && lessonType !== 'mcq' && lessonType !== 'quiz' ? 'max-w-6xl' : 'max-w-4xl'} mx-auto w-full min-w-0`}>
+             {isLoadingContent && !lesson?.notes_content && !lesson?.content_url ? (
+               <div className="space-y-4 py-4 skeleton-wave" aria-label="Loading topic content">
+                 <div className="h-5 w-40 bg-slate-200 rounded-lg" />
+                 <div className="h-4 w-3/4 bg-slate-100 rounded-md" />
+                 <div className="h-44 sm:h-60 w-full bg-slate-100 rounded-2xl border border-slate-200/70" />
+                 <div className="space-y-2.5 pt-2">
+                   <div className="h-4 w-full bg-slate-100 rounded" />
+                   <div className="h-4 w-11/12 bg-slate-100 rounded" />
+                   <div className="h-4 w-4/5 bg-slate-100 rounded" />
+                 </div>
+               </div>
+             ) : contentError && !lesson?.notes_content && !lesson?.content_url ? (
+               <div className="my-8 p-6 sm:p-8 rounded-2xl border border-amber-200/80 bg-amber-50/70 text-center space-y-3 max-w-md mx-auto">
+                 <div className="w-11 h-11 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+                   <WifiOff size={20} />
+                 </div>
+                 <div className="space-y-1">
+                   <h4 className="text-sm font-bold text-slate-900">Topic unavailable offline</h4>
+                   <p className="text-xs text-slate-600 leading-relaxed">{contentError}</p>
+                 </div>
+                 {onRetryLoad && (
+                   <button
+                     type="button"
+                     onClick={onRetryLoad}
+                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer"
+                   >
+                     <RotateCcw size={13} /> Retry
+                   </button>
+                 )}
+               </div>
+             ) : lessonType === 'video' ? (
                <div className="space-y-4 mb-10">
                  <div className="hidden md:flex justify-end">
                    <button 
@@ -981,52 +1214,137 @@ export default function LessonViewer({
                   )}
                 </div>
              ) : (
-               <div className="mb-10">
-                  <div className="flex flex-col sm:flex-row justify-between items-start gap-4 mb-10">
-                     {lesson.content_url?.startsWith('http') && (
-                       <a 
-                         href={lesson.content_url} 
-                         target="_blank" 
-                         rel="noopener noreferrer"
-                         className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 hover:bg-blue-700 transition-all shadow-md shrink-0 cursor-pointer"
-                       >
-                          Start Material <ExternalLink size={14} />
-                       </a>
-                     )}
-                  </div>
-                  <article 
-                    ref={articleRef}
-                    className="prose prose-slate max-w-none w-full min-w-0 overflow-x-hidden text-slate-600 leading-relaxed text-base"
-                    style={{ '--notes-font-size': `${zoomLevel}px` } as React.CSSProperties}
-                  >
-                     {highlightedContent ? (
-                       <div 
-                         dangerouslySetInnerHTML={{ __html: highlightedContent }} 
-                         className="rich-content w-full min-w-0 overflow-x-hidden"
-                       />
-                     ) : (lesson.lesson_type || lesson.type)?.toLowerCase().includes('offline') ? (
-                       <div>
-                          <p className="text-indigo-600 font-bold mb-4">Offline Class Details:</p>
-                          <p className="font-semibold text-slate-700">{lesson.content_url}</p>
-                       </div>
-                     ) : (
-                       <>
-                          {lesson.content_url?.startsWith('http') ? (
-                            <div className="space-y-4">
-                              <p className="font-semibold">Use the button above to view the associated material.</p>
-                              <p className="text-slate-400 italic text-xs break-all">Source: {lesson.content_url}</p>
+               <div className={`mb-10 ${headings.length > 0 ? 'md:grid md:grid-cols-[225px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)] md:gap-6 lg:gap-8 items-start' : ''}`}>
+                  {/* Left Sticky Heading Track Timeline (Tablet & Desktop only) */}
+                  {headings.length > 0 && (() => {
+                    const activeIdx = Math.max(0, headings.findIndex((h) => h.id === activeHeadingId));
+                    const trackFillPct = headings.length > 1 ? Math.round((activeIdx / (headings.length - 1)) * 100) : 100;
+                    const activeItem = headings[activeIdx] || headings[0];
+                    const baseLevel = Math.min(...headings.map((h) => h.level));
+
+                    return (
+                      <aside className="hidden md:block md:sticky md:top-4 self-start">
+                        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs space-y-2.5">
+                          <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                            <ListOrdered size={14} className="text-blue-600 shrink-0" />
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                              Topics Track
+                            </span>
+                          </div>
+
+                          <div
+                            ref={tocScrollRef}
+                            className="max-h-[72vh] overflow-y-auto scrollbar-hide"
+                          >
+                            <div ref={railContainerRef} className="relative pl-5 space-y-1">
+                              {/* Vertical Base Track (GPU smooth scaleY fill from emerald to blue) */}
+                              <div className="absolute left-[7px] top-3.5 bottom-3.5 w-[2px] bg-slate-200 rounded-full overflow-hidden">
+                                <div
+                                  ref={trackFillRef}
+                                  className="w-full h-full bg-gradient-to-b from-emerald-500 via-blue-500 to-blue-600 rounded-full origin-top transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                                />
+                              </div>
+
+                              {/* Smooth Sliding Active Highlight Pill */}
+                              <div
+                                ref={activePillRef}
+                                aria-hidden="true"
+                                className="absolute left-5 right-0 top-0 rounded-lg bg-blue-50 pointer-events-none opacity-0 transition-[transform,height,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                              />
+
+                              {headings.map((item, idx) => {
+                                const isActive = item.id === activeItem?.id;
+                                const isPassed = idx < activeIdx;
+                                const isSub = item.level > baseLevel;
+
+                                return (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    data-heading-id={item.id}
+                                    onClick={() => scrollToHeading(item.id, item.domIndex)}
+                                    className={`relative z-10 w-full text-left py-1.5 px-2.5 rounded-lg transition-colors duration-200 cursor-pointer flex items-start gap-2 group ${
+                                      isActive
+                                        ? 'text-blue-600 font-semibold'
+                                        : isPassed
+                                        ? 'text-slate-700 hover:bg-slate-50/70 hover:text-slate-900'
+                                        : 'text-slate-500 hover:bg-slate-50/70 hover:text-slate-900'
+                                    } ${isSub ? 'text-[11px] pl-4 font-normal' : 'text-xs font-medium'}`}
+                                  >
+                                    {/* Timeline Node Dot */}
+                                    <span
+                                      data-dot="true"
+                                      className={`absolute rounded-full transition-[transform,background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 ${
+                                        isSub
+                                          ? 'w-2 h-2 -left-[15px] top-[11px]'
+                                          : 'w-2.5 h-2.5 -left-[16px] top-[10px]'
+                                      } ${
+                                        isActive
+                                          ? 'bg-blue-600 ring-4 ring-blue-500/25 scale-115'
+                                          : isPassed
+                                          ? 'bg-emerald-500 scale-100'
+                                          : 'bg-white border-2 border-slate-300 group-hover:border-blue-400'
+                                      }`}
+                                    />
+                                    <span className="line-clamp-2 leading-snug">{item.text}</span>
+                                  </button>
+                                );
+                              })}
                             </div>
-                          ) : (
-                            <p className="whitespace-pre-wrap font-medium">{lesson.content_url}</p>
-                          )}
-                       </>
-                     )}
-                  </article>
+                          </div>
+                        </div>
+                      </aside>
+                    );
+                  })()}
+
+                  {/* Right Main Notes Content */}
+                  <div className="min-w-0">
+                    {lesson.content_url?.startsWith('http') && (
+                      <div className="flex flex-col sm:flex-row justify-between items-start gap-4 mb-6">
+                        <a 
+                          href={lesson.content_url} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 hover:bg-blue-700 transition-all shadow-md shrink-0 cursor-pointer"
+                        >
+                           Start Material <ExternalLink size={14} />
+                        </a>
+                      </div>
+                    )}
+                    <article 
+                      ref={articleRef}
+                      className="prose prose-slate max-w-none w-full min-w-0 overflow-x-hidden text-slate-600 leading-relaxed text-base"
+                      style={{ '--notes-font-size': `${zoomLevel}px` } as React.CSSProperties}
+                    >
+                       {highlightedContent ? (
+                         <div 
+                           dangerouslySetInnerHTML={{ __html: highlightedContent }} 
+                           className="rich-content w-full min-w-0 overflow-x-hidden"
+                         />
+                       ) : (lesson.lesson_type || lesson.type)?.toLowerCase().includes('offline') ? (
+                         <div>
+                            <p className="text-indigo-600 font-bold mb-4">Offline Class Details:</p>
+                            <p className="font-semibold text-slate-700">{lesson.content_url}</p>
+                         </div>
+                       ) : (
+                         <>
+                            {lesson.content_url?.startsWith('http') ? (
+                              <div className="space-y-4">
+                                <p className="font-semibold">Use the button above to view the associated material.</p>
+                                <p className="text-slate-400 italic text-xs break-all">Source: {lesson.content_url}</p>
+                              </div>
+                            ) : (
+                              <p className="whitespace-pre-wrap font-medium">{lesson.content_url}</p>
+                            )}
+                         </>
+                       )}
+                    </article>
+                  </div>
                </div>
              )}
 
               {lessonType !== 'mcq' && lessonType !== 'quiz' && (
-                <div className="mt-16 pt-10 border-t border-slate-100 space-y-10">
+                <div className="mt-10 pt-6 border-t border-slate-100 space-y-6">
                 {initialTests.filter(t => {
                    const lessonTitle = (lesson?.title || "").toLowerCase();
                    const tTitle = (t?.title || "").toLowerCase();
@@ -1198,34 +1516,28 @@ export default function LessonViewer({
                 )}
 
                 {!isCompleted && lessonType !== 'mcq' && lessonType !== 'quiz' && (
-                  <div className="flex flex-col sm:flex-row items-center gap-4 pt-6 border-t border-slate-100">
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
                     <button 
+                      type="button"
                       onClick={() => {
                         toggleCompletion(lesson.id, isCompleted);
                         onClose();
                       }}
-                      className="px-8 py-3 rounded-xl font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-100"
+                      className="min-h-[44px] px-5 py-2.5 rounded-xl font-bold text-xs tracking-wide transition-all active:scale-95 cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm inline-flex items-center gap-2"
                     >
-                      Mark as Complete
+                      <CheckCircle2 size={15} />
+                      <span>Mark as Complete</span>
                     </button>
                     
                     <button 
+                      type="button"
                       onClick={onClose}
-                      className="text-xs font-black uppercase tracking-widest text-slate-400 hover:text-slate-900 transition-all cursor-pointer"
+                      className="min-h-[44px] px-4 py-2.5 rounded-xl font-semibold text-xs border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all cursor-pointer"
                     >
                       Skip for now
                     </button>
                   </div>
                 )}
-
-                <div className="bg-amber-50 rounded-2xl p-4 sm:p-6 border border-amber-100/50 mt-6 sm:mt-10">
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest mb-1 sm:mb-1.5 flex items-center gap-2">
-                    <CheckCircle2 size={16} className="text-amber-600" /> Tips for Success
-                  </h4>
-                  <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                    This is a learning journey. You can study and review materials multiple times to master the concepts.
-                  </p>
-                </div>
               </div>
             )}
           </div>

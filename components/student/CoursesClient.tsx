@@ -219,40 +219,13 @@ export function CoursesClient({
 
   return (
     <div className="max-w-7xl mx-auto space-y-4">
-      {/* 1. Page Header & Hero Banner */}
+      {/* 1. Page Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
         <ScreenHeader
           title="My Courses"
-          subtitle="Continue your learning journey with Vision Learn"
           backHref="/dashboard"
           backLabel="Back to Dashboard"
         />
-
-        {/* Small Inspirational Hero Banner */}
-        <div className="hidden md:flex bg-gradient-to-r from-sky-100/80 via-sky-50 to-blue-100/70 border border-sky-200/60 rounded-xl p-3 sm:px-4 sm:py-2.5 relative overflow-hidden items-center justify-between gap-3 shadow-2xs w-full md:w-auto md:min-w-[420px]">
-          <div className="relative z-10 min-w-0">
-            <h2 className="text-sm font-bold text-slate-900 tracking-tight leading-tight">
-              Learn • Practice • Succeed
-            </h2>
-            <p className="text-xs text-slate-600 font-medium mt-0.5 max-w-xs leading-snug">
-              Build your skills with expert designed courses and real-world projects.
-            </p>
-          </div>
-
-          {/* Background Desk Image smoothly blended */}
-          <div className="hidden sm:block relative shrink-0 w-28 h-14 rounded-lg overflow-hidden border border-white/60 shadow-2xs">
-            <img 
-              src="/images/course_banner_desk.jpg" 
-              alt="Study desk illustration" 
-              width={112}
-              height={56}
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover" 
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-sky-50/50 via-transparent to-transparent" />
-          </div>
-        </div>
       </div>
 
       {/* 2. Horizontal Navigation Tabs */}
@@ -301,12 +274,7 @@ export function CoursesClient({
       {(activeTab === "enrolled" || activeTab === "all") && (
         <section className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3.5">
           <div className="flex items-center justify-between gap-2 sm:gap-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">Your Enrolled Courses</h2>
-              <p className="hidden sm:block text-xs text-slate-600 font-medium mt-0.5">
-                Courses you have joined. Continue learning from where you left.
-              </p>
-            </div>
+            <h2 className="text-sm font-bold text-slate-900">Your Enrolled Courses</h2>
             {activeTab === "enrolled" ? (
               <button
                 type="button"
@@ -376,16 +344,11 @@ export function CoursesClient({
                       </div>
                     </div>
 
-                    {/* Title & Subtitle - Full Width, line-clamp-2 */}
+                    {/* Title - Full Width, line-clamp-2 */}
                     <div className="pt-0.5">
                       <h3 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">
                         {formatTitleCase(course.title)}
                       </h3>
-                      {course.subtitle && (
-                        <p className="text-xs text-slate-600 font-normal line-clamp-1 mt-0.5">
-                          {course.subtitle}
-                        </p>
-                      )}
                     </div>
                   </div>
 
@@ -398,16 +361,16 @@ export function CoursesClient({
                     />
 
                     {/* Meta items: Duration, Modules, Lessons */}
-                    <div className="flex items-center justify-between text-xs font-medium text-slate-600 pt-2 border-t border-slate-100">
-                      <span className="flex items-center gap-1 shrink-0">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-slate-600 pt-2.5 border-t border-slate-100">
+                      <span className="inline-flex items-center gap-1 min-w-0">
                         <Clock size={12} className="text-blue-600 shrink-0" />
-                        <span>{course.duration}</span>
+                        <span className="truncate">{course.duration}</span>
                       </span>
-                      <span className="flex items-center gap-1 shrink-0">
+                      <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
                         <BookOpen size={12} className="text-blue-600 shrink-0" />
                         <span>{pluralize(course.modulesCount, "module")}</span>
                       </span>
-                      <span className="flex items-center gap-1 shrink-0">
+                      <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
                         <FileText size={12} className="text-blue-600 shrink-0" />
                         <span>{pluralize(course.lessonsCount, "lesson")}</span>
                       </span>
@@ -418,16 +381,16 @@ export function CoursesClient({
                   <div className="grid grid-cols-2 gap-2 pt-1">
                     <Link
                       href={course.nextLessonId ? `/curriculum?course=${course.courseId}&lessonId=${course.nextLessonId}` : `/curriculum?course=${course.courseId}`}
-                      className="btn-app-primary text-xs flex items-center justify-center gap-1.5"
+                      className="btn-app-primary text-xs px-2.5 flex items-center justify-center gap-1.5 whitespace-nowrap"
                     >
                       {course.isCompleted ? (
                         <>
-                          <RotateCcw size={13} />
+                          <RotateCcw size={13} className="shrink-0" />
                           <span>Review course</span>
                         </>
                       ) : (
                         <>
-                          <Play size={12} className="fill-current" />
+                          <Play size={12} className="fill-current shrink-0" />
                           <span>Continue</span>
                         </>
                       )}
@@ -435,7 +398,7 @@ export function CoursesClient({
 
                     <Link
                       href={`/curriculum?course=${course.courseId}&tab=syllabus`}
-                      className="btn-app-secondary text-xs flex items-center justify-center text-center"
+                      className="btn-app-secondary text-xs px-2.5 flex items-center justify-center text-center whitespace-nowrap"
                     >
                       <span>View syllabus</span>
                     </Link>
@@ -451,14 +414,9 @@ export function CoursesClient({
       {(activeTab === "available" || activeTab === "all") && (
         <section className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3.5">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                Available Courses ({exploreCoursesCatalog.length})
-              </h2>
-              <p className="hidden sm:block text-xs text-slate-600 font-medium mt-0.5">
-                Explore additional institute courses, syllabus & certifications to expand your skills.
-              </p>
-            </div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Available Courses ({exploreCoursesCatalog.length})
+            </h2>
 
             {/* Filter pills and mini search */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
@@ -494,13 +452,13 @@ export function CoursesClient({
 
           {/* Explore Courses Cards Grid */}
           {filteredExploreCourses.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
               {filteredExploreCourses.map((course: any) => (
                 <div
                   key={course.id}
-                  className="bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 p-4 space-y-3 shadow-2xs transition-all duration-150 hover:shadow-xs flex flex-col justify-between"
+                  className="bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 p-4 shadow-2xs transition-all duration-150 hover:shadow-xs flex flex-col justify-between gap-3 min-w-0 overflow-hidden"
                 >
-                  <div className="space-y-2.5">
+                  <div className="space-y-2.5 min-w-0">
                     {/* Top: Icon + Badges */}
                     <div className="flex items-start justify-between gap-2">
                       <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${course.iconBg}`}>
@@ -512,73 +470,73 @@ export function CoursesClient({
 
                       <div className="flex items-center gap-1 flex-wrap justify-end">
                         {course.isPopular && (
-                          <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-md">
+                          <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-md whitespace-nowrap">
                             Popular
                           </span>
                         )}
-                        <span className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200/70 px-2 py-0.5 rounded-md">
+                        <span className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200/70 px-2 py-0.5 rounded-md whitespace-nowrap">
                           {course.isPaid ? "Paid" : "Free"}
                         </span>
                       </div>
                     </div>
 
-                    {/* Title & Subtitle */}
-                    <div>
+                    {/* Title */}
+                    <div className="min-h-[2.5rem] flex items-start">
                       <h3 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">
                         {formatTitleCase(course.title)}
                       </h3>
-                      <p className="text-xs text-slate-600 font-normal mt-0.5 line-clamp-2">
-                        {course.subtitle}
-                      </p>
                     </div>
 
                     {/* Meta: Duration, Modules, Lessons */}
-                    <div className="flex items-center justify-between text-xs font-medium text-slate-600 pt-2 border-t border-slate-100">
-                      <span className="flex items-center gap-1 shrink-0">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-slate-600 pt-2.5 border-t border-slate-100">
+                      <span className="inline-flex items-center gap-1 min-w-0">
                         <Clock size={12} className="text-blue-600 shrink-0" />
-                        <span>{course.duration}</span>
+                        <span className="truncate">{course.duration}</span>
                       </span>
-                      <span className="flex items-center gap-1 shrink-0">
+                      <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
                         <BookOpen size={12} className="text-blue-600 shrink-0" />
                         <span>{pluralize(course.modules, "module")}</span>
                       </span>
-                      <span className="flex items-center gap-1 shrink-0">
+                      <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
                         <FileText size={12} className="text-blue-600 shrink-0" />
                         <span>{pluralize(course.lessons, "lesson")}</span>
                       </span>
                     </div>
+                  </div>
 
+                  {/* Bottom: Pricing + Action Buttons aligned across row */}
+                  <div className="space-y-3 mt-auto">
                     {/* Pricing row */}
-                    <div className="flex items-baseline gap-2 pt-1">
+                    <div className="flex items-baseline flex-wrap gap-2 pt-0.5">
                       <span className="text-base font-black text-slate-900">{course.price}</span>
                       {course.originalPrice && (
                         <span className="text-xs text-slate-500 line-through font-medium">{course.originalPrice}</span>
                       )}
                       {course.discount && (
-                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
+                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded whitespace-nowrap">
                           {course.discount}
                         </span>
                       )}
                     </div>
-                  </div>
 
-                  {/* Bottom Action Buttons: Enroll Now & View Details */}
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-                    <button 
-                      type="button"
-                      onClick={() => setInquiryCourse(course)}
-                      className="btn-app-primary text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <ShoppingBag size={13} />
-                      <span>Enroll now</span>
-                    </button>
+                    {/* Action Buttons: Enroll Now & View Details */}
+                    <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-100">
+                      <button 
+                        type="button"
+                        onClick={() => setInquiryCourse(course)}
+                        className="btn-app-primary text-xs px-2.5 flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                      >
+                        <ShoppingBag size={13} className="shrink-0" />
+                        <span>Enroll now</span>
+                      </button>
 
-                    <Link
-                      href={`/curriculum?course=${course.id}&tab=syllabus`}
-                      className="btn-app-secondary text-xs flex items-center justify-center text-center"
-                    >
-                      <span>View details</span>
-                    </Link>
+                      <Link
+                        href={`/curriculum?course=${course.id}&tab=syllabus`}
+                        className="btn-app-secondary text-xs px-2.5 flex items-center justify-center text-center whitespace-nowrap"
+                      >
+                        <span>View details</span>
+                      </Link>
+                    </div>
                   </div>
                 </div>
               ))}

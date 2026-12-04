@@ -46,11 +46,21 @@ export default async function CoursesPage() {
     .select("*")
     .order("created_at", { ascending: false });
 
-  // 3. Fetch module and lesson counts for courses
-  const { data: modules } = await supabase
-    .from("lms_modules")
-    .select("id, course_id, order_index, lessons(id, title, order_index)")
-    .order("order_index", { ascending: true });
+  // 3. Fetch module and lesson counts scoped only to available courses (no lesson titles/content)
+  const visibleCourseIds = Array.from(
+    new Set([
+      ...(enrollments || []).map((e: any) => e.course_id).filter(Boolean),
+      ...(allCourses || []).map((c: any) => c.id).filter(Boolean),
+    ])
+  );
+
+  const { data: modules } = visibleCourseIds.length > 0
+    ? await supabase
+        .from("lms_modules")
+        .select("id, course_id, order_index, lessons(id, order_index)")
+        .in("course_id", visibleCourseIds)
+        .order("order_index", { ascending: true })
+    : { data: [] };
 
   const modulesCountMap: Record<string, number> = {};
   const lessonsCountMap: Record<string, number> = {};

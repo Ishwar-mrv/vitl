@@ -1345,22 +1345,24 @@ export default function TestsClient({
         {/* Left Column (8 of 12 cols): Banner + Metrics + Tabs + Filters + Tests */}
         <div className="lg:col-span-8 space-y-4">
           {/* Hero Banner Card (Desktop only) */}
-          <div className="hidden sm:flex bg-gradient-to-r from-purple-50/70 via-indigo-50/50 to-blue-50/40 rounded-2xl border border-purple-100/70 p-4 sm:p-5 items-center justify-between gap-4 relative overflow-hidden shadow-2xs">
+          <div className="hidden sm:flex bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-4 sm:p-5 items-center justify-between gap-4 relative overflow-hidden">
             <div className="flex items-center gap-3.5 z-10 min-w-0">
-              <div className="w-12 h-12 rounded-2xl bg-purple-100/90 border border-purple-200/80 text-purple-600 flex items-center justify-center shrink-0 shadow-2xs">
+              <div
+                className="w-12 h-12 rounded-xl border border-[var(--border)] flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)",
+                  color: "#60A5FA",
+                }}
+              >
                 <CheckSquare size={22} className="stroke-[1.9]" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-xl font-bold text-slate-900 leading-tight">
+                <h2 className="text-lg font-bold text-[var(--text)] leading-tight">
                   Tests & Quizzes
                 </h2>
-                <p className="text-xs text-slate-600 mt-0.5 font-normal truncate">
-                  Real assessments, chapter quizzes & live score tracking
-                </p>
-                {/* Auto Evaluation badge */}
-                <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-slate-600 font-medium">
-                  <span className="inline-flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-md border border-purple-100">
-                    <CheckSquare size={12} className="text-purple-600" />
+                <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-[var(--text-muted)] font-medium">
+                  <span className="inline-flex items-center gap-1.5 bg-[var(--surface-2)] px-2.5 py-0.5 rounded-md border border-[var(--border)]">
+                    <CheckSquare size={12} className="text-[#60A5FA]" />
                     Auto Evaluation
                   </span>
                 </div>
@@ -1368,16 +1370,16 @@ export default function TestsClient({
             </div>
 
             {/* Right Graphic */}
-            <div className="flex items-center pr-2 shrink-0 opacity-90">
-              <div className="w-12 h-12 rounded-2xl bg-white/80 border border-purple-100 flex items-center justify-center text-purple-600 shadow-2xs">
-                <Award size={26} />
+            <div className="flex items-center pr-1 shrink-0">
+              <div className="w-11 h-11 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-[#60A5FA]">
+                <Award size={24} />
               </div>
             </div>
           </div>
 
           {/* Mobile Quick Scheduled Spotlight Card */}
           {nextScheduledTest && (
-            <div className="sm:hidden bg-gradient-to-r from-amber-500/10 via-amber-50/80 to-orange-50/50 border border-amber-200/90 rounded-2xl p-4 shadow-2xs space-y-2.5 animate-in fade-in duration-150">
+            <div className="sm:hidden bg-[var(--surface)] border border-amber-500/30 rounded-[14px] p-4 space-y-2.5 animate-in fade-in duration-150">
               <div className="flex items-center justify-between gap-2">
                 <span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full ${
                   nextScheduledTest.status === "Live" 
@@ -1726,7 +1728,6 @@ export default function TestsClient({
                         </div>
                         <p className="text-xs text-slate-600 font-medium truncate">
                           <span>{displayModule}</span>
-                          <span className="hidden sm:inline text-slate-500"> • {test.description}</span>
                         </p>
                       </div>
                     </div>

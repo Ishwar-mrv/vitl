@@ -1,13 +1,13 @@
 export default function CurriculumLoading() {
   return (
-    <div className="space-y-3 sm:space-y-4 animate-pulse pb-16">
+    <div className="space-y-3 sm:space-y-4 skeleton-wave pb-16">
       {/* Course Banner Skeleton */}
-      <div className="bg-gradient-to-r from-blue-50/70 to-indigo-50/50 rounded-2xl border border-blue-100/70 p-3.5 sm:p-5 flex items-center justify-between gap-3 shadow-2xs">
+      <div className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-3.5 sm:p-5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-blue-100 shrink-0" />
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-slate-100 shrink-0" />
           <div className="space-y-1.5">
-            <div className="h-4 sm:h-5 w-44 bg-blue-200/80 rounded" />
-            <div className="h-3 w-28 bg-blue-100 rounded" />
+            <div className="h-4 sm:h-5 w-44 bg-slate-200 rounded" />
+            <div className="h-3 w-28 bg-slate-100 rounded" />
           </div>
         </div>
       </div>

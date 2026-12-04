@@ -9,6 +9,9 @@ export const OFFLINE_KEYS = {
   COURSES: 'vl_offline_courses',
   TESTS: 'vl_offline_tests',
   CURRICULUM_PREFIX: 'vl_offline_curriculum_',
+  UNIT_CHAPTERS_PREFIX: 'vl_unit_chapters_',
+  CHAPTER_LESSONS_PREFIX: 'vl_chapter_lessons_',
+  COURSE_TAB_PREFIX: 'vl_course_tab_',
 } as const;
 
 /**
@@ -98,6 +101,72 @@ export function isOnline(): boolean {
 }
 
 /**
+ * Granular Dexie-only cache helpers (avoids bloating localStorage with chapter/lesson payloads)
+ */
+export async function saveDexieCache(key: string, data: any): Promise<void> {
+  if (typeof window === 'undefined' || data === undefined || data === null) return;
+  try {
+    await db.metadata.put({
+      key,
+      value: {
+        data,
+        timestamp: Date.now(),
+      },
+    });
+  } catch (err) {
+    console.warn(`[OfflineStore] Dexie cache write failed for ${key}:`, err);
+  }
+}
+
+export async function getDexieCache<T>(key: string): Promise<{ data: T; timestamp: number } | null> {
+  if (typeof window === 'undefined') return null;
+  try {
+    const entry = await db.metadata.get(key);
+    if (entry?.value && entry.value.data !== undefined) {
+      return {
+        data: entry.value.data as T,
+        timestamp: typeof entry.value.timestamp === 'number' ? entry.value.timestamp : 0,
+      };
+    }
+  } catch (err) {
+    console.warn(`[OfflineStore] Dexie cache read failed for ${key}:`, err);
+  }
+  return null;
+}
+
+/**
+ * Saves an individual full lesson payload (notes_content, content_url, related resources) in Dexie
+ */
+export async function saveCachedLesson(lesson: any): Promise<void> {
+  if (typeof window === 'undefined' || !lesson?.id) return;
+  try {
+    await db.lessons.put({
+      ...lesson,
+      id: lesson.id,
+      module_id: lesson.module_id || '',
+      order_index: typeof lesson.order_index === 'number' ? lesson.order_index : 0,
+      last_fetched: Date.now(),
+    });
+  } catch (err) {
+    console.warn(`[OfflineStore] Failed to cache lesson ${lesson.id}:`, err);
+  }
+}
+
+/**
+ * Reads an individual full lesson payload from Dexie
+ */
+export async function getCachedLesson(lessonId: string): Promise<any | null> {
+  if (typeof window === 'undefined' || !lessonId) return null;
+  try {
+    const entry = await db.lessons.get(lessonId);
+    return entry || null;
+  } catch (err) {
+    console.warn(`[OfflineStore] Failed to read cached lesson ${lessonId}:`, err);
+    return null;
+  }
+}
+
+/**
  * Completely purges all student-specific data from LocalStorage, Dexie IndexedDB,
  * and dynamic Workbox CacheStorage caches upon logout to prevent cross-student
  * data leakage on shared devices.
@@ -127,6 +196,8 @@ export async function clearAllOfflineData(): Promise<void> {
   // 2. Clear Dexie IndexedDB user tables
   try {
     await Promise.allSettled([
+      db.courses.clear(),
+      db.lessons.clear(),
       db.metadata.clear(),
       db.progress.clear(),
       db.notes.clear(),

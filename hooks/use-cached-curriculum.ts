@@ -1,35 +1,37 @@
-import { db } from '@/lib/db';
+import { db, type Lesson, type UserProgress } from '@/lib/db';
 import { supabase } from '@/lib/supabase';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { CacheManager } from '@/lib/cache-manager';
 
-export function useCachedCurriculum(courseId: string, userId: string) {
+export function useCachedCurriculum(courseId: string, userId: string, options: { lazyMode?: boolean } = {}) {
+  const { lazyMode = true } = options;
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
-  // 1. Modules & Lessons
+  // 1. Modules & Lessons (only used when legacy full-fetch mode is explicitly enabled)
   const modules = useLiveQuery(
-    () => db.lessons.where('module_id').notEqual('').toArray().then((lessons: any[]) => {
-      // Reconstruct modules from lessons if needed, but let's assume we store modules too
-      return db.courses.get(courseId).then(async (course: any) => {
-        const mods = await db.lessons.where('module_id').anyOf([]).toArray(); // Simplified for now
-        return mods;
-      });
-    }),
-    [courseId]
+    () => {
+      if (lazyMode) return Promise.resolve([] as Lesson[]);
+      return db.lessons.where('module_id').anyOf([]).toArray();
+    },
+    [courseId, lazyMode]
   );
 
-  // 2. Progress
+  // 2. Progress (always watched locally from Dexie for instant offline sync)
   const progress = useLiveQuery(
-    () => db.progress.where('user_id').equals(userId).toArray(),
+    () => (userId ? db.progress.where('user_id').equals(userId).toArray() : Promise.resolve([] as UserProgress[])),
     [userId]
   );
 
   useEffect(() => {
+    if (lazyMode) {
+      setIsInitialLoading(false);
+      return;
+    }
+
     const fetchAll = async () => {
       if (!courseId || !userId) return;
 
-      // Parallel fetch from Supabase via CacheManager
       await Promise.all([
         CacheManager.fetchWithCache(`modules_${courseId}`, db.lessons, async () => {
           const { data, error } = await supabase
@@ -37,8 +39,7 @@ export function useCachedCurriculum(courseId: string, userId: string) {
             .select(`id, title, order_index, lessons (*)`)
             .eq('course_id', courseId)
             .order('order_index');
-          
-          // Flatten lessons for easier IDB storage
+
           if (data) {
             const lessons = data.flatMap(m => m.lessons.map((l: any) => ({ ...l, module_id: m.id })));
             return { data: lessons, error };
@@ -55,7 +56,7 @@ export function useCachedCurriculum(courseId: string, userId: string) {
     };
 
     fetchAll();
-  }, [courseId, userId]);
+  }, [courseId, userId, lazyMode]);
 
   return {
     modules,

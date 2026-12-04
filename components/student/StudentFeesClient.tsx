@@ -393,27 +393,33 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
         <div className="lg:col-span-8 space-y-4">
           
           {/* 2. Hero Banner */}
-          <div className="bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-slate-50/40 rounded-2xl border border-indigo-100/70 p-4 sm:p-5 flex items-center justify-between gap-4 relative overflow-hidden shadow-2xs">
+          <div className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-4 sm:p-5 flex items-center justify-between gap-4 relative overflow-hidden">
             <div className="flex items-center gap-3.5 z-10 min-w-0">
-              <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-indigo-100/90 border border-indigo-200/80 text-indigo-600 flex items-center justify-center shrink-0 shadow-2xs">
+              <div
+                className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl border border-[var(--border)] flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)",
+                  color: "#60A5FA",
+                }}
+              >
                 <CreditCard size={22} className="stroke-[1.9]" />
               </div>
               <div className="min-w-0">
-                <h2 className="hidden sm:block text-xl font-bold text-slate-900 leading-tight">
+                <h2 className="hidden sm:block text-lg font-bold text-[var(--text)] leading-tight">
                   Fees & Billing Ledger
                 </h2>
-                <p className="text-xs text-slate-600 font-medium truncate">
+                <p className="text-xs text-[var(--text-muted)] font-medium truncate">
                   {formatTitleCase(fee.courses?.title) || "Course"} • {fee.students?.name || "Student"}
                 </p>
-                <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-slate-600 font-medium">
-                  <span className="hidden sm:inline-flex items-center gap-1 bg-white/70 px-2.5 py-0.5 rounded-md border border-indigo-100">
-                    <ShieldCheck size={12} className="text-emerald-600" />
+                <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-[var(--text-muted)] font-medium">
+                  <span className="hidden sm:inline-flex items-center gap-1 bg-[var(--surface-2)] px-2.5 py-0.5 rounded-md border border-[var(--border)]">
+                    <ShieldCheck size={12} className="text-emerald-500" />
                     Verified ledger
                   </span>
                   <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border font-semibold text-xs ${
-                    isPaid ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                    isPartial ? 'bg-amber-50 text-amber-800 border-amber-200' :
-                    'bg-rose-50 text-rose-700 border-rose-200'
+                    isPaid ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30' :
+                    isPartial ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' :
+                    'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/30'
                   }`}>
                     {isPaid ? <CheckCircle2 size={12} /> : isPartial ? <Clock size={12} /> : <AlertCircle size={12} />}
                     <span>{statusLabel}</span>
@@ -423,9 +429,9 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
             </div>
 
             {/* Right Graphic */}
-            <div className="hidden sm:flex items-center pr-2 shrink-0 opacity-90">
-              <div className="w-12 h-12 rounded-2xl bg-white/80 border border-indigo-100 flex items-center justify-center text-indigo-600 shadow-2xs">
-                <Receipt size={24} />
+            <div className="hidden sm:flex items-center pr-1 shrink-0">
+              <div className="w-11 h-11 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-[#60A5FA]">
+                <Receipt size={22} />
               </div>
             </div>
           </div>
@@ -798,40 +804,44 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
           </div>
 
           {/* Right Card 2: Accounts Office & Payment Assistance */}
-          <div className="bg-gradient-to-br from-indigo-50/60 to-blue-50/40 rounded-2xl border border-indigo-100 p-3.5 sm:p-5 shadow-2xs space-y-2.5 sm:space-y-3">
+          <div className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-4 sm:p-5 space-y-2.5 sm:space-y-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0 shadow-2xs">
+              <div
+                className="w-9 h-9 rounded-xl border border-[var(--border)] flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)",
+                  color: "#60A5FA",
+                }}
+              >
                 <Building size={16} />
               </div>
-              <div>
-                <h4 className="text-xs font-bold text-slate-900">Institute Accounts Office</h4>
-                <p className="hidden sm:block text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                  For fee receipts, installment extensions, or payment verification
-                </p>
-              </div>
+              <h4 className="text-xs font-bold text-[var(--text)]">Institute Accounts Office</h4>
             </div>
 
-            <div className="space-y-1.5 text-[11px] text-slate-600 font-medium pt-0.5">
+            <div className="space-y-1.5 text-xs text-[var(--text-muted)] font-medium pt-0.5">
               <div className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
                 <span>Mon – Sat: 8:00 AM – 4:00 PM</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
                 <span>Kadampara Chowk, Pratappur</span>
               </div>
             </div>
           </div>
 
           {/* Right Card 3: Security & Verification Seal */}
-          <div className="hidden lg:flex bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-2xs items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+          <div className="hidden lg:flex bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-4 items-center gap-3">
+            <div
+              className="w-9 h-9 rounded-xl border border-[var(--border)] flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: "color-mix(in srgb, var(--success) 14%, transparent)",
+                color: "var(--success)",
+              }}
+            >
               <ShieldCheck size={18} />
             </div>
-            <div>
-              <p className="text-xs font-bold text-slate-900">Verified LMS Ledger</p>
-              <p className="text-[10px] text-slate-500 mt-0.5">Transactions synchronized with central database</p>
-            </div>
+            <p className="text-xs font-bold text-[var(--text)]">Verified LMS Ledger</p>
           </div>
 
         </div>

@@ -1,6 +1,6 @@
 export default function TestsLoading() {
   return (
-    <div className="space-y-3 sm:space-y-4 animate-pulse pb-16">
+    <div className="space-y-3 sm:space-y-4 skeleton-wave pb-16">
       {/* Breadcrumbs Skeleton */}
       <div className="flex items-center gap-2 py-1">
         <div className="w-4 h-4 bg-slate-200 rounded" />

@@ -51,16 +51,28 @@ import {
   MessageCircle,
   Phone,
   X,
-  ArrowLeft
+  ArrowLeft,
+  Wifi,
+  WifiOff,
+  RotateCcw
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { calculateReadingStats } from "@/lib/readingTime";
 import dynamic from "next/dynamic";
 import { CacheManager } from "@/lib/cache-manager";
 import { useCachedCurriculum } from "@/hooks/use-cached-curriculum";
+import { useSyncStatus } from "@/hooks/use-sync-status";
 import { DownloadButton } from "@/components/DownloadButton";
 import { useSearchParams, useRouter } from "next/navigation";
-import { getOfflineData, saveOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
+import {
+  getOfflineData,
+  saveOfflineData,
+  OFFLINE_KEYS,
+  saveDexieCache,
+  getDexieCache,
+  saveCachedLesson,
+  getCachedLesson,
+} from "@/lib/offline-store";
 import { pluralize, formatTitleCase } from "@/lib/ui-helpers";
 import { ProgressBar } from "@/components/ui/MobilePrimitives";
 
@@ -188,8 +200,9 @@ export function CurriculumClient({
   availableBatches = [],
   initialChapters: propChapters = [],
   courseInfo: propCourseInfo = null,
-  assignmentsCount = 0,
-  completedAssignmentsCount = 0
+  assignmentsCount: propAssignmentsCount = 0,
+  completedAssignmentsCount: propCompletedAssignmentsCount = 0,
+  lazyMode = false,
 }: {
   initialModules: any[],
   initialProgress: string[],
@@ -204,10 +217,12 @@ export function CurriculumClient({
   initialChapters?: any[],
   courseInfo?: any,
   assignmentsCount?: number,
-  completedAssignmentsCount?: number
+  completedAssignmentsCount?: number,
+  lazyMode?: boolean,
 }) {
   const courseId = initialCourseId || propModules[0]?.course_id || "default";
   const courseKey = OFFLINE_KEYS.CURRICULUM_PREFIX + courseId;
+  const { isOnline, justReconnected, pendingCount } = useSyncStatus();
 
   // Safe offline hydration inside useEffect to prevent React 19 hydration mismatch
   const [cachedCurriculum, setCachedCurriculum] = useState<any>(null);
@@ -225,12 +240,45 @@ export function CurriculumClient({
   const initialProgress = (propProgress && propProgress.length > 0) ? propProgress : (cachedCurriculum?.progress || []);
   const initialSchedules = (propSchedules && propSchedules.length > 0) ? propSchedules : (cachedCurriculum?.schedules || []);
   const initialAllSchedules = (propAllSchedules && propAllSchedules.length > 0) ? propAllSchedules : (cachedCurriculum?.allSchedules || []);
-  const initialTests = (propTests && propTests.length > 0) ? propTests : (cachedCurriculum?.tests || []);
-  const initialMaterials = (propMaterials && propMaterials.length > 0) ? propMaterials : (cachedCurriculum?.materials || []);
-  const initialChapters = (propChapters && propChapters.length > 0) ? propChapters : (cachedCurriculum?.chapters || []);
+  const baseTests = (propTests && propTests.length > 0) ? propTests : (cachedCurriculum?.tests || []);
+  const baseMaterials = (propMaterials && propMaterials.length > 0) ? propMaterials : (cachedCurriculum?.materials || []);
+  const baseChapters = (propChapters && propChapters.length > 0) ? propChapters : (cachedCurriculum?.chapters || []);
   const courseInfo = propCourseInfo || cachedCurriculum?.courseInfo || null;
 
-  // Auto-cache curriculum whenever valid server data is provided
+  // Granular on-demand state for Units -> Chapters -> Lessons -> Tabs
+  const [chaptersByModule, setChaptersByModule] = useState<Record<string, any[]>>({});
+  const [uncategorizedByModule, setUncategorizedByModule] = useState<Record<string, any[]>>({});
+  const [loadedModules, setLoadedModules] = useState<Record<string, boolean>>({});
+  const [loadingModules, setLoadingModules] = useState<Record<string, boolean>>({});
+  const [moduleErrors, setModuleErrors] = useState<Record<string, string>>({});
+
+  const [lessonsByChapter, setLessonsByChapter] = useState<Record<string, any[]>>({});
+  const [loadingChapters, setLoadingChapters] = useState<Record<string, boolean>>({});
+  const [chapterErrors, setChapterErrors] = useState<Record<string, string>>({});
+
+  const [lazyTests, setLazyTests] = useState<any[]>(baseTests);
+  const [lazyMaterials, setLazyMaterials] = useState<any[]>(baseMaterials);
+  const [assignmentsCount, setAssignmentsCount] = useState<number>(propAssignmentsCount);
+  const [completedAssignmentsCount, setCompletedAssignmentsCount] = useState<number>(propCompletedAssignmentsCount);
+  const [loadingTab, setLoadingTab] = useState<Record<string, boolean>>({});
+  const [loadedTabs, setLoadedTabs] = useState<Record<string, boolean>>({});
+  const [tabErrors, setTabErrors] = useState<Record<string, string>>({});
+  const [seriesModules, setSeriesModules] = useState<any[]>([]);
+  const [seriesChapters, setSeriesChapters] = useState<any[]>([]);
+
+  const initialTests = lazyTests;
+  const initialMaterials = lazyMaterials;
+  const initialChapters = useMemo(() => {
+    const merged = new Map<string, any>();
+    baseChapters.forEach((c: any) => merged.set(c.id, c));
+    Object.values(chaptersByModule).flat().forEach((c: any) => merged.set(c.id, c));
+    seriesChapters.forEach((c: any) => {
+      if (!merged.has(c.id)) merged.set(c.id, c);
+    });
+    return Array.from(merged.values());
+  }, [baseChapters, chaptersByModule, seriesChapters]);
+
+  // Auto-cache lightweight course shell whenever valid server data is provided
   useEffect(() => {
     if (propModules && propModules.length > 0) {
       saveOfflineData(courseKey, {
@@ -238,21 +286,26 @@ export function CurriculumClient({
         progress: propProgress,
         schedules: propSchedules,
         allSchedules: propAllSchedules,
-        tests: propTests,
-        materials: propMaterials,
-        chapters: propChapters,
+        tests: lazyMode ? [] : propTests,
+        materials: lazyMode ? [] : propMaterials,
+        chapters: lazyMode ? [] : propChapters,
         courseInfo: propCourseInfo,
       });
     }
-  }, [courseKey, propModules, propProgress, propSchedules, propAllSchedules, propTests, propMaterials, propChapters, propCourseInfo]);
+  }, [courseKey, lazyMode, propModules, propProgress, propSchedules, propAllSchedules, propTests, propMaterials, propChapters, propCourseInfo]);
 
-  const [chapters] = useState<any[]>(initialChapters);
+  const chapters = initialChapters;
 
-  // Use cached data
-  const { modules: cachedModules, progress: cachedProgress } = useCachedCurriculum(courseId || "", studentId);
+  // Use live progress from Dexie without triggering bulk lessons (*) download in lazyMode
+  const { modules: cachedModules, progress: cachedProgress } = useCachedCurriculum(
+    courseId || "",
+    studentId,
+    { lazyMode }
+  );
 
+  // In lazyMode, keep all Units collapsed initially so only Unit names are shown on Syllabus entry
   const [expandedModules, setExpandedModules] = useState<string[]>(
-    initialModules[0] ? [initialModules[0].id] : []
+    lazyMode ? [] : (initialModules[0] ? [initialModules[0].id] : [])
   );
 
   // Use local state for immediate feedback, synced with cachedProgress
@@ -281,6 +334,8 @@ export function CurriculumClient({
 
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
   const [activeLesson, setActiveLesson] = useState<any>(null);
+  const [loadingActiveLesson, setLoadingActiveLesson] = useState(false);
+  const [lessonLoadError, setLessonLoadError] = useState<string | null>(null);
   const [lastClosedLessonId, setLastClosedLessonId] = useState<string | null>(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [currentSchedules, setCurrentSchedules] = useState<any[]>(initialSchedules);
@@ -467,8 +522,237 @@ export function CurriculumClient({
     }
   }, [tabParam]);
 
-  // Use cached modules if available, otherwise fallback to initial
-  const displayModules = cachedModules && cachedModules.length > 0 ? cachedModules : initialModules;
+  // Merge lazy-loaded unit chapters/uncategorized/chapter-lessons/series into displayModules
+  const displayModules = useMemo(() => {
+    const baseMods =
+      !lazyMode && cachedModules && cachedModules.length > 0
+        ? cachedModules
+        : initialModules;
+
+    if (!lazyMode) return baseMods;
+
+    return baseMods.map((mod: any) => {
+      const seriesMatch = seriesModules.find((sm: any) => sm.id === mod.id);
+      const unitChapters = chaptersByModule[mod.id] || [];
+      const chapterLessons = unitChapters.flatMap((ch: any) => lessonsByChapter[ch.id] || []);
+      const uncatLessons = uncategorizedByModule[mod.id] || [];
+
+      // Combine loaded lessons without duplicates (seriesMatch provides full light list if loaded)
+      const byId = new Map<string, any>();
+      (seriesMatch?.lessons || []).forEach((l: any) => byId.set(l.id, l));
+      uncatLessons.forEach((l: any) => byId.set(l.id, l));
+      chapterLessons.forEach((l: any) => byId.set(l.id, l));
+
+      return {
+        ...mod,
+        lessons: Array.from(byId.values()),
+      };
+    });
+  }, [lazyMode, cachedModules, initialModules, seriesModules, chaptersByModule, lessonsByChapter, uncategorizedByModule]);
+
+  const CACHE_STALE_MS = 5 * 60 * 1000; // 5 minutes background revalidation window
+
+  const loadUnitChapters = async (moduleId: string, forceRefresh = false) => {
+    if (!courseId || !moduleId) return;
+    if (loadedModules[moduleId] && !forceRefresh) return;
+
+    const cacheKey = `${OFFLINE_KEYS.UNIT_CHAPTERS_PREFIX}${courseId}_${moduleId}`;
+    setModuleErrors((prev) => {
+      if (!prev[moduleId]) return prev;
+      const next = { ...prev };
+      delete next[moduleId];
+      return next;
+    });
+
+    // 1. Instant Dexie cache read first (works offline + 0ms UI render online)
+    if (!forceRefresh) {
+      const cached = await getDexieCache<{ chapters: any[]; uncategorizedLessons: any[] }>(cacheKey);
+      if (cached?.data) {
+        setChaptersByModule((prev) => ({ ...prev, [moduleId]: cached.data.chapters || [] }));
+        setUncategorizedByModule((prev) => ({ ...prev, [moduleId]: cached.data.uncategorizedLessons || [] }));
+        setLoadedModules((prev) => ({ ...prev, [moduleId]: true }));
+
+        const isStale = Date.now() - cached.timestamp > CACHE_STALE_MS;
+        if (!isStale || !navigator.onLine) {
+          return;
+        }
+      }
+    }
+
+    // 2. If offline and not cached, surface graceful offline message
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setModuleErrors((prev) => ({
+        ...prev,
+        [moduleId]: "You are offline. Connect once to load chapters for this unit; they will stay cached afterwards.",
+      }));
+      return;
+    }
+
+    // 3. Fetch only this unit's chapters
+    setLoadingModules((prev) => ({ ...prev, [moduleId]: true }));
+    try {
+      const res = await fetch(`/api/curriculum/${courseId}/units/${moduleId}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const chs = data.chapters || [];
+      const uncat = data.uncategorizedLessons || [];
+
+      setChaptersByModule((prev) => ({ ...prev, [moduleId]: chs }));
+      setUncategorizedByModule((prev) => ({ ...prev, [moduleId]: uncat }));
+      setLoadedModules((prev) => ({ ...prev, [moduleId]: true }));
+
+      await saveDexieCache(cacheKey, { chapters: chs, uncategorizedLessons: uncat });
+    } catch {
+      if (!loadedModules[moduleId]) {
+        setModuleErrors((prev) => ({
+          ...prev,
+          [moduleId]: "Could not load chapters right now. Check your connection and try again.",
+        }));
+      }
+    } finally {
+      setLoadingModules((prev) => ({ ...prev, [moduleId]: false }));
+    }
+  };
+
+  const loadChapterLessons = async (chapterId: string, forceRefresh = false) => {
+    if (!courseId || !chapterId) return;
+    if (lessonsByChapter[chapterId] && !forceRefresh) return;
+
+    const cacheKey = `${OFFLINE_KEYS.CHAPTER_LESSONS_PREFIX}${courseId}_${chapterId}`;
+    setChapterErrors((prev) => {
+      if (!prev[chapterId]) return prev;
+      const next = { ...prev };
+      delete next[chapterId];
+      return next;
+    });
+
+    // 1. Instant Dexie cache read
+    if (!forceRefresh) {
+      const cached = await getDexieCache<any[]>(cacheKey);
+      if (cached?.data) {
+        setLessonsByChapter((prev) => ({ ...prev, [chapterId]: cached.data }));
+        const isStale = Date.now() - cached.timestamp > CACHE_STALE_MS;
+        if (!isStale || !navigator.onLine) {
+          return;
+        }
+      }
+    }
+
+    // 2. Offline guard
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setChapterErrors((prev) => ({
+        ...prev,
+        [chapterId]: "You are offline. Connect once to load topics for this chapter.",
+      }));
+      return;
+    }
+
+    // 3. Fetch only this chapter's light lesson list (no notes_content / content_url)
+    setLoadingChapters((prev) => ({ ...prev, [chapterId]: true }));
+    try {
+      const res = await fetch(`/api/curriculum/${courseId}/chapters/${chapterId}/lessons`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const lessons = data.lessons || [];
+      setLessonsByChapter((prev) => ({ ...prev, [chapterId]: lessons }));
+      await saveDexieCache(cacheKey, lessons);
+    } catch {
+      if (!lessonsByChapter[chapterId]) {
+        setChapterErrors((prev) => ({
+          ...prev,
+          [chapterId]: "Could not load topics. Check your connection and retry.",
+        }));
+      }
+    } finally {
+      setLoadingChapters((prev) => ({ ...prev, [chapterId]: false }));
+    }
+  };
+
+  const loadTabData = async (tabName: "resources" | "series" | "overview" | "tests", forceRefresh = false) => {
+    if (!courseId || !lazyMode) return;
+    if (loadedTabs[tabName] && !forceRefresh) return;
+
+    const cacheKey = `${OFFLINE_KEYS.COURSE_TAB_PREFIX}${courseId}_${tabName}`;
+    setTabErrors((prev) => {
+      if (!prev[tabName]) return prev;
+      const next = { ...prev };
+      delete next[tabName];
+      return next;
+    });
+
+    const applyTabPayload = (payload: any) => {
+      if (!payload) return;
+      if (tabName === "resources" && Array.isArray(payload.materials)) {
+        setLazyMaterials(payload.materials);
+      } else if (tabName === "series") {
+        if (Array.isArray(payload.modules)) setSeriesModules(payload.modules);
+        if (Array.isArray(payload.chapters)) setSeriesChapters(payload.chapters);
+      } else if (tabName === "overview") {
+        if (typeof payload.assignmentsCount === "number") setAssignmentsCount(payload.assignmentsCount);
+        if (typeof payload.completedAssignmentsCount === "number") setCompletedAssignmentsCount(payload.completedAssignmentsCount);
+      } else if (tabName === "tests" && Array.isArray(payload.tests)) {
+        setLazyTests(payload.tests);
+      }
+      setLoadedTabs((prev) => ({ ...prev, [tabName]: true }));
+    };
+
+    if (!forceRefresh) {
+      const cached = await getDexieCache<any>(cacheKey);
+      if (cached?.data) {
+        applyTabPayload(cached.data);
+        const isStale = Date.now() - cached.timestamp > CACHE_STALE_MS;
+        if (!isStale || !navigator.onLine) return;
+      }
+    }
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      if (!loadedTabs[tabName]) {
+        setTabErrors((prev) => ({
+          ...prev,
+          [tabName]: "You are offline and this tab has not been cached yet.",
+        }));
+      }
+      return;
+    }
+
+    setLoadingTab((prev) => ({ ...prev, [tabName]: true }));
+    try {
+      const res = await fetch(`/api/curriculum/${courseId}/tab?name=${tabName}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const payload = await res.json();
+      applyTabPayload(payload);
+      await saveDexieCache(cacheKey, payload);
+    } catch {
+      if (!loadedTabs[tabName]) {
+        setTabErrors((prev) => ({
+          ...prev,
+          [tabName]: "Could not load section data right now. Retry when online.",
+        }));
+      }
+    } finally {
+      setLoadingTab((prev) => ({ ...prev, [tabName]: false }));
+    }
+  };
+
+  // Trigger on-demand tab fetch when user switches tabs or searches across syllabus in lazyMode
+  useEffect(() => {
+    if (!lazyMode) return;
+    if (activeTab === "resources") {
+      loadTabData("resources");
+    } else if (activeTab === "series") {
+      loadTabData("series");
+    } else if (activeTab === "overview") {
+      loadTabData("overview");
+      loadTabData("series");
+    }
+  }, [activeTab, lazyMode, courseId]);
+
+  useEffect(() => {
+    if (!lazyMode) return;
+    if (searchTerm.trim() !== "" || filterType !== "all" || filterStatus !== "all") {
+      loadTabData("series");
+    }
+  }, [searchTerm, filterType, filterStatus, lazyMode, courseId]);
 
   const activeBatchId = useMemo(() => {
     if (!activeBatch || !availableBatches) return null;
@@ -596,19 +880,46 @@ export function CurriculumClient({
     });
   }, [allLessons]);
 
+  const allModuleLessonIds = useMemo(() => {
+    const ids = new Set<string>();
+    batchModules.forEach((m: any) => {
+      if (Array.isArray(m.lesson_ids) && m.lesson_ids.length > 0) {
+        m.lesson_ids.forEach((id: string) => ids.add(id));
+      } else {
+        (m.lessons || []).forEach((l: any) => {
+          if (l.id) ids.add(l.id);
+        });
+      }
+    });
+    return Array.from(ids);
+  }, [batchModules]);
+
   const completedClasses = useMemo(() => {
+    if (lazyMode && classLessons.length === 0 && allModuleLessonIds.length > 0) {
+      return allModuleLessonIds
+        .filter((id) => userProgress.includes(id))
+        .map((id) => ({ id }));
+    }
     return classLessons.filter((l: any) => userProgress.includes(l.id));
-  }, [classLessons, userProgress]);
+  }, [lazyMode, classLessons, allModuleLessonIds, userProgress]);
+
+  const effectiveTotalClassCount = useMemo(() => {
+    if (classLessons.length > 0) return classLessons.length;
+    return allModuleLessonIds.length;
+  }, [classLessons, allModuleLessonIds]);
 
   const totalProgress = useMemo(() => {
-    if (classLessons.length === 0) return 0;
-    return Math.round((completedClasses.length / classLessons.length) * 100);
-  }, [classLessons, completedClasses]);
+    if (effectiveTotalClassCount === 0) return 0;
+    return Math.round((completedClasses.length / effectiveTotalClassCount) * 100);
+  }, [effectiveTotalClassCount, completedClasses]);
 
   const completedModulesCount = useMemo(() => {
     return batchModules.filter((m: any) => {
-      const lessons = m.lessons || [];
-      return lessons.length > 0 && lessons.every((l: any) => userProgress.includes(l.id));
+      const ids: string[] =
+        Array.isArray(m.lesson_ids) && m.lesson_ids.length > 0
+          ? m.lesson_ids
+          : (m.lessons || []).map((l: any) => l.id);
+      return ids.length > 0 && ids.every((id: string) => userProgress.includes(id));
     }).length;
   }, [batchModules, userProgress]);
 
@@ -728,85 +1039,94 @@ export function CurriculumClient({
 
   // Filter displayModules down to matching search/filter constraints
   const filteredModules = useMemo(() => {
-    return batchModules.map((module: any) => {
-      const lessons = (module.lessons || []).sort((a: any, b: any) => a.order_index - b.order_index);
+    const hasActiveFilter =
+      searchTerm.trim() !== "" || filterType !== "all" || filterStatus !== "all";
 
-      const filteredLessons = lessons.filter((lesson: any) => {
-        // Search term filter
-        if (searchTerm.trim() !== "") {
-          const lTitle = lesson.title.toLowerCase();
-          const sTerm = searchTerm.toLowerCase();
-          if (!lTitle.includes(sTerm)) return false;
-        }
+    return batchModules
+      .map((module: any) => {
+        const lessons = (module.lessons || []).sort((a: any, b: any) => a.order_index - b.order_index);
 
-        // Type filter
-        const lType = (lesson.lesson_type || lesson.type || '').toLowerCase();
-        if (filterType !== 'all') {
-          if (filterType === 'video' && lType !== 'video') return false;
-          if (filterType === 'article' && lType !== 'article') return false;
-          if (filterType === 'document' && lType !== 'document') return false;
-          if (filterType === 'offline' && !lType.includes('offline') && lType !== 'assignment') return false;
-        }
+        const filteredLessons = lessons.filter((lesson: any) => {
+          // Search term filter
+          if (searchTerm.trim() !== "") {
+            const lTitle = lesson.title.toLowerCase();
+            const sTerm = searchTerm.toLowerCase();
+            if (!lTitle.includes(sTerm)) return false;
+          }
 
-        // Status filter
-        const isCompleted = userProgress.includes(lesson.id);
-        const schedule = getLatestScheduleForLesson(currentSchedules, lesson);
+          // Type filter
+          const lType = (lesson.lesson_type || lesson.type || '').toLowerCase();
+          if (filterType !== 'all') {
+            if (filterType === 'video' && lType !== 'video') return false;
+            if (filterType === 'article' && lType !== 'article') return false;
+            if (filterType === 'document' && lType !== 'document') return false;
+            if (filterType === 'offline' && !lType.includes('offline') && lType !== 'assignment') return false;
+          }
 
-        let isScheduled = false;
-        let isTimeReached = false;
-        if (schedule) {
-          isScheduled = true;
-          const schedDate = new Date(schedule.date);
-          const schedTime = schedule.start_time || "00:00";
-          const [sh, sm] = schedTime.split(':');
-          schedDate.setHours(parseInt(sh), parseInt(sm), 0);
-          isTimeReached = now >= schedDate;
-        }
-        const isLocked = !isScheduled || !isTimeReached;
+          // Status filter
+          const isCompleted = userProgress.includes(lesson.id);
+          const schedule = getLatestScheduleForLesson(currentSchedules, lesson);
 
-        if (filterStatus === 'completed' && !isCompleted) return false;
-        if (filterStatus === 'in_progress' && (isCompleted || isLocked)) return false;
-        if (filterStatus === 'locked' && !isLocked) return false;
+          let isScheduled = false;
+          let isTimeReached = false;
+          if (schedule) {
+            isScheduled = true;
+            const schedDate = new Date(schedule.date);
+            const schedTime = schedule.start_time || "00:00";
+            const [sh, sm] = schedTime.split(':');
+            schedDate.setHours(parseInt(sh), parseInt(sm), 0);
+            isTimeReached = now >= schedDate;
+          }
+          const isLocked = !isScheduled || !isTimeReached;
 
-        return true;
+          if (filterStatus === 'completed' && !isCompleted) return false;
+          if (filterStatus === 'in_progress' && (isCompleted || isLocked)) return false;
+          if (filterStatus === 'locked' && !isLocked) return false;
+
+          return true;
+        });
+
+        return {
+          ...module,
+          lessons: filteredLessons,
+        };
+      })
+      .filter((module: any) => {
+        if (lazyMode && !hasActiveFilter) return true;
+        return module.lessons.length > 0;
       });
+  }, [batchModules, lazyMode, searchTerm, filterType, filterStatus, userProgress, currentSchedules, now]);
 
-      return {
-        ...module,
-        lessons: filteredLessons
-      };
-    }).filter((module: any) => module.lessons.length > 0);
-  }, [batchModules, searchTerm, filterType, filterStatus, userProgress, currentSchedules, now]);
-
-  // Auto-open lesson if lessonId is in URL
+  // Auto-open lesson if lessonId is in URL (supports direct deep links even before units are expanded)
   useEffect(() => {
-    if (lessonIdParam && allLessons.length > 0 && !activeLesson && lessonIdParam !== lastClosedLessonId) {
-      const lessonToOpen = allLessons.find(l => l.id === lessonIdParam);
-      if (lessonToOpen) {
-        // Check if locked before auto-opening
-        const schedule = getLatestScheduleForLesson(currentSchedules, lessonToOpen);
+    if (!lessonIdParam || activeLesson || lessonIdParam === lastClosedLessonId) return;
 
-        let isScheduled = false;
-        let isTimeReached = false;
+    const lessonToOpen = allLessons.find(l => l.id === lessonIdParam);
+    if (lessonToOpen) {
+      const schedule = getLatestScheduleForLesson(currentSchedules, lessonToOpen);
+      let isScheduled = false;
+      let isTimeReached = false;
 
-        if (schedule) {
-          isScheduled = true;
-          const schedDate = new Date(schedule.date);
-          const schedTime = schedule.start_time || "00:00";
-          const [sh, sm] = schedTime.split(':');
-          schedDate.setHours(parseInt(sh), parseInt(sm), 0);
-          isTimeReached = now >= schedDate;
-        }
-
-        const isLocked = !isScheduled || !isTimeReached;
-
-        if (!isLocked) {
-          setActiveLesson(lessonToOpen);
-          setIsFullScreen(true);
-        }
+      if (schedule) {
+        isScheduled = true;
+        const schedDate = new Date(schedule.date);
+        const schedTime = schedule.start_time || "00:00";
+        const [sh, sm] = schedTime.split(':');
+        schedDate.setHours(parseInt(sh), parseInt(sm), 0);
+        isTimeReached = now >= schedDate;
       }
+
+      const isLocked = !isScheduled || !isTimeReached;
+      if (!isLocked) {
+        openLesson(lessonToOpen);
+      }
+      return;
     }
-  }, [lessonIdParam, allLessons, activeLesson, currentSchedules, now]);
+
+    if (lazyMode) {
+      openLesson({ id: lessonIdParam, title: "Opening Topic...", lesson_type: "notes" });
+    }
+  }, [lessonIdParam, lazyMode, allLessons, activeLesson, lastClosedLessonId, currentSchedules, now]);
 
   async function toggleLessonCompletion(lessonId: string, currentStatus: boolean) {
     setIsUpdating(lessonId);
@@ -829,20 +1149,113 @@ export function CurriculumClient({
   }
 
   const toggleModule = (id: string) => {
+    const isCurrentlyExpanded = expandedModules.includes(id);
     setExpandedModules(prev =>
-      prev.includes(id) ? prev.filter(m => m !== id) : [...prev, id]
+      isCurrentlyExpanded ? prev.filter(m => m !== id) : [...prev, id]
     );
+    if (!isCurrentlyExpanded && lazyMode) {
+      loadUnitChapters(id);
+    }
   };
 
-  const calculateModuleProgress = (moduleLessons: any[]) => {
-    if (!moduleLessons || moduleLessons.length === 0) return 0;
-    const completedCount = moduleLessons.filter(l => userProgress.includes(l.id)).length;
-    return Math.round((completedCount / moduleLessons.length) * 100);
+  const calculateModuleProgress = (module: any) => {
+    const loadedLessons = module?.lessons || [];
+    const lessonIds: string[] =
+      Array.isArray(module?.lesson_ids) && module.lesson_ids.length > 0
+        ? module.lesson_ids
+        : loadedLessons.map((l: any) => l.id);
+    if (lessonIds.length === 0) return 0;
+    const completedCount = lessonIds.filter((id: string) => userProgress.includes(id)).length;
+    return Math.round((completedCount / lessonIds.length) * 100);
+  };
+
+  const loadFullLessonContent = async (lesson: any, forceRefresh = false) => {
+    if (!lesson?.id) return;
+    setLessonLoadError(null);
+
+    const hasInlineContent = Boolean(lesson.notes_content || lesson.content_url);
+    if (hasInlineContent && !forceRefresh) {
+      // Cache silently in Dexie for offline reuse
+      saveCachedLesson(lesson).catch(() => {});
+      return;
+    }
+
+    // 1. Check Dexie individual lesson cache first (0ms, works offline)
+    if (!forceRefresh) {
+      const cached = await getCachedLesson(lesson.id);
+      if (cached && (cached.notes_content || cached.content_url)) {
+        setActiveLesson((prev: any) => (prev?.id === lesson.id ? { ...prev, ...cached } : cached));
+        if (Array.isArray(cached.relatedTests) && cached.relatedTests.length > 0) {
+          setLazyTests((prev) => {
+            const byId = new Map(prev.map((t: any) => [t.id, t]));
+            cached.relatedTests.forEach((t: any) => byId.set(t.id, t));
+            return Array.from(byId.values());
+          });
+        }
+        if (Array.isArray(cached.relatedMaterials) && cached.relatedMaterials.length > 0) {
+          setLazyMaterials((prev) => {
+            const byId = new Map(prev.map((m: any) => [m.id, m]));
+            cached.relatedMaterials.forEach((m: any) => byId.set(m.id, m));
+            return Array.from(byId.values());
+          });
+        }
+
+        const isStale = !cached.last_fetched || Date.now() - cached.last_fetched > 10 * 60 * 1000;
+        if (!isStale || !navigator.onLine) {
+          return;
+        }
+      }
+    }
+
+    // 2. If offline & not cached
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setLessonLoadError("This topic isn't saved for offline reading yet. Connect to the internet once to load and cache it.");
+      return;
+    }
+
+    // 3. Fetch only this single topic's full content
+    setLoadingActiveLesson(true);
+    try {
+      const res = await fetch(`/api/curriculum/lessons/${lesson.id}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data?.lesson) {
+        const mergedLesson = {
+          ...lesson,
+          ...data.lesson,
+          relatedTests: data.relatedTests || [],
+          relatedMaterials: data.relatedMaterials || [],
+        };
+        setActiveLesson((prev: any) => (prev?.id === lesson.id || !prev ? mergedLesson : prev));
+        await saveCachedLesson(mergedLesson);
+
+        if (Array.isArray(data.relatedTests) && data.relatedTests.length > 0) {
+          setLazyTests((prev) => {
+            const byId = new Map(prev.map((t: any) => [t.id, t]));
+            data.relatedTests.forEach((t: any) => byId.set(t.id, t));
+            return Array.from(byId.values());
+          });
+        }
+        if (Array.isArray(data.relatedMaterials) && data.relatedMaterials.length > 0) {
+          setLazyMaterials((prev) => {
+            const byId = new Map(prev.map((m: any) => [m.id, m]));
+            data.relatedMaterials.forEach((m: any) => byId.set(m.id, m));
+            return Array.from(byId.values());
+          });
+        }
+      }
+    } catch {
+      setLessonLoadError("Unable to load this topic right now. Check your connection and retry.");
+    } finally {
+      setLoadingActiveLesson(false);
+    }
   };
 
   const openLesson = (lesson: any) => {
     setActiveLesson(lesson);
+    setLessonLoadError(null);
     setIsFullScreen(true);
+    loadFullLessonContent(lesson);
   };
 
   const courseTitle = courseInfo?.title || "DCA (Diploma in Computer Application)";
@@ -869,12 +1282,17 @@ export function CurriculumClient({
     return "ISO Certified Certificate";
   }, [courseInfo]);
 
-  const totalLessonsCount = classLessons.length;
+  const totalLessonsCount = effectiveTotalClassCount;
+
+  const buildTabUrl = (tab: string) =>
+    courseId && courseId !== "default"
+      ? `/curriculum?course=${encodeURIComponent(courseId)}&tab=${tab}`
+      : `/curriculum?tab=${tab}`;
 
   return (
     <div className="max-w-7xl mx-auto space-y-3">
-      {/* Compact 44px Back Navigation (avoids repeating the banner title/count) */}
-      <div className="flex items-center">
+      {/* Compact 44px Back Navigation + Online/Offline Sync Pill */}
+      <div className="flex items-center justify-between gap-2">
         <Link
           href="/courses"
           aria-label="Back to My Courses"
@@ -883,6 +1301,23 @@ export function CurriculumClient({
           <ArrowLeft size={18} />
           <span>Back to My Courses</span>
         </Link>
+
+        {!isOnline ? (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
+            <WifiOff size={12} />
+            <span>Offline • Cached Data</span>
+          </span>
+        ) : justReconnected ? (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+            <Wifi size={12} />
+            <span>Back Online{pendingCount > 0 ? " • Syncing..." : ""}</span>
+          </span>
+        ) : pendingCount > 0 ? (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/80">
+            <RotateCcw size={12} className="animate-spin" />
+            <span>Syncing ({pendingCount})</span>
+          </span>
+        ) : null}
       </div>
 
       {/* Main Grid: Left Column (Banner + Tabs + Modules) & Right Column (Widgets) */}
@@ -939,7 +1374,7 @@ export function CurriculumClient({
               type="button"
               onClick={() => {
                 setActiveTab('syllabus');
-                router.replace('/curriculum?tab=syllabus', { scroll: false });
+                router.replace(buildTabUrl('syllabus'), { scroll: false });
               }}
               className={`min-h-[44px] pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap flex items-center touch-manipulation ${activeTab === 'syllabus'
                   ? 'text-blue-600 font-bold border-b-2 border-blue-600'
@@ -953,7 +1388,7 @@ export function CurriculumClient({
               type="button"
               onClick={() => {
                 setActiveTab('series');
-                router.replace('/curriculum?tab=series', { scroll: false });
+                router.replace(buildTabUrl('series'), { scroll: false });
               }}
               className={`min-h-[44px] pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap flex items-center touch-manipulation ${activeTab === 'series'
                   ? 'text-blue-600 font-bold border-b-2 border-blue-600'
@@ -967,7 +1402,7 @@ export function CurriculumClient({
               type="button"
               onClick={() => {
                 setActiveTab('overview');
-                router.replace('/curriculum?tab=overview', { scroll: false });
+                router.replace(buildTabUrl('overview'), { scroll: false });
               }}
               className={`min-h-[44px] pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap flex items-center touch-manipulation ${activeTab === 'overview'
                   ? 'text-blue-600 font-bold border-b-2 border-blue-600'
@@ -981,7 +1416,7 @@ export function CurriculumClient({
               type="button"
               onClick={() => {
                 setActiveTab('assignments');
-                router.replace('/curriculum?tab=assignments', { scroll: false });
+                router.replace(buildTabUrl('assignments'), { scroll: false });
               }}
               className={`min-h-[44px] pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap flex items-center touch-manipulation ${activeTab === 'assignments'
                   ? 'text-blue-600 font-bold border-b-2 border-blue-600'
@@ -995,7 +1430,7 @@ export function CurriculumClient({
               type="button"
               onClick={() => {
                 setActiveTab('projects');
-                router.replace('/curriculum?tab=projects', { scroll: false });
+                router.replace(buildTabUrl('projects'), { scroll: false });
               }}
               className={`min-h-[44px] pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap flex items-center touch-manipulation ${activeTab === 'projects'
                   ? 'text-blue-600 font-bold border-b-2 border-blue-600'
@@ -1009,7 +1444,7 @@ export function CurriculumClient({
               type="button"
               onClick={() => {
                 setActiveTab('resources');
-                router.replace('/curriculum?tab=resources', { scroll: false });
+                router.replace(buildTabUrl('resources'), { scroll: false });
               }}
               className={`min-h-[44px] pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap flex items-center touch-manipulation ${activeTab === 'resources'
                   ? 'text-blue-600 font-bold border-b-2 border-blue-600'
@@ -1025,56 +1460,38 @@ export function CurriculumClient({
             {activeTab === 'overview' ? (
               /* Overview View - Clean compact styling with regular/medium fonts */
               <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 sm:p-4 shadow-2xs space-y-3.5">
-                {/* 1. About This Course */}
+                {/* 1. Course Highlights */}
                 <div className="space-y-2">
-                  <div>
-                    <h3 className="text-xs sm:text-sm font-semibold text-slate-800">About This Course</h3>
-                    <p className="text-[11px] text-slate-600 font-normal mt-0.5 leading-relaxed">
-                      {courseInfo?.description ||
-                        "This course will take you from beginner to advanced level in computer applications and technology. You will learn foundational concepts, practical workflows, and build real-world projects with practical examples."}
-                    </p>
-                  </div>
+                  <h3 className="text-xs sm:text-sm font-semibold text-slate-800">Course Highlights</h3>
 
                   {/* 4 Feature Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200/80 bg-white">
+                    <div className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200/80 bg-white">
                       <div className="w-7 h-7 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                         <User size={14} />
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-semibold text-slate-800 leading-tight">Beginner Friendly</p>
-                        <p className="hidden sm:block text-[9px] text-slate-400 mt-0.5">Step by step learning</p>
-                      </div>
+                      <p className="text-xs font-semibold text-slate-800 leading-tight">Beginner Friendly</p>
                     </div>
 
-                    <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200/80 bg-white">
+                    <div className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200/80 bg-white">
                       <div className="w-7 h-7 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                         <Layers size={14} />
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-semibold text-slate-800 leading-tight">Hands-on Projects</p>
-                        <p className="hidden sm:block text-[9px] text-slate-400 mt-0.5">Build real websites</p>
-                      </div>
+                      <p className="text-xs font-semibold text-slate-800 leading-tight">Hands-on Projects</p>
                     </div>
 
-                    <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200/80 bg-white">
+                    <div className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200/80 bg-white">
                       <div className="w-7 h-7 rounded-md bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
                         <PlayCircle size={14} />
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-semibold text-slate-800 leading-tight">Video + Notes</p>
-                        <p className="hidden sm:block text-[9px] text-slate-400 mt-0.5">Learn with practice</p>
-                      </div>
+                      <p className="text-xs font-semibold text-slate-800 leading-tight">Video + Notes</p>
                     </div>
 
-                    <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200/80 bg-white">
+                    <div className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200/80 bg-white">
                       <div className="w-7 h-7 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                         <Award size={14} />
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-semibold text-slate-800 leading-tight">Certificate</p>
-                        <p className="hidden sm:block text-[9px] text-slate-400 mt-0.5">Get on completion</p>
-                      </div>
+                      <p className="text-xs font-semibold text-slate-800 leading-tight">Certificate</p>
                     </div>
                   </div>
                 </div>
@@ -1747,16 +2164,11 @@ export function CurriculumClient({
             ) : activeTab === 'resources' ? (
               /* Resources / Notes & Materials View */
               <div className="space-y-3">
-                {/* 1. Header with title, subtitle & count pill */}
+                {/* 1. Header with title & count pill */}
                 <div className="flex items-center justify-between pb-0.5">
-                  <div className="min-w-0">
-                    <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-tight">
-                      Notes & Materials
-                    </h3>
-                    <p className="hidden sm:block text-xs text-slate-500 mt-0.5 font-normal">
-                      Download module notes, cheatsheets & guides
-                    </p>
-                  </div>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+                    Notes & Materials
+                  </h3>
                   <div className="px-2.5 sm:px-3 py-1 rounded-full border border-blue-200 bg-blue-50/60 text-blue-700 text-[11px] sm:text-xs font-semibold shadow-2xs shrink-0">
                     {effectiveMaterials.length} Items
                   </div>
@@ -1811,7 +2223,34 @@ export function CurriculumClient({
                 )}
 
                 {/* 4. Materials List */}
-                {filteredMaterialsList.length === 0 ? (
+                {loadingTab.resources && effectiveMaterials.length === 0 ? (
+                  <div className="space-y-2 skeleton-wave">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div key={i} className="bg-white rounded-2xl border border-slate-200/80 p-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 flex-1">
+                          <div className="w-10 h-10 rounded-xl bg-slate-100 shrink-0" />
+                          <div className="space-y-2 flex-1">
+                            <div className="h-3.5 w-48 bg-slate-200 rounded" />
+                            <div className="h-2.5 w-24 bg-slate-100 rounded" />
+                          </div>
+                        </div>
+                        <div className="h-8 w-16 bg-slate-100 rounded-lg shrink-0" />
+                      </div>
+                    ))}
+                  </div>
+                ) : tabErrors.resources && effectiveMaterials.length === 0 ? (
+                  <div className="bg-amber-50/70 p-6 rounded-2xl border border-amber-200/80 text-center space-y-2">
+                    <WifiOff size={20} className="text-amber-600 mx-auto" />
+                    <p className="text-xs font-semibold text-slate-800">{tabErrors.resources}</p>
+                    <button
+                      type="button"
+                      onClick={() => loadTabData("resources", true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      <RotateCcw size={12} /> Retry
+                    </button>
+                  </div>
+                ) : filteredMaterialsList.length === 0 ? (
                   <div className="bg-white p-8 rounded-2xl border border-slate-200/80 text-center shadow-2xs">
                     <div className="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center text-slate-400 mx-auto mb-2 border border-slate-100">
                       <BookOpen size={18} />
@@ -1896,7 +2335,7 @@ export function CurriculumClient({
                     mIdx={mIdx}
                     isExpanded={expandedModules.includes(module.id)}
                     toggleModule={toggleModule}
-                    progress={calculateModuleProgress(module.lessons)}
+                    progress={calculateModuleProgress(module)}
                     userProgress={userProgress}
                     currentSchedules={currentSchedules}
                     now={now}
@@ -1908,11 +2347,43 @@ export function CurriculumClient({
                     chapters={chapters}
                     nextLockedLessonId={nextLockedLessonId}
                     activeNextLessonId={nextUpLesson?.id}
+                    lazyMode={lazyMode}
+                    isModuleLoaded={!!loadedModules[module.id]}
+                    isLoadingModule={!!loadingModules[module.id]}
+                    moduleError={moduleErrors[module.id]}
+                    onRetryModule={() => loadUnitChapters(module.id, true)}
+                    lessonsByChapter={lessonsByChapter}
+                    loadingChapters={loadingChapters}
+                    chapterErrors={chapterErrors}
+                    onExpandChapter={(chapterId: string) => loadChapterLessons(chapterId)}
+                    onRetryChapter={(chapterId: string) => loadChapterLessons(chapterId, true)}
                   />
                 ))}
               </div>
             ) : (
               /* Series View */
+              loadingTab.series && allLessons.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3 skeleton-wave">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="flex items-center gap-3">
+                      <div className="w-6 h-6 rounded-full bg-slate-200 shrink-0" />
+                      <div className="flex-1 h-14 bg-slate-100 rounded-xl" />
+                    </div>
+                  ))}
+                </div>
+              ) : tabErrors.series && allLessons.length === 0 ? (
+                <div className="bg-amber-50/70 p-6 rounded-2xl border border-amber-200/80 text-center space-y-2">
+                  <WifiOff size={20} className="text-amber-600 mx-auto" />
+                  <p className="text-xs font-semibold text-slate-800">{tabErrors.series}</p>
+                  <button
+                    type="button"
+                    onClick={() => loadTabData("series", true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <RotateCcw size={12} /> Retry
+                  </button>
+                </div>
+              ) : (
               <SeriesView
                 allLessons={allLessons}
                 userProgress={userProgress}
@@ -1926,6 +2397,7 @@ export function CurriculumClient({
                 displayModules={displayModules}
                 activeNextLessonId={nextUpLesson?.id}
               />
+              )
             )}
           </div>
         </div>
@@ -2008,6 +2480,12 @@ export function CurriculumClient({
                     openLesson(nextUpLesson);
                   } else if (allLessons.length > 0) {
                     openLesson(allLessons[0]);
+                  } else if (filteredModules.length > 0) {
+                    setActiveTab('syllabus');
+                    const firstModId = filteredModules[0].id;
+                    if (!expandedModules.includes(firstModId)) {
+                      toggleModule(firstModId);
+                    }
                   }
                 }}
                 className="btn-app-primary w-full flex items-center justify-center gap-1.5 text-xs cursor-pointer"
@@ -2393,6 +2871,9 @@ export function CurriculumClient({
           currentSchedules={currentSchedules}
           now={now}
           studentId={studentId}
+          isLoadingContent={loadingActiveLesson}
+          contentError={lessonLoadError}
+          onRetryLoad={() => activeLesson && loadFullLessonContent(activeLesson, true)}
         />
       )}
     </div>
@@ -2820,7 +3301,17 @@ function ModuleItem({
   availableBatches,
   chapters,
   nextLockedLessonId,
-  activeNextLessonId
+  activeNextLessonId,
+  lazyMode = false,
+  isModuleLoaded = false,
+  isLoadingModule = false,
+  moduleError,
+  onRetryModule,
+  lessonsByChapter = {},
+  loadingChapters = {},
+  chapterErrors = {},
+  onExpandChapter,
+  onRetryChapter,
 }: any) {
   const lessons = useMemo(() =>
     (module.lessons || []).sort((a: any, b: any) => a.order_index - b.order_index),
@@ -2834,8 +3325,15 @@ function ModuleItem({
         ...chapter,
         lessons: lessons.filter((l: any) => l.chapter_id === chapter.id)
       }))
-      .filter((chapter: any) => chapter.lessons.length > 0);
-  }, [module.lms_chapters, lessons]);
+      .filter((chapter: any) => {
+        if (!lazyMode) return chapter.lessons.length > 0;
+        const isChapterLoaded = lessonsByChapter[chapter.id] !== undefined;
+        if (!isChapterLoaded) {
+          return (chapter.lesson_count ?? 1) > 0;
+        }
+        return chapter.lessons.length > 0 || (lessonsByChapter[chapter.id]?.length ?? 0) === 0;
+      });
+  }, [module.lms_chapters, lessons, lazyMode, lessonsByChapter]);
 
   const uncategorizedLessons = useMemo(() =>
     lessons.filter((l: any) => !l.chapter_id),
@@ -2843,13 +3341,17 @@ function ModuleItem({
   );
 
   const [expandedChapters, setExpandedChapters] = useState<string[]>(
-    moduleChapters.length > 0 ? [moduleChapters[0].id] : []
+    lazyMode ? [] : (moduleChapters.length > 0 ? [moduleChapters[0].id] : [])
   );
 
   const toggleChapter = (id: string) => {
+    const isCurrentlyExpanded = expandedChapters.includes(id);
     setExpandedChapters(prev =>
-      prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id]
+      isCurrentlyExpanded ? prev.filter(c => c !== id) : [...prev, id]
     );
+    if (!isCurrentlyExpanded && lazyMode && onExpandChapter) {
+      onExpandChapter(id);
+    }
   };
 
   const moduleColorStyles = [
@@ -2861,29 +3363,39 @@ function ModuleItem({
     'bg-indigo-600 text-white',
   ];
 
+  const totalInModule = useMemo(() => {
+    if (Array.isArray(module.lesson_ids) && module.lesson_ids.length > 0) {
+      return module.lesson_ids.length;
+    }
+    return lessons.length;
+  }, [module.lesson_ids, lessons.length]);
+
   const completedInModule = useMemo(() => {
+    if (Array.isArray(module.lesson_ids) && module.lesson_ids.length > 0) {
+      return module.lesson_ids.filter((id: string) => userProgress.includes(id)).length;
+    }
     return lessons.filter((l: any) => userProgress.includes(l.id)).length;
-  }, [lessons, userProgress]);
+  }, [module.lesson_ids, lessons, userProgress]);
 
   return (
-    <div className={`bg-white rounded-2xl border transition-all duration-300 overflow-hidden ${isExpanded ? 'border-slate-200/90 shadow-sm' : 'border-slate-200/80 shadow-2xs hover:border-slate-300'
+    <div className={`bg-white rounded-2xl border transition-all duration-200 overflow-hidden ${isExpanded ? 'border-slate-200/90 shadow-sm' : 'border-slate-200/80 shadow-2xs hover:border-blue-300/80'
       }`}>
       <button
         type="button"
         onClick={() => toggleModule(module.id)}
-        className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between text-left group cursor-pointer hover:bg-slate-50/50 transition-colors duration-150 touch-manipulation"
+        className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between text-left group cursor-pointer hover:bg-[var(--surface-2)] transition-colors duration-150 touch-manipulation"
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold text-sm shrink-0 shadow-xs ${moduleColorStyles[mIdx % moduleColorStyles.length]
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold text-sm shrink-0 shadow-xs transition-transform duration-150 group-hover:scale-105 ${moduleColorStyles[mIdx % moduleColorStyles.length]
             }`}>
             {mIdx + 1}
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-semibold text-slate-900 leading-snug line-clamp-2">
+            <h3 className="text-sm font-semibold text-slate-900 leading-snug line-clamp-2 group-hover:text-blue-600 transition-colors">
               {module.title?.toLowerCase().startsWith("module") ? module.title : `Module ${mIdx + 1}: ${module.title}`}
             </h3>
             <p className="text-xs text-slate-600 font-normal mt-0.5 line-clamp-1">
-              {completedInModule}/{lessons.length} lessons • {Math.round(progress)}% complete
+              {completedInModule}/{totalInModule} lessons • {Math.round(progress)}% complete
             </p>
           </div>
         </div>
@@ -2897,7 +3409,7 @@ function ModuleItem({
               />
             </div>
           </div>
-          <div className={`w-7 h-7 rounded-md flex items-center justify-center transition-transform duration-150 shrink-0 ${isExpanded ? 'text-blue-600 rotate-180' : 'text-slate-500'
+          <div className={`w-7 h-7 rounded-md flex items-center justify-center transition-all duration-150 shrink-0 ${isExpanded ? 'text-blue-600 rotate-180' : 'text-slate-500 group-hover:text-blue-600'
             }`}>
             <ChevronDown size={18} />
           </div>
@@ -2907,29 +3419,110 @@ function ModuleItem({
       <div className={`overflow-hidden transition-all duration-200 ${isExpanded ? 'max-h-[5000px] opacity-100 pb-3' : 'max-h-0 opacity-0'}`}>
         <div className="mx-4 h-[1px] bg-slate-100 mb-2.5" />
         <div className="px-3 sm:px-4 space-y-2">
+          {/* Unit Loading Skeleton (Left-to-Right Shimmer) */}
+          {lazyMode && isLoadingModule && moduleChapters.length === 0 && uncategorizedLessons.length === 0 && (
+            <div className="space-y-2 py-1 skeleton-wave" aria-label="Loading chapters">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-11 rounded-xl bg-white border border-slate-200/70 px-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-4 h-4 rounded bg-slate-200" />
+                    <div className="h-3.5 w-40 sm:w-56 rounded bg-slate-200" />
+                  </div>
+                  <div className="h-3 w-14 rounded bg-slate-100" />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Unit Offline / Fetch Error State */}
+          {lazyMode && moduleError && moduleChapters.length === 0 && uncategorizedLessons.length === 0 && !isLoadingModule && (
+            <div className="p-4 rounded-xl border border-amber-200/80 bg-amber-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 text-xs text-slate-700">
+                <WifiOff size={16} className="text-amber-600 shrink-0" />
+                <span>{moduleError}</span>
+              </div>
+              {onRetryModule && (
+                <button
+                  type="button"
+                  onClick={onRetryModule}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold shrink-0 cursor-pointer"
+                >
+                  <RotateCcw size={12} /> Retry
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Empty state after unit finished loading */}
+          {lazyMode && isModuleLoaded && !isLoadingModule && !moduleError && moduleChapters.length === 0 && uncategorizedLessons.length === 0 && (
+            <p className="text-xs text-slate-500 text-center py-3">No chapters found in this unit.</p>
+          )}
+
           {/* Categorized Chapters */}
-          {moduleChapters.map((chapter: any, cIdx: number) => (
+          {moduleChapters.map((chapter: any, cIdx: number) => {
+            const isChapterExpanded = expandedChapters.includes(chapter.id);
+            const isLoadingChapter = !!loadingChapters[chapter.id];
+            const chapterErr = chapterErrors[chapter.id];
+            const chapterCount =
+              lessonsByChapter[chapter.id] !== undefined
+                ? chapter.lessons.length
+                : (chapter.lessons.length > 0 ? chapter.lessons.length : (chapter.lesson_count || 0));
+
+            return (
             <div key={chapter.id} className="space-y-1.5">
               <button
                 type="button"
                 onClick={() => toggleChapter(chapter.id)}
-                className="w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 transition-all duration-150 border border-slate-200/60 group/chapter cursor-pointer touch-manipulation"
+                className="w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 hover:border-blue-300/70 transition-all duration-150 border border-slate-200/60 group/chapter cursor-pointer touch-manipulation"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className={`transition-transform duration-150 text-slate-500 group-hover/chapter:text-slate-700 ${expandedChapters.includes(chapter.id) ? 'rotate-180' : ''}`}>
+                  <div className={`transition-transform duration-150 text-slate-500 group-hover/chapter:text-slate-700 ${isChapterExpanded ? 'rotate-180' : ''}`}>
                     <ChevronDown size={15} />
                   </div>
                   <BookOpen size={15} className="text-blue-600 shrink-0" />
                   <h4 className="text-xs sm:text-sm font-bold text-slate-800 leading-snug line-clamp-2 text-left">{chapter.title}</h4>
                 </div>
                 <div className="flex items-center gap-1 shrink-0 text-slate-600 text-xs font-medium">
-                  <span>{pluralize(chapter.lessons.length, "lesson")}</span>
+                  <span>{pluralize(chapterCount, "lesson")}</span>
                 </div>
               </button>
 
-              {expandedChapters.includes(chapter.id) && (
+              {isChapterExpanded && (
                 <div className="pl-1 sm:pl-2 space-y-1.5">
-                  {(() => {
+                  {lazyMode && isLoadingChapter && chapter.lessons.length === 0 ? (
+                    <div className="space-y-1.5 py-1 skeleton-wave" aria-label="Loading topics">
+                      {[1, 2].map((i) => (
+                        <div key={i} className="h-14 rounded-xl bg-white border border-slate-200/70 px-3 flex items-center justify-between">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-7 h-7 rounded-lg bg-slate-200" />
+                            <div className="space-y-1.5">
+                              <div className="h-3 w-36 sm:w-52 rounded bg-slate-200" />
+                              <div className="h-2.5 w-20 rounded bg-slate-100" />
+                            </div>
+                          </div>
+                          <div className="h-6 w-14 rounded-lg bg-slate-100" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : lazyMode && chapterErr && chapter.lessons.length === 0 ? (
+                    <div className="p-3 rounded-xl border border-amber-200/80 bg-amber-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs text-slate-700">
+                        <WifiOff size={14} className="text-amber-600 shrink-0" />
+                        <span>{chapterErr}</span>
+                      </div>
+                      {onRetryChapter && (
+                        <button
+                          type="button"
+                          onClick={() => onRetryChapter(chapter.id)}
+                          className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+                        >
+                          <RotateCcw size={11} /> Retry
+                        </button>
+                      )}
+                    </div>
+                  ) : chapter.lessons.length === 0 ? (
+                    <p className="text-[11px] text-slate-500 px-3 py-2">No topics scheduled for your batch in this chapter yet.</p>
+                  ) : (() => {
                     let classCounter = 0;
                     const sortedLessons = [...chapter.lessons].sort((a: any, b: any) => a.order_index - b.order_index).map((l: any) => {
                       const lessonType = (l.lesson_type || l.type || 'video').toLowerCase();
@@ -2963,7 +3556,8 @@ function ModuleItem({
                 </div>
               )}
             </div>
-          ))}
+            );
+          })}
 
           {/* Uncategorized Lessons */}
           {uncategorizedLessons.length > 0 && (

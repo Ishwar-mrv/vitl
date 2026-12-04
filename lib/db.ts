@@ -11,9 +11,19 @@ export interface Course {
 export interface Lesson {
   id: string;
   module_id: string;
+  chapter_id?: string | null;
   title: string;
-  content: string;
+  content?: string;
+  notes_content?: string;
+  content_url?: string;
   video_url?: string;
+  lesson_type?: string;
+  type?: string;
+  duration?: number;
+  duration_mins?: number;
+  batches?: any[];
+  relatedTests?: any[];
+  relatedMaterials?: any[];
   order_index: number;
   last_fetched: number;
 }

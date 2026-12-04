@@ -228,7 +228,7 @@ export function InlineFeedback({
  */
 export function PageLoadingSkeleton() {
   return (
-    <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading screen">
+    <div className="space-y-4 skeleton-wave" aria-busy="true" aria-label="Loading screen">
       <div className="flex items-center gap-3">
         <div className="w-11 h-11 rounded-xl bg-slate-200 shrink-0" />
         <div className="space-y-2 flex-1">
@@ -239,7 +239,7 @@ export function PageLoadingSkeleton() {
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="bg-white rounded-2xl border border-slate-200/80 p-3.5 flex items-center gap-3">
+          <div key={i} className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-3.5 flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-slate-100 shrink-0" />
             <div className="space-y-2 flex-1">
               <div className="h-5 w-12 bg-slate-200 rounded" />
@@ -251,7 +251,7 @@ export function PageLoadingSkeleton() {
 
       <div className="space-y-3">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-2.5">
+          <div key={i} className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-4 space-y-2.5">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-slate-100 shrink-0" />
               <div className="space-y-2 flex-1">
