@@ -36,18 +36,19 @@ export default function RootError({
 
         <div className="flex flex-col sm:flex-row gap-3 pt-2">
           <button
+            type="button"
             onClick={() => reset()}
-            className="flex-1 flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl transition-all shadow-md shadow-blue-500/20 cursor-pointer"
+            className="btn-app-primary flex-1 flex items-center justify-center gap-2 cursor-pointer"
           >
             <RefreshCw size={16} />
-            Try Again
+            Retry loading
           </button>
           <Link
             href="/dashboard"
-            className="flex-1 flex items-center justify-center gap-2 px-5 py-2.5 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 text-sm font-semibold rounded-xl transition-all cursor-pointer"
+            className="btn-app-secondary flex-1 flex items-center justify-center gap-2 cursor-pointer"
           >
             <Home size={16} />
-            Dashboard
+            Go to Dashboard
           </Link>
         </div>
       </div>

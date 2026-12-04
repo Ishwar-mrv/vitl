@@ -405,12 +405,13 @@ export function WelcomeOnboarding() {
             <button
               type="button"
               onClick={() => setScreen("welcome")}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-black hover:text-indigo-600 p-2 -ml-2 rounded-xl transition-colors touch-manipulation cursor-pointer"
+              aria-label="Go back to welcome"
+              className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-medium text-slate-900 hover:text-indigo-600 px-2.5 -ml-2.5 rounded-xl transition-colors touch-manipulation cursor-pointer"
             >
-              <ArrowLeft size={16} />
+              <ArrowLeft size={18} />
               <span>Back</span>
             </button>
-            <span className="text-[11px] font-semibold uppercase tracking-widest text-black">
+            <span className="text-xs font-semibold uppercase tracking-widest text-slate-800">
               Vision Learn
             </span>
           </div>
@@ -419,7 +420,11 @@ export function WelcomeOnboarding() {
             <div className="w-16 h-16 rounded-2xl bg-white p-2.5 shadow-lg shadow-indigo-500/10 border border-slate-100 flex items-center justify-center mb-5">
               <img
                 src="/icons/icon-512.png"
-                alt="Vision Learn"
+                alt="Vision Learn logo"
+                width={44}
+                height={44}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-contain"
               />
             </div>
@@ -506,9 +511,10 @@ export function WelcomeOnboarding() {
                       setScreen("auth");
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-black hover:text-indigo-600 p-2 -ml-2 rounded-xl transition-colors touch-manipulation cursor-pointer"
+                  aria-label="Go back"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-medium text-slate-900 hover:text-indigo-600 px-2.5 -ml-2.5 rounded-xl transition-colors touch-manipulation cursor-pointer"
                 >
-                  <ArrowLeft size={16} className="text-black" />
+                  <ArrowLeft size={18} className="text-slate-900" />
                   <span>Back</span>
                 </button>
                 <span className="text-xs font-semibold text-indigo-600">

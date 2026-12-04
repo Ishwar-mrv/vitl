@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { ArrowLeft, X } from "lucide-react";
 import { enhanceCodeBlocks, renderHighlightedHtml } from "@/lib/codeHighlighter";
+import { formatTitleCase } from "@/lib/ui-helpers";
 
 interface NoteViewerProps {
   item: any;
@@ -29,46 +30,48 @@ export default function NoteViewer({ item, onClose }: NoteViewerProps) {
   if (!item) return null;
 
   return (
-    <div className="fixed inset-0 bg-white z-[100] flex flex-col animate-in fade-in duration-300" role="dialog" aria-modal="true">
-      {/* Simple Header */}
-      <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white/80 backdrop-blur-md z-10">
-        <div className="flex items-center gap-4">
+    <div className="fixed inset-0 bg-white z-[100] flex flex-col animate-in fade-in duration-150" role="dialog" aria-modal="true">
+      {/* Sticky Header with safe area */}
+      <div className="safe-top-bar px-4 sm:px-6 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2 sticky top-0 bg-white/95 backdrop-blur-md z-10">
+        <div className="flex items-center gap-2 min-w-0">
           <button 
+            type="button"
             onClick={onClose}
             aria-label="Back to materials list"
-            className="p-2 hover:bg-slate-100 rounded-full transition-all text-slate-500 hover:text-slate-900 active:scale-90"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-100 rounded-xl transition-colors text-slate-600 hover:text-slate-900 shrink-0 cursor-pointer"
           >
-            <ArrowLeft size={24} />
+            <ArrowLeft size={20} />
           </button>
-          <div>
-            <h3 className="text-base font-black text-slate-900 leading-tight">{item.title}</h3>
-            <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest leading-none mt-0.5">
-              {item.courses?.title} • {item.duration || 'Reading Material'}
+          <div className="min-w-0">
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug line-clamp-2">{formatTitleCase(item.title)}</h3>
+            <p className="text-xs font-medium text-slate-600 truncate mt-0.5">
+              {formatTitleCase(item.courses?.title)} • {item.duration || "Reading Material"}
             </p>
           </div>
         </div>
         
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 shrink-0">
           <button 
+            type="button"
             onClick={onClose}
             aria-label="Close note viewer"
-            className="p-2 bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition-all shadow-md active:scale-95"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition-colors shadow-sm cursor-pointer"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
       </div>
 
-      {/* Simple Reading Area */}
-      <div className="flex-1 overflow-y-auto bg-white scrollbar-hide py-12 px-6">
+      {/* Reading Area */}
+      <div className="flex-1 overflow-y-auto bg-white scrollbar-hide py-6 sm:py-10 px-4 sm:px-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
         <article className="max-w-3xl mx-auto">
           <div 
-            className="rich-content prose prose-slate prose-lg max-w-none 
-              prose-headings:font-black prose-headings:text-slate-900 prose-headings:tracking-tight
-              prose-p:text-slate-600 prose-p:leading-relaxed prose-p:font-medium
-              prose-strong:text-slate-900 prose-strong:font-black
-              prose-img:rounded-[2rem] prose-img:shadow-xl
-              prose-li:font-medium prose-li:text-slate-600"
+            className="rich-content prose prose-slate prose-sm sm:prose-base max-w-none 
+              prose-headings:font-bold prose-headings:text-slate-900 prose-headings:tracking-tight
+              prose-p:text-slate-700 prose-p:leading-relaxed
+              prose-strong:text-slate-900 prose-strong:font-bold
+              prose-img:rounded-2xl prose-img:shadow-lg
+              prose-li:text-slate-700"
             dangerouslySetInnerHTML={{ __html: highlightedContent }}
           />
         </article>

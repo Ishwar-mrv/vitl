@@ -10,9 +10,35 @@ export default function DashboardError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const isChunkError =
+    error?.name === "ChunkLoadError" ||
+    error?.message?.includes("Loading chunk") ||
+    error?.message?.includes("ChunkLoadError");
+
   useEffect(() => {
+    if (isChunkError && typeof window !== "undefined") {
+      try {
+        const key = "vision_chunk_reload_at";
+        const last = Number(window.sessionStorage.getItem(key) || 0);
+        if (Date.now() - last > 10000) {
+          window.sessionStorage.setItem(key, String(Date.now()));
+          window.location.reload();
+          return;
+        }
+      } catch {}
+      console.warn("Dashboard chunk load timed out:", error?.message);
+      return;
+    }
     console.error("Dashboard section error caught:", error);
-  }, [error]);
+  }, [error, isChunkError]);
+
+  const handleRetry = () => {
+    if (isChunkError && typeof window !== "undefined") {
+      window.location.reload();
+      return;
+    }
+    reset();
+  };
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center animate-in fade-in duration-200">
@@ -20,9 +46,13 @@ export default function DashboardError({
         <AlertTriangle size={30} />
       </div>
 
-      <h2 className="text-xl font-bold text-slate-900 tracking-tight mb-2">Section Failed to Load</h2>
+      <h2 className="text-xl font-bold text-slate-900 tracking-tight mb-2">
+        {isChunkError ? "Page Update Interrupted" : "Section Failed to Load"}
+      </h2>
       <p className="text-sm text-slate-500 max-w-md mb-6 leading-relaxed">
-        An error occurred while loading this section of the dashboard. Your other tabs and offline data remain safe.
+        {isChunkError
+          ? "A page script timed out while loading. Reload to fetch the latest version — your offline data remains safe."
+          : "An error occurred while loading this section of the dashboard. Your other tabs and offline data remain safe."}
       </p>
 
       {error?.digest && (
@@ -32,11 +62,12 @@ export default function DashboardError({
       )}
 
       <button
-        onClick={() => reset()}
-        className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white rounded-xl font-semibold text-sm transition-all shadow-md shadow-blue-500/20 cursor-pointer"
+        type="button"
+        onClick={handleRetry}
+        className="btn-app-primary flex items-center justify-center gap-2 cursor-pointer"
       >
         <RefreshCw size={16} />
-        Retry Loading
+        {isChunkError ? "Reload page" : "Retry loading"}
       </button>
     </div>
   );

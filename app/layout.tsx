@@ -46,7 +46,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#4f46e5",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0B1120" },
+    { media: "(prefers-color-scheme: light)", color: "#F8FAFC" },
+  ],
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -75,14 +78,15 @@ export default function RootLayout({
                 if (sessionStorage.getItem('vision_learn_splash_seen')) {
                   document.documentElement.classList.add('splash-already-seen');
                 }
-                const savedTheme = localStorage.getItem('vision_pref_theme');
-                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                if (savedTheme === 'Dark' || (savedTheme === 'System' && prefersDark) || (!savedTheme && prefersDark)) {
+                var savedTheme = localStorage.getItem('vision_pref_theme') || 'System';
+                var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                var resolved = savedTheme === 'Dark' || (savedTheme === 'System' && prefersDark) ? 'dark' : 'light';
+                document.documentElement.setAttribute('data-theme', resolved);
+                document.documentElement.style.colorScheme = resolved;
+                if (resolved === 'dark') {
                   document.documentElement.classList.add('dark');
-                  document.documentElement.style.colorScheme = 'dark';
                 } else {
                   document.documentElement.classList.remove('dark');
-                  document.documentElement.style.colorScheme = 'light';
                 }
               } catch (e) {}
             `,

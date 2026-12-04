@@ -295,15 +295,70 @@ export function CalendarSkeleton() {
 
 export default function DashboardLoadingSkeleton() {
   return (
-    <div className="space-y-6">
-      <HeaderSkeleton />
-      <StatsSkeleton />
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <CourseCardSkeleton />
-        <ProfileSkeleton />
+    <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Loading dashboard">
+      {/* Welcome Banner Skeleton */}
+      <div
+        className="rounded-[14px] border p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6"
+        style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
+      >
+        <div className="space-y-2.5 flex-1 w-full max-w-md">
+          <div className="h-7 w-56 rounded-lg" style={{ backgroundColor: "var(--surface-2)" }} />
+          <div className="h-4 w-72 rounded-md" style={{ backgroundColor: "var(--surface-2)" }} />
+        </div>
+        <div
+          className="hidden md:block h-24 w-[270px] rounded-[14px] border shrink-0"
+          style={{ backgroundColor: "var(--surface-2)", borderColor: "var(--border)" }}
+        />
       </div>
-      <NextLessonSkeleton />
-      <QuickLinksSkeleton />
+
+      {/* 6 Stat Cards Skeleton (2 cols mobile, 2x3 tablet, 3x2 desktop) */}
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        {[1, 2, 3, 4, 5, 6].map((i) => (
+          <div
+            key={i}
+            className="rounded-[14px] border p-4 sm:p-6 min-w-[140px] flex items-center gap-3.5"
+            style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
+          >
+            <div className="w-11 h-11 rounded-xl shrink-0" style={{ backgroundColor: "var(--surface-2)" }} />
+            <div className="space-y-2 flex-1 min-w-0">
+              <div className="h-6 w-16 rounded" style={{ backgroundColor: "var(--surface-2)" }} />
+              <div className="h-3.5 w-28 rounded" style={{ backgroundColor: "var(--surface-2)" }} />
+              <div className="h-3 w-20 rounded" style={{ backgroundColor: "var(--surface-2)" }} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* 3-Column Content List Skeletons */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {[0, 1, 2].map((col) => (
+          <div key={col} className="lg:col-span-4 space-y-6">
+            {[0, 1].map((card) => (
+              <div
+                key={card}
+                className="rounded-[14px] border p-6 space-y-4"
+                style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="h-4 w-32 rounded" style={{ backgroundColor: "var(--surface-2)" }} />
+                  <div className="h-4 w-12 rounded" style={{ backgroundColor: "var(--surface-2)" }} />
+                </div>
+                <div className="space-y-3">
+                  {[0, 1].map((row) => (
+                    <div key={row} className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl shrink-0" style={{ backgroundColor: "var(--surface-2)" }} />
+                      <div className="space-y-2 flex-1">
+                        <div className="h-4 w-3/4 rounded" style={{ backgroundColor: "var(--surface-2)" }} />
+                        <div className="h-3 w-1/2 rounded" style={{ backgroundColor: "var(--surface-2)" }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

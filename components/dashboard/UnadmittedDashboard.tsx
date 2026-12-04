@@ -129,7 +129,7 @@ export function UnadmittedDashboard({ student, courses = [] }: UnadmittedDashboa
   };
 
   return (
-    <div className="space-y-6 pb-12 animate-in fade-in duration-200">
+    <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-150">
       {/* 1. Header Card */}
       <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs">
         <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
@@ -156,7 +156,7 @@ export function UnadmittedDashboard({ student, courses = [] }: UnadmittedDashboa
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-3.5 py-1.5 rounded-lg font-semibold transition-all cursor-pointer touch-manipulation ${
+                className={`min-h-[44px] px-4 py-2 rounded-xl font-semibold transition-all duration-150 cursor-pointer touch-manipulation shrink-0 ${
                   isActive
                     ? "bg-blue-600 text-white shadow-xs"
                     : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
@@ -200,13 +200,13 @@ export function UnadmittedDashboard({ student, courses = [] }: UnadmittedDashboa
               )}
             </div>
 
-            <div className="mt-5 pt-3 border-t border-slate-100">
+            <div className="mt-4 pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => handleApply(course.title)}
-                className="w-full h-10 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-xs rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                className="btn-app-primary w-full flex items-center justify-center gap-2 cursor-pointer"
               >
-                <MessageCircle size={15} />
+                <MessageCircle size={16} />
                 <span>Apply on WhatsApp</span>
               </button>
             </div>

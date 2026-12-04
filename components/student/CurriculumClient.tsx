@@ -50,7 +50,8 @@ import {
   Presentation,
   MessageCircle,
   Phone,
-  X
+  X,
+  ArrowLeft
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { calculateReadingStats } from "@/lib/readingTime";
@@ -60,6 +61,8 @@ import { useCachedCurriculum } from "@/hooks/use-cached-curriculum";
 import { DownloadButton } from "@/components/DownloadButton";
 import { useSearchParams, useRouter } from "next/navigation";
 import { getOfflineData, saveOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
+import { pluralize, formatTitleCase } from "@/lib/ui-helpers";
+import { ProgressBar } from "@/components/ui/MobilePrimitives";
 
 const LessonViewer = dynamic(() => import("./LessonViewer"), {
   loading: () => <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center">
@@ -843,7 +846,6 @@ export function CurriculumClient({
   };
 
   const courseTitle = courseInfo?.title || "DCA (Diploma in Computer Application)";
-  const courseDescription = courseInfo?.description || "Learn essential computer skills from basics to advanced with practical projects.";
   const courseTitleShort = courseTitle.split('(')[0].trim() || "DCA";
   const courseDuration = courseInfo?.duration || "6-12 Months";
 
@@ -870,69 +872,61 @@ export function CurriculumClient({
   const totalLessonsCount = classLessons.length;
 
   return (
-    <div className="max-w-7xl mx-auto space-y-2.5 pb-6 px-1 sm:px-3">
-      {/* 1. Breadcrumb */}
-      <nav className="hidden sm:flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 py-0">
-        <Link href="/dashboard" className="text-slate-400 hover:text-slate-700 transition-colors flex items-center gap-1">
-          <Home size={12} />
+    <div className="max-w-7xl mx-auto space-y-3">
+      {/* Compact 44px Back Navigation (avoids repeating the banner title/count) */}
+      <div className="flex items-center">
+        <Link
+          href="/courses"
+          aria-label="Back to My Courses"
+          className="min-h-[44px] -ml-2 px-2.5 rounded-xl inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors touch-manipulation"
+        >
+          <ArrowLeft size={18} />
+          <span>Back to My Courses</span>
         </Link>
-        <span>My Courses</span>
-        <ChevronRight size={10} className="text-slate-300" />
-        <span className="text-slate-600 font-medium">{courseTitleShort}</span>
-        <ChevronRight size={10} className="text-slate-300" />
-        <span className="text-slate-900 font-bold capitalize">
-          {activeTab === 'overview'
-            ? 'Overview'
-            : activeTab === 'projects'
-              ? 'Projects'
-              : activeTab === 'assignments'
-                ? 'Assignments'
-                : activeTab === 'resources'
-                  ? 'Resources'
-                  : activeTab === 'series'
-                    ? 'Series'
-                    : 'Syllabus'}
-        </span>
-      </nav>
+      </div>
 
       {/* Main Grid: Left Column (Banner + Tabs + Modules) & Right Column (Widgets) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Side: 9 cols (increased width for content) */}
-        <div className="lg:col-span-9 space-y-2.5">
+        <div className="lg:col-span-9 space-y-3">
           {/* 2. Hero Course Banner */}
-          <div className="bg-gradient-to-r from-sky-100/90 via-sky-50 to-blue-100/70 border border-sky-200/60 rounded-xl p-3 sm:p-4 relative overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-3 shadow-2xs">
-            {/* Background Desk Image without separate card */}
+          <div className="welcome-banner p-4 sm:p-5 relative overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+            {/* Background Desk Image */}
             <div className="absolute right-0 top-0 bottom-0 w-2/5 max-w-[260px] pointer-events-none hidden md:block">
               <img
                 src="/images/course_banner_desk.jpg"
-                alt="Course Study Desk"
+                alt="Course study desk"
+                width={260}
+                height={140}
                 loading="lazy"
                 decoding="async"
-                className="w-full h-full object-cover object-center"
+                className="w-full h-full object-cover object-center opacity-35"
               />
-              {/* Smooth gradient transition into banner background */}
-              <div className="absolute inset-0 bg-gradient-to-r from-sky-50 via-sky-50/40 to-transparent" />
+              <div
+                className="absolute inset-0"
+                style={{ background: "linear-gradient(to right, var(--banner-start) 0%, transparent 100%)" }}
+              />
             </div>
 
-            <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 relative z-10 min-w-0 max-w-xl">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-sky-500/20">
+            <div className="flex items-start sm:items-center gap-3.5 relative z-10 min-w-0 max-w-xl">
+              <div
+                className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl text-white flex items-center justify-center shrink-0"
+                style={{ backgroundColor: "var(--primary)" }}
+              >
                 <Monitor size={22} className="stroke-[1.75]" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-semibold text-slate-800 tracking-tight leading-snug">
-                  {courseTitle}
+                <h1 className="text-base sm:text-xl font-bold tracking-tight leading-snug line-clamp-2 text-white">
+                  {formatTitleCase(courseTitle)}
                 </h1>
-                <p className="hidden sm:block text-[11px] text-slate-600 font-medium mt-0.5 max-w-lg line-clamp-1">
-                  {courseDescription}
-                </p>
-                <div className="flex items-center gap-2.5 sm:gap-3.5 mt-1.5 sm:mt-2 flex-wrap text-[10px] sm:text-[11px] font-semibold text-slate-700">
+                <div className="flex items-center gap-3 mt-1.5 flex-wrap text-xs font-semibold text-[#E2E8F0]">
                   <span className="flex items-center gap-1">
-                    <Layers size={11} className="text-sky-600" />
-                    <span>{batchModules.length || displayModules.length} Modules</span>
+                    <Layers size={13} className="text-[#60A5FA]" />
+                    <span>{pluralize(batchModules.length || displayModules.length, "module")}</span>
                   </span>
                   <span className="flex items-center gap-1">
-                    <BookOpen size={11} className="text-sky-600" />
-                    <span>{totalLessonsCount} Lessons</span>
+                    <BookOpen size={13} className="text-[#60A5FA]" />
+                    <span>{pluralize(totalLessonsCount, "lesson")}</span>
                   </span>
                 </div>
               </div>
@@ -940,80 +934,86 @@ export function CurriculumClient({
           </div>
 
           {/* 3. Horizontal Navigation Tabs */}
-          <div className="border-b border-slate-200 flex items-center gap-4 sm:gap-7 overflow-x-auto scrollbar-hide text-xs sm:text-sm font-medium text-slate-500 pb-2 -mx-1 px-1 pr-6 sm:mx-0 sm:px-0 sm:pr-0">
+          <div className="border-b border-slate-200 flex items-center gap-4 sm:gap-7 overflow-x-auto scrollbar-hide text-xs sm:text-sm font-medium text-slate-600 pb-1">
             <button
+              type="button"
               onClick={() => {
                 setActiveTab('syllabus');
                 router.replace('/curriculum?tab=syllabus', { scroll: false });
               }}
-              className={`pb-2 -mb-[10px] transition-all cursor-pointer whitespace-nowrap ${activeTab === 'syllabus'
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600'
-                  : 'text-slate-600 font-normal hover:text-slate-900 border-b-2 border-transparent'
+              className={`min-h-[44px] pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap flex items-center touch-manipulation ${activeTab === 'syllabus'
+                  ? 'text-blue-600 font-bold border-b-2 border-blue-600'
+                  : 'text-slate-600 hover:text-slate-900 border-b-2 border-transparent'
                 }`}
             >
               Syllabus
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 setActiveTab('series');
                 router.replace('/curriculum?tab=series', { scroll: false });
               }}
-              className={`pb-2 -mb-[10px] transition-all cursor-pointer whitespace-nowrap ${activeTab === 'series'
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600'
-                  : 'text-slate-600 font-normal hover:text-slate-900 border-b-2 border-transparent'
+              className={`min-h-[44px] pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap flex items-center touch-manipulation ${activeTab === 'series'
+                  ? 'text-blue-600 font-bold border-b-2 border-blue-600'
+                  : 'text-slate-600 hover:text-slate-900 border-b-2 border-transparent'
                 }`}
             >
               Series
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 setActiveTab('overview');
                 router.replace('/curriculum?tab=overview', { scroll: false });
               }}
-              className={`pb-2 -mb-[10px] transition-all cursor-pointer whitespace-nowrap ${activeTab === 'overview'
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600'
-                  : 'text-slate-600 font-normal hover:text-slate-900 border-b-2 border-transparent'
+              className={`min-h-[44px] pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap flex items-center touch-manipulation ${activeTab === 'overview'
+                  ? 'text-blue-600 font-bold border-b-2 border-blue-600'
+                  : 'text-slate-600 hover:text-slate-900 border-b-2 border-transparent'
                 }`}
             >
               Overview
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 setActiveTab('assignments');
                 router.replace('/curriculum?tab=assignments', { scroll: false });
               }}
-              className={`pb-2 -mb-[10px] transition-all cursor-pointer whitespace-nowrap ${activeTab === 'assignments'
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600'
-                  : 'text-slate-600 font-normal hover:text-slate-900 border-b-2 border-transparent'
+              className={`min-h-[44px] pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap flex items-center touch-manipulation ${activeTab === 'assignments'
+                  ? 'text-blue-600 font-bold border-b-2 border-blue-600'
+                  : 'text-slate-600 hover:text-slate-900 border-b-2 border-transparent'
                 }`}
             >
               Assignments
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 setActiveTab('projects');
                 router.replace('/curriculum?tab=projects', { scroll: false });
               }}
-              className={`pb-2 -mb-[10px] transition-all cursor-pointer whitespace-nowrap ${activeTab === 'projects'
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600'
-                  : 'text-slate-600 font-normal hover:text-slate-900 border-b-2 border-transparent'
+              className={`min-h-[44px] pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap flex items-center touch-manipulation ${activeTab === 'projects'
+                  ? 'text-blue-600 font-bold border-b-2 border-blue-600'
+                  : 'text-slate-600 hover:text-slate-900 border-b-2 border-transparent'
                 }`}
             >
               Projects
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 setActiveTab('resources');
                 router.replace('/curriculum?tab=resources', { scroll: false });
               }}
-              className={`pb-2 -mb-[10px] transition-all cursor-pointer whitespace-nowrap ${activeTab === 'resources'
-                  ? 'text-blue-600 font-semibold border-b-2 border-blue-600'
-                  : 'text-slate-600 font-normal hover:text-slate-900 border-b-2 border-transparent'
+              className={`min-h-[44px] pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap flex items-center touch-manipulation ${activeTab === 'resources'
+                  ? 'text-blue-600 font-bold border-b-2 border-blue-600'
+                  : 'text-slate-600 hover:text-slate-900 border-b-2 border-transparent'
                 }`}
             >
               Resources
@@ -1253,7 +1253,7 @@ export function CurriculumClient({
                 </div>
 
                 {/* 2. Assignment List Rows */}
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   {(() => {
                     const defaultAssignments = [
                       {
@@ -1261,7 +1261,7 @@ export function CurriculumClient({
                         title: "Assignment 1: Create a Personal Profile Page",
                         module: "Module 1: HTML Basics",
                         type: "Practice",
-                        typeColor: "rose",
+                        typeColor: "blue",
                         status: "submitted",
                         submittedAt: "10 Oct 2026, 10:30 AM",
                         actionType: "view_submission"
@@ -1282,9 +1282,9 @@ export function CurriculumClient({
                         title: "Assignment 3: Create a Navigation Menu",
                         module: "Module 2: CSS Basics",
                         type: "Practice",
-                        typeColor: "rose",
+                        typeColor: "blue",
                         status: "graded",
-                        gradedAt: "18 Oct 2026, 04:20 PM",
+                        gradedAt: "18 Oct 2026, 4:20 PM",
                         grade: "8.5 / 10",
                         actionType: "view_feedback"
                       },
@@ -1293,7 +1293,7 @@ export function CurriculumClient({
                         title: "Assignment 4: CSS Styling and Layout",
                         module: "Module 2: CSS Basics",
                         type: "Practice",
-                        typeColor: "rose",
+                        typeColor: "blue",
                         status: "not_started",
                         dueDate: "20 Oct 2026",
                         timeLeft: "7 days left",
@@ -1304,7 +1304,7 @@ export function CurriculumClient({
                         title: "Assignment 5: Responsive Design",
                         module: "Module 3: Responsive Web Design",
                         type: "Project",
-                        typeColor: "rose",
+                        typeColor: "amber",
                         status: "in_progress",
                         inProgressText: "Started 10 Oct 2026",
                         actionType: "continue"
@@ -1329,8 +1329,8 @@ export function CurriculumClient({
 
                     if (filtered.length === 0) {
                       return (
-                        <div className="bg-white p-6 rounded-2xl border border-slate-200/70 text-center">
-                          <p className="text-xs font-semibold text-slate-500">No assignments found for this filter.</p>
+                        <div className="bg-[var(--surface)] p-6 rounded-[14px] border border-[var(--border)] text-center">
+                          <p className="text-xs font-semibold text-[var(--text-muted)]">No assignments found for this filter.</p>
                         </div>
                       );
                     }
@@ -1338,140 +1338,153 @@ export function CurriculumClient({
                     return filtered.map((item) => (
                       <div
                         key={item.id}
-                        className="bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 px-3 py-2 sm:px-3.5 sm:py-2 flex flex-col md:flex-row md:items-center justify-between gap-2.5 transition-all shadow-2xs hover:shadow-xs"
+                        className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] hover:border-[color-mix(in_srgb,var(--primary)_40%,var(--border))] px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 transition-colors"
                       >
                         {/* Left Column: Status Icon + Title + Module */}
-                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 pr-2">
+                        <div className="flex items-center gap-3 min-w-0 flex-1 pr-2">
                           {/* Status Icon */}
                           <div className="shrink-0">
                             {item.status === 'submitted' || item.status === 'graded' ? (
-                              <div className="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-xs">
-                                <Check size={14} strokeWidth={2.5} />
+                              <div
+                                className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center"
+                                aria-label={item.status === 'graded' ? 'Graded' : 'Submitted'}
+                              >
+                                <Check size={15} strokeWidth={2.5} />
                               </div>
                             ) : item.status === 'in_progress' ? (
                               item.actionType === 'continue' ? (
-                                <div className="w-7 h-7 rounded-full bg-amber-500/10 text-amber-500 flex items-center justify-center">
-                                  <div className="w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center shadow-xs">
+                                <div
+                                  className="w-8 h-8 rounded-full flex items-center justify-center"
+                                  style={{ backgroundColor: 'color-mix(in srgb, var(--warning) 18%, transparent)' }}
+                                  aria-label="In progress"
+                                >
+                                  <div className="w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center">
                                     <Play size={11} fill="white" className="ml-0.5" />
                                   </div>
                                 </div>
                               ) : (
-                                <div className="w-7 h-7 rounded-full border-2 border-blue-500/20 flex items-center justify-center relative">
-                                  <div className="w-3 h-6 bg-blue-500 rounded-l-full absolute left-0 top-0 bottom-0" />
-                                </div>
+                                <div
+                                  className="w-8 h-8 rounded-full"
+                                  style={{
+                                    border: '2px solid color-mix(in srgb, var(--primary) 55%, var(--border))',
+                                    background: 'linear-gradient(to right, var(--primary) 50%, var(--surface-2) 50%)',
+                                  }}
+                                  aria-label="In progress"
+                                />
                               )
                             ) : (
-                              <div className="w-7 h-7 rounded-full border-2 border-slate-300 bg-white" />
+                              <div
+                                className="w-8 h-8 rounded-full border-2 border-[var(--border)] bg-[var(--surface-2)]"
+                                aria-label="Not started"
+                              />
                             )}
                           </div>
 
                           {/* Info */}
                           <div className="min-w-0 flex-1">
-                            <h4 className="text-xs sm:text-sm font-semibold text-slate-800 leading-snug truncate">
+                            <h4 className="text-sm font-semibold text-[var(--text)] leading-snug line-clamp-2">
                               {item.title}
                             </h4>
-                            <p className="text-[10px] text-slate-400 mt-0.5 truncate">
+                            <p className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
                               {item.module}
                             </p>
                           </div>
                         </div>
 
-                        {/* Right Area: Type Badge + Due/Status Info + Action Button */}
-                        <div className="flex items-center justify-between md:justify-end gap-2.5 sm:gap-4 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
-                          {/* Type Pill */}
-                          <div className="shrink-0">
+                        {/* Right Area: Aligned Type Pill + Due/Status Info + Action Button */}
+                        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between md:justify-end gap-3 sm:gap-4 shrink-0 pt-2.5 md:pt-0 border-t md:border-t-0 border-[var(--border)]">
+                          {/* Type Pill (fixed column on desktop for vertical alignment) */}
+                          <div className="shrink-0 md:w-[96px] md:flex md:justify-center">
                             {item.typeColor === 'purple' ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-600 border border-purple-100 text-[10px] font-medium">
-                                <FileText size={11} className="stroke-[2]" />
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-500/12 text-purple-700 dark:text-purple-300 border border-purple-500/25 text-[11px] font-semibold leading-none">
+                                <FileText size={12} className="stroke-[2]" />
+                                {item.type}
+                              </span>
+                            ) : item.typeColor === 'amber' ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-[11px] font-semibold leading-none">
+                                <FileText size={12} className="stroke-[2]" />
                                 {item.type}
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 text-rose-500 border border-rose-100 text-[10px] font-medium">
-                                <FileText size={11} className="stroke-[2]" />
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-500/12 text-blue-700 dark:text-blue-300 border border-blue-500/25 text-[11px] font-semibold leading-none">
+                                <FileText size={12} className="stroke-[2]" />
                                 {item.type}
                               </span>
                             )}
                           </div>
 
-                          {/* Status / Deadline details */}
-                          <div className="min-w-[115px] sm:min-w-[125px] text-right">
+                          {/* Status / Deadline details (fixed width on desktop so dates stay aligned) */}
+                          <div className="md:w-[190px] shrink-0 text-left md:text-right">
                             {item.status === 'submitted' && (
-                              <div className="space-y-0.5">
-                                <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-600 text-[9px] font-medium">
+                              <div className="space-y-1">
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[11px] font-semibold leading-none">
                                   Submitted
                                 </span>
-                                <p className="text-[10px] text-slate-400">{item.submittedAt}</p>
+                                <p className="text-xs text-[var(--text-muted)]">{item.submittedAt}</p>
                               </div>
                             )}
 
                             {item.status === 'graded' && (
-                              <div className="flex items-center justify-end gap-2">
-                                <div className="space-y-0.5">
-                                  <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-600 text-[9px] font-medium">
+                              <div className="space-y-1">
+                                <div className="flex items-center md:justify-end gap-1.5">
+                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[11px] font-semibold leading-none">
                                     Graded
                                   </span>
-                                  <p className="text-[10px] text-slate-400">{item.gradedAt}</p>
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-bold leading-none">
+                                    {item.grade}
+                                  </span>
                                 </div>
-                                <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold text-xs border border-emerald-100/80">
-                                  {item.grade}
-                                </span>
+                                <p className="text-xs text-[var(--text-muted)]">{item.gradedAt}</p>
                               </div>
                             )}
 
                             {item.status === 'in_progress' && item.inProgressText && (
-                              <div className="space-y-0.5">
-                                <span className="inline-block px-2 py-0.5 rounded-md bg-amber-50 text-amber-600 text-[9px] font-medium">
+                              <div className="space-y-1">
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-[11px] font-semibold leading-none">
                                   In Progress
                                 </span>
-                                <p className="text-[10px] text-slate-400">{item.inProgressText}</p>
+                                <p className="text-xs text-[var(--text-muted)]">{item.inProgressText}</p>
                               </div>
                             )}
 
                             {item.dueDate && (
-                              <div className="space-y-0.5">
-                                <p className="text-[11px] font-medium text-slate-600">Due: {item.dueDate}</p>
-                                <p className="text-[10px] font-medium text-amber-600 flex items-center justify-end gap-1">
-                                  <Clock size={11} className="stroke-[2]" />
+                              <div className="space-y-1">
+                                <p className="text-xs font-semibold text-[var(--text)]">Due: {item.dueDate}</p>
+                                <p className="text-xs font-medium text-amber-600 dark:text-amber-400 flex items-center md:justify-end gap-1">
+                                  <Clock size={12} className="stroke-[2]" />
                                   <span>{item.timeLeft}</span>
                                 </p>
                               </div>
                             )}
                           </div>
 
-                          {/* Action Button */}
-                          <div className="shrink-0 min-w-[115px] flex justify-end">
-                            {item.actionType === 'start' ? (
+                          {/* Action Button (uniform width & >= 38px height) */}
+                          <div className="w-full sm:w-auto md:w-[144px] shrink-0 flex justify-end">
+                            {item.actionType === 'start' || item.actionType === 'continue' ? (
                               <Link
                                 href="/assignments"
-                                className="w-full sm:w-auto px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs text-center transition-all shadow-2xs"
+                                className="w-full md:w-[140px] min-h-[38px] px-3.5 py-2 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold text-xs inline-flex items-center justify-center transition-colors"
                               >
-                                Start Assignment
+                                {item.actionType === 'continue' ? 'Continue' : 'Start Assignment'}
                               </Link>
                             ) : item.actionType === 'start_outline' ? (
                               <Link
                                 href="/assignments"
-                                className="w-full sm:w-auto px-3 py-1 rounded-lg border border-blue-400 text-blue-600 hover:bg-blue-50 font-medium text-xs text-center transition-all"
+                                className="w-full md:w-[140px] min-h-[38px] px-3.5 py-2 rounded-lg border border-[color-mix(in_srgb,var(--primary)_50%,var(--border))] text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 font-semibold text-xs inline-flex items-center justify-center transition-colors"
                               >
                                 Start Assignment
-                              </Link>
-                            ) : item.actionType === 'continue' ? (
-                              <Link
-                                href="/assignments"
-                                className="w-full sm:w-auto px-4 py-1 rounded-lg border border-blue-400 text-blue-600 hover:bg-blue-50 font-medium text-xs text-center transition-all"
-                              >
-                                Continue
                               </Link>
                             ) : item.actionType === 'view_feedback' ? (
                               <Link
                                 href="/assignments"
-                                className="w-full sm:w-auto px-3 py-1 rounded-lg border border-blue-400 text-blue-600 hover:bg-blue-50 font-medium text-xs text-center transition-all"
+                                className="w-full md:w-[140px] min-h-[38px] px-3.5 py-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] hover:border-[color-mix(in_srgb,var(--primary)_40%,var(--border))] text-[var(--text)] font-semibold text-xs inline-flex items-center justify-center transition-colors"
                               >
                                 View Feedback
                               </Link>
                             ) : (
                               <Link
                                 href="/assignments"
-                                className="w-full sm:w-auto px-3 py-1 rounded-lg border border-blue-400 text-blue-600 hover:bg-blue-50 font-medium text-xs text-center transition-all"
+                                className="w-full md:w-[140px] min-h-[38px] px-3.5 py-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] hover:border-[color-mix(in_srgb,var(--primary)_40%,var(--border))] text-[var(--text)] font-semibold text-xs inline-flex items-center justify-center transition-colors"
                               >
                                 View Submission
                               </Link>
@@ -1606,8 +1619,8 @@ export function CurriculumClient({
 
                     if (filtered.length === 0) {
                       return (
-                        <div className="bg-white p-8 rounded-2xl border border-slate-200/70 text-center">
-                          <p className="text-xs font-semibold text-slate-500">No projects found for this filter.</p>
+                        <div className="bg-[var(--surface)] p-8 rounded-[14px] border border-[var(--border)] text-center">
+                          <p className="text-xs font-semibold text-[var(--text-muted)]">No projects found for this filter.</p>
                         </div>
                       );
                     }
@@ -1615,90 +1628,90 @@ export function CurriculumClient({
                     return filtered.map((item) => (
                       <div
                         key={item.id}
-                        className="bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 px-3 py-2 sm:px-3.5 sm:py-2 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 transition-all shadow-2xs hover:shadow-xs"
+                        className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] hover:border-[color-mix(in_srgb,var(--primary)_40%,var(--border))] px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-colors"
                       >
-                        {/* Left Column: Icon Box + Title + Module (Single line, no wrap) */}
-                        <div className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0 pr-2">
+                        {/* Left Column: Icon Box + Title + Module */}
+                        <div className="flex items-center gap-3 flex-1 min-w-0 pr-2">
                           {/* Distinct Icon Container */}
                           <div className="shrink-0">
                             {item.iconType === 'code' && (
-                              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shadow-2xs">
+                              <div className="w-9 h-9 rounded-lg bg-sky-500/12 text-sky-600 dark:text-sky-400 border border-sky-500/25 flex items-center justify-center">
                                 <Code2 size={16} className="stroke-[1.8]" />
                               </div>
                             )}
                             {item.iconType === 'chart' && (
-                              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shadow-2xs">
+                              <div className="w-9 h-9 rounded-lg bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 flex items-center justify-center">
                                 <TrendingUp size={16} className="stroke-[1.8]" />
                               </div>
                             )}
                             {item.iconType === 'mobile' && (
-                              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shadow-2xs">
+                              <div className="w-9 h-9 rounded-lg bg-blue-500/12 text-blue-600 dark:text-blue-400 border border-blue-500/25 flex items-center justify-center">
                                 <Smartphone size={16} className="stroke-[1.8]" />
                               </div>
                             )}
                             {item.iconType === 'ai' && (
-                              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shadow-2xs">
+                              <div className="w-9 h-9 rounded-lg bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25 flex items-center justify-center">
                                 <Cpu size={16} className="stroke-[1.8]" />
                               </div>
                             )}
                           </div>
 
-                          {/* Title + Module Only - forced single line */}
+                          {/* Title + Module */}
                           <div className="min-w-0 flex-1">
-                            <h4 className="text-xs sm:text-sm font-semibold text-slate-800 leading-snug whitespace-nowrap truncate">
+                            <h4 className="text-sm font-semibold text-[var(--text)] leading-snug line-clamp-2">
                               {item.title}
                             </h4>
-                            <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5 whitespace-nowrap truncate">
-                              <BookOpen size={12} className="text-slate-400 stroke-[1.8] shrink-0" />
+                            <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] mt-0.5 truncate">
+                              <BookOpen size={12} className="stroke-[1.8] shrink-0" />
                               <span className="truncate">{item.module}</span>
                             </div>
                           </div>
                         </div>
 
-                        {/* Right Area: Status Badge + Date + Progress Bar + Action Button + More Menu */}
-                        <div className="flex items-center justify-between lg:justify-end gap-2.5 sm:gap-4 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                        {/* Right Area: Status Badge + Date + Progress Bar + Action Button */}
+                        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-3 sm:gap-4 shrink-0 pt-2.5 lg:pt-0 border-t lg:border-t-0 border-[var(--border)]">
                           {/* Status Badge & Date */}
-                          <div className="w-[115px] sm:w-[125px] shrink-0 text-left space-y-0.5">
+                          <div className="w-[140px] shrink-0 text-left space-y-1">
                             <div>
                               {item.status === 'in_progress' && (
-                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 text-[9px] font-medium">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/25 text-[11px] font-semibold leading-none">
                                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
                                   {item.statusLabel}
                                 </span>
                               )}
                               {item.status === 'completed' && (
-                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 text-[9px] font-medium">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[11px] font-semibold leading-none">
                                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                                   {item.statusLabel}
                                 </span>
                               )}
                               {item.status === 'upcoming' && (
-                                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-purple-50 text-purple-600 text-[9px] font-medium">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/25 text-[11px] font-semibold leading-none">
                                   <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
                                   {item.statusLabel}
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center gap-1 text-[10px] text-slate-400 whitespace-nowrap">
-                              <Calendar size={11} className="text-slate-400 shrink-0" />
+                            <div className="flex items-center gap-1 text-xs text-[var(--text-muted)] whitespace-nowrap">
+                              <Calendar size={12} className="shrink-0" />
                               <span>{item.dateLabel}</span>
                             </div>
                           </div>
 
                           {/* Progress Bar & Percentage */}
-                          <div className="flex items-center gap-2 w-24 sm:w-32 shrink-0">
-                            <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                          <div className="flex items-center gap-2 w-28 sm:w-32 shrink-0">
+                            <div className="flex-1 h-2 rounded-full bg-[var(--surface-2)] border border-[var(--border)] overflow-hidden">
                               <div
                                 className={`h-full rounded-full transition-all duration-300 ${item.status === 'completed'
                                     ? 'bg-emerald-500'
                                     : item.progress > 0
-                                      ? 'bg-blue-600'
+                                      ? 'bg-[var(--primary)]'
                                       : 'bg-transparent'
                                   }`}
                                 style={{ width: `${item.progress}%` }}
                               />
                             </div>
-                            <span className="text-[11px] font-medium text-slate-600 w-7 text-right shrink-0">
+                            <span className="text-xs font-semibold text-[var(--text-muted)] w-8 text-right shrink-0">
                               {item.progress}%
                             </span>
                           </div>
@@ -1707,7 +1720,11 @@ export function CurriculumClient({
                           <div className="shrink-0 flex items-center gap-1.5">
                             <Link
                               href="/assignments"
-                              className="px-3 py-1 rounded-lg border border-blue-400 text-blue-600 hover:bg-blue-50 font-medium text-xs text-center transition-all whitespace-nowrap shadow-2xs"
+                              className={`min-w-[116px] min-h-[38px] px-3.5 py-2 rounded-lg font-semibold text-xs inline-flex items-center justify-center transition-colors whitespace-nowrap ${
+                                item.status === 'in_progress'
+                                  ? 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white'
+                                  : 'bg-[var(--surface-2)] border border-[var(--border)] hover:border-[color-mix(in_srgb,var(--primary)_40%,var(--border))] text-[var(--text)]'
+                              }`}
                             >
                               {item.actionText}
                             </Link>
@@ -1715,7 +1732,8 @@ export function CurriculumClient({
                             {/* More Options 3-dots */}
                             <button
                               type="button"
-                              className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                              aria-label={`Options for ${item.title}`}
+                              className="min-w-[36px] min-h-[36px] p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] transition-colors flex items-center justify-center cursor-pointer"
                             >
                               <MoreVertical size={15} />
                             </button>
@@ -1841,14 +1859,6 @@ export function CurriculumClient({
                                   <>
                                     <span className="text-slate-300">•</span>
                                     <span className="text-slate-500">{dateFormatted}</span>
-                                  </>
-                                )}
-                                {item.courseTitle && (
-                                  <>
-                                    <span className="text-slate-300">•</span>
-                                    <span className="text-slate-500 truncate max-w-[180px] sm:max-w-[320px]">
-                                      {item.courseTitle}
-                                    </span>
                                   </>
                                 )}
                               </div>
@@ -1991,19 +2001,20 @@ export function CurriculumClient({
               </div>
             </div>
 
-            <button
-              onClick={() => {
-                if (nextUpLesson) {
-                  openLesson(nextUpLesson);
-                } else if (allLessons.length > 0) {
-                  openLesson(allLessons[0]);
-                }
-              }}
-              className="w-full bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-medium py-2 px-3 rounded-lg shadow-2xs transition-all flex items-center justify-center gap-1.5 text-xs cursor-pointer"
-            >
-              <span>Continue Learning</span>
-              <ChevronRight size={13} />
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (nextUpLesson) {
+                    openLesson(nextUpLesson);
+                  } else if (allLessons.length > 0) {
+                    openLesson(allLessons[0]);
+                  }
+                }}
+                className="btn-app-primary w-full flex items-center justify-center gap-1.5 text-xs cursor-pointer"
+              >
+                <span>Continue learning</span>
+                <ChevronRight size={14} />
+              </button>
           </div>
 
           {/* Card 2: Course Information */}
@@ -2128,14 +2139,21 @@ export function CurriculumClient({
           </div>
 
           {/* Card 4: Quote Card */}
-          <div className="hidden lg:block bg-sky-50/60 border border-sky-100/90 rounded-2xl p-3.5 text-xs text-slate-700 space-y-1.5">
+          <div
+            className="hidden lg:block rounded-[14px] border p-4 text-xs space-y-1.5"
+            style={{
+              backgroundColor: "var(--surface-2)",
+              borderColor: "var(--border)",
+              color: "var(--text)",
+            }}
+          >
             <div className="flex items-start gap-2">
-              <span className="text-xl font-serif text-blue-500 leading-none select-none">“</span>
-              <p className="font-medium text-slate-700 leading-snug italic text-[11px]">
+              <span className="text-xl font-serif leading-none select-none" style={{ color: "var(--primary)" }}>“</span>
+              <p className="font-medium leading-snug italic text-xs" style={{ color: "var(--text)" }}>
                 Practice is the bridge between learning and success.
               </p>
             </div>
-            <p className="text-[10px] font-bold text-blue-600 text-right">
+            <p className="text-xs font-semibold text-right" style={{ color: "var(--text-muted)" }}>
               — Vision Learn
             </p>
           </div>
@@ -2510,29 +2528,36 @@ function SeriesView({
             const sessionNumber = entry.sessionNumber ?? (index + 1);
 
             let TypeIcon: any = PlayCircle;
-            let gradientClass = 'from-blue-500 to-blue-600';
-            let accentColor = 'text-blue-600';
-            let bgLight = 'bg-blue-50';
-            let borderLight = 'border-blue-100';
+            let accentVar = "var(--primary)";
 
             if (lessonType === 'notes' || lessonType === 'article') {
-              TypeIcon = BookOpen; gradientClass = 'from-emerald-500 to-teal-600'; accentColor = 'text-emerald-600'; bgLight = 'bg-emerald-50'; borderLight = 'border-emerald-100';
+              TypeIcon = BookOpen; accentVar = "var(--success)";
             } else if (lessonType === 'document') {
-              TypeIcon = FileText; gradientClass = 'from-rose-500 to-pink-600'; accentColor = 'text-rose-600'; bgLight = 'bg-rose-50'; borderLight = 'border-rose-100';
+              TypeIcon = FileText; accentVar = "var(--danger)";
             } else if (lessonType === 'mcq') {
-              TypeIcon = HelpCircle; gradientClass = 'from-purple-500 to-violet-600'; accentColor = 'text-purple-600'; bgLight = 'bg-purple-50'; borderLight = 'border-purple-100';
+              TypeIcon = HelpCircle; accentVar = "var(--accent-indigo)";
             } else if (lessonType === 'assignment') {
-              TypeIcon = Award; gradientClass = 'from-amber-500 to-orange-500'; accentColor = 'text-amber-600'; bgLight = 'bg-amber-50'; borderLight = 'border-amber-100';
+              TypeIcon = Award; accentVar = "var(--warning)";
             } else if (lessonType === 'project') {
-              TypeIcon = FolderCode; gradientClass = 'from-indigo-500 to-purple-600'; accentColor = 'text-indigo-600'; bgLight = 'bg-indigo-50'; borderLight = 'border-indigo-100';
+              TypeIcon = FolderCode; accentVar = "var(--accent-indigo)";
             }
 
-            let dotBg = `bg-gradient-to-br ${gradientClass}`;
-            if (isCompleted) dotBg = 'bg-emerald-500 text-white';
-            else if (isCurrentNext) dotBg = 'bg-blue-600 text-white ring-2 ring-blue-200';
-            else if (isLocked && !isNextLocked) dotBg = 'bg-slate-100 border border-slate-200 text-slate-400';
-            else if (isNextLocked) dotBg = 'bg-indigo-50 border border-indigo-200 text-indigo-600';
-            else dotBg = 'bg-slate-100 border border-slate-200 text-slate-400';
+            let dotStyle: React.CSSProperties = {
+              backgroundColor: "var(--surface-2)",
+              borderColor: "var(--border)",
+              color: "var(--text-muted)",
+            };
+            if (isCompleted) {
+              dotStyle = { backgroundColor: "var(--success)", borderColor: "var(--success)", color: "#FFFFFF" };
+            } else if (isCurrentNext) {
+              dotStyle = { backgroundColor: "var(--primary)", borderColor: "var(--primary)", color: "#FFFFFF" };
+            } else if (isNextLocked) {
+              dotStyle = {
+                backgroundColor: "color-mix(in srgb, var(--primary) 14%, var(--surface))",
+                borderColor: "var(--primary)",
+                color: "var(--primary)",
+              };
+            }
 
             // Date separator (compact inline pill)
             const dateStr = schedDate?.toDateString() || '';
@@ -2542,10 +2567,14 @@ function SeriesView({
               const dateLabel = schedDate?.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) || '';
               dateSeparator = (
                 <div className="mb-2 mt-3 first:mt-1">
-                  <span className={`inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md border ${isToday ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs' :
-                      isFuture ? 'bg-slate-100 text-slate-700 border-slate-200/80' :
-                        'bg-slate-50 text-slate-500 border-slate-200/60'
-                    }`}>
+                  <span
+                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-md border"
+                    style={
+                      isToday
+                        ? { backgroundColor: "var(--primary)", color: "#FFFFFF", borderColor: "var(--primary)" }
+                        : { backgroundColor: "var(--surface-2)", color: "var(--text-muted)", borderColor: "var(--border)" }
+                    }
+                  >
                     {isToday ? (
                       <>
                         <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
@@ -2553,7 +2582,7 @@ function SeriesView({
                       </>
                     ) : (
                       <>
-                        <Calendar size={10} className="text-slate-400" />
+                        <Calendar size={11} style={{ color: "var(--text-muted)" }} />
                         {dateLabel}
                       </>
                     )}
@@ -2562,98 +2591,190 @@ function SeriesView({
               );
             }
 
+            const cardStyle: React.CSSProperties = isCurrentNext
+              ? {
+                  backgroundColor: "color-mix(in srgb, var(--primary) 14%, var(--surface))",
+                  borderColor: "color-mix(in srgb, var(--primary) 45%, transparent)",
+                }
+              : isCompleted
+                ? {
+                    backgroundColor: "var(--surface)",
+                    borderColor: "color-mix(in srgb, var(--success) 32%, var(--border))",
+                  }
+                : isLocked
+                  ? {
+                      backgroundColor: "var(--surface-2)",
+                      borderColor: "var(--border)",
+                    }
+                  : {
+                      backgroundColor: "var(--surface)",
+                      borderColor: "var(--border)",
+                    };
+
             return (
               <div key={lesson.id}>
                 {dateSeparator}
-                <div className="relative flex items-center gap-3 mb-1 w-full">
+                <div className="relative flex items-center gap-3 mb-1.5 w-full">
                   {/* Timeline dot centered on rail */}
-                  <div className={`absolute -left-[27px] sm:-left-[29px] top-1/2 -translate-y-1/2 w-5 h-5 rounded-full ring-2 ring-slate-50 flex items-center justify-center shrink-0 ${dotBg} shadow-2xs`}>
+                  <div
+                    className="absolute -left-[27px] sm:-left-[29px] top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border flex items-center justify-center shrink-0"
+                    style={dotStyle}
+                  >
                     {isCompleted ? (
                       <Check size={11} strokeWidth={3} className="text-white" />
                     ) : isLocked && !isNextLocked ? (
-                      <Lock size={9} className="text-slate-400" />
+                      <Lock size={9} style={{ color: "var(--text-muted)" }} />
                     ) : isNextLocked ? (
-                      <Lock size={9} className="text-indigo-600" />
+                      <Lock size={9} style={{ color: "var(--primary)" }} />
                     ) : isCurrentNext ? (
                       <Play size={9} className="fill-current text-white translate-x-[0.5px]" />
                     ) : (
-                      <TypeIcon size={10} className="text-slate-400" />
+                      <TypeIcon size={10} style={{ color: "var(--text-muted)" }} />
                     )}
                   </div>
 
                   {/* Card with strictly bounded width and min-w-0 */}
                   <div
                     onClick={() => !isLocked && openLesson(lesson)}
-                    className={`flex-1 min-w-0 w-full flex items-center justify-between px-3 py-2 sm:py-2.5 rounded-xl border transition-all duration-200 ${!isLocked ? 'cursor-pointer hover:border-blue-200' : 'cursor-default'
-                      } ${isCurrentNext
-                        ? 'border-blue-300 bg-blue-50/40 shadow-xs ring-1 ring-blue-200/50'
-                        : isToday && isInProgress
-                          ? 'border-indigo-200 bg-indigo-50/20 shadow-2xs'
-                          : isNextLocked
-                            ? 'border-slate-200 bg-slate-50/50'
-                            : isLocked
-                              ? 'border-slate-100 bg-slate-50/40 opacity-75'
-                              : isCompleted
-                                ? 'border-emerald-100 bg-emerald-50/20 hover:border-emerald-200'
-                                : 'bg-white border-slate-200/70 hover:border-slate-300 shadow-2xs'
-                      }`}
+                    className={`flex-1 min-w-0 w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border transition-colors duration-150 ${
+                      !isLocked ? 'cursor-pointer hover:border-[var(--primary)]' : 'cursor-default opacity-80'
+                    }`}
+                    style={cardStyle}
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       {/* Session # */}
-                      <span className="text-[10px] font-bold text-slate-400 tabular-nums shrink-0 w-4 text-center">
+                      <span
+                        className="text-xs font-bold tabular-nums shrink-0 w-5 text-center"
+                        style={{ color: "var(--text-muted)" }}
+                      >
                         {sessionNumber}
                       </span>
 
                       {/* Info */}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <h5 className={`font-semibold text-xs sm:text-sm leading-snug line-clamp-2 break-words min-w-0 flex-1 ${
-                            isCompleted ? 'text-slate-600' : isCurrentNext ? 'text-blue-900 font-bold' : isLocked && !isNextLocked ? 'text-slate-400' : 'text-slate-900'
-                          }`}>
+                          <h5
+                            className={`text-xs sm:text-sm leading-snug line-clamp-2 break-words min-w-0 flex-1 ${
+                              isCurrentNext ? 'font-bold' : 'font-semibold'
+                            }`}
+                            style={{ color: isLocked && !isNextLocked ? "var(--text-muted)" : "var(--text)" }}
+                          >
                             {lesson.title}
                           </h5>
-                          {isCurrentNext && <span className="text-[9px] font-bold text-blue-700 bg-blue-100/80 px-1.5 py-0.5 rounded border border-blue-200 shrink-0">Up Next</span>}
-                          {isNextLocked && <span className="text-[9px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100 shrink-0">Next</span>}
-                          {isToday && isInProgress && <span className="text-[9px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-100 shrink-0 animate-pulse">● Today</span>}
-                        </div>
-                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                          <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 ${bgLight} ${accentColor} border ${borderLight}`}>
-                            {lessonType === 'notes' ? 'Notes' : lessonType === 'mcq' ? 'Quiz' : lessonType === 'assignment' ? 'Assignment' : lessonType === 'project' ? 'Project' : lessonType === 'document' ? 'Doc' : 'Video'}
-                          </span>
-                          {lesson.duration && <span className="text-[10px] font-medium text-slate-400 shrink-0">{lesson.duration}m</span>}
-                          {schedule?.start_time && (
-                            <span className="text-[10px] font-medium text-slate-500 bg-slate-50 border border-slate-200/60 px-1.5 py-0.5 rounded flex items-center gap-1 shrink-0">
-                              <Clock size={9} />{formatTime(schedule.start_time)}
+                          {isCurrentNext && (
+                            <span
+                              className="text-[11px] font-bold px-2 py-0.5 rounded border shrink-0"
+                              style={{
+                                backgroundColor: "color-mix(in srgb, var(--primary) 18%, transparent)",
+                                color: "var(--primary)",
+                                borderColor: "color-mix(in srgb, var(--primary) 35%, transparent)",
+                              }}
+                            >
+                              Up Next
                             </span>
                           )}
-                          {moduleName && <span className="text-[10px] font-medium text-slate-400 truncate max-w-[120px] hidden sm:inline">{moduleName}</span>}
+                          {isNextLocked && (
+                            <span
+                              className="text-[11px] font-bold px-2 py-0.5 rounded border shrink-0"
+                              style={{
+                                backgroundColor: "color-mix(in srgb, var(--accent-indigo) 16%, transparent)",
+                                color: "var(--accent-indigo)",
+                                borderColor: "color-mix(in srgb, var(--accent-indigo) 32%, transparent)",
+                              }}
+                            >
+                              Next
+                            </span>
+                          )}
+                          {isToday && isInProgress && (
+                            <span
+                              className="text-[11px] font-bold px-2 py-0.5 rounded border shrink-0"
+                              style={{
+                                backgroundColor: "color-mix(in srgb, var(--warning) 16%, transparent)",
+                                color: "var(--warning)",
+                                borderColor: "color-mix(in srgb, var(--warning) 32%, transparent)",
+                              }}
+                            >
+                              ● Today
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                          <span
+                            className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border shrink-0"
+                            style={{
+                              backgroundColor: `color-mix(in srgb, ${accentVar} 14%, transparent)`,
+                              color: accentVar,
+                              borderColor: `color-mix(in srgb, ${accentVar} 28%, transparent)`,
+                            }}
+                          >
+                            {lessonType === 'notes' ? 'Notes' : lessonType === 'mcq' ? 'Quiz' : lessonType === 'assignment' ? 'Assignment' : lessonType === 'project' ? 'Project' : lessonType === 'document' ? 'Doc' : 'Video'}
+                          </span>
+                          {lesson.duration && (
+                            <span className="text-xs font-medium shrink-0" style={{ color: "var(--text-muted)" }}>
+                              {lesson.duration}m
+                            </span>
+                          )}
+                          {schedule?.start_time && (
+                            <span
+                              className="text-xs font-medium px-1.5 py-0.5 rounded border flex items-center gap-1 shrink-0"
+                              style={{
+                                backgroundColor: "var(--surface-2)",
+                                borderColor: "var(--border)",
+                                color: "var(--text-muted)",
+                              }}
+                            >
+                              <Clock size={10} />{formatTime(schedule.start_time)}
+                            </span>
+                          )}
+                          {moduleName && (
+                            <span className="text-xs font-medium truncate max-w-[140px] hidden sm:inline" style={{ color: "var(--text-muted)" }}>
+                              {moduleName}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
 
                     {/* Action - Aligned in one consistent column */}
-                    <div className="shrink-0 ml-2 w-[58px] flex justify-end items-center">
+                    <div className="shrink-0 ml-2 w-[72px] flex justify-end items-center">
                       {isLocked && !isNextLocked ? (
-                        <div className="w-7 h-7 rounded-lg bg-slate-50 flex items-center justify-center text-slate-300">
-                          <Lock size={12} />
+                        <div
+                          className="w-8 h-8 rounded-lg flex items-center justify-center border"
+                          style={{ backgroundColor: "var(--surface-2)", borderColor: "var(--border)", color: "var(--text-muted)" }}
+                        >
+                          <Lock size={13} />
                         </div>
                       ) : isNextLocked ? (
-                        <div className="w-7 h-7 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-400">
-                          <Lock size={12} />
+                        <div
+                          className="w-8 h-8 rounded-lg flex items-center justify-center border"
+                          style={{
+                            backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)",
+                            borderColor: "color-mix(in srgb, var(--primary) 30%, transparent)",
+                            color: "var(--primary)",
+                          }}
+                        >
+                          <Lock size={13} />
                         </div>
                       ) : (
                         <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             openLesson(lesson);
                           }}
-                          className={`w-full py-1 text-center rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all active:scale-95 cursor-pointer ${
-                            isCompleted
-                              ? 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200/60'
-                              : isCurrentNext
-                                ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-2xs'
-                                : 'bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200/60'
-                          }`}
+                          className="w-full min-h-[36px] py-1.5 text-center rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                          style={
+                            isCurrentNext
+                              ? {
+                                  backgroundColor: "var(--primary)",
+                                  color: "#FFFFFF",
+                                }
+                              : {
+                                  backgroundColor: "var(--surface-2)",
+                                  color: "var(--text)",
+                                  border: "1px solid var(--border)",
+                                }
+                          }
                         >
                           {isCompleted ? 'Review' : 'Start'}
                         </button>
@@ -2668,8 +2789,11 @@ function SeriesView({
 
         {/* End cap */}
         <div className="-ml-7 sm:-ml-8 mt-3 flex items-center gap-2">
-          <div className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center shrink-0">
-            <CheckCircle2 size={11} className="text-slate-300" />
+          <div
+            className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
+            style={{ backgroundColor: "var(--surface-2)", color: "var(--text-muted)" }}
+          >
+            <CheckCircle2 size={11} />
           </div>
           <p className="text-[9px] font-bold text-slate-300 uppercase tracking-wider">
             {sortOrder === 'newest' ? 'Beginning of Classes' : 'End of Classes'}
@@ -2745,66 +2869,61 @@ function ModuleItem({
     <div className={`bg-white rounded-2xl border transition-all duration-300 overflow-hidden ${isExpanded ? 'border-slate-200/90 shadow-sm' : 'border-slate-200/80 shadow-2xs hover:border-slate-300'
       }`}>
       <button
+        type="button"
         onClick={() => toggleModule(module.id)}
-        className="w-full px-3.5 sm:px-4 py-3 flex items-center justify-between text-left group cursor-pointer hover:bg-slate-50/50 transition-colors"
+        className="w-full min-h-[56px] px-4 py-3 flex items-center justify-between text-left group cursor-pointer hover:bg-slate-50/50 transition-colors duration-150 touch-manipulation"
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center font-semibold text-xs sm:text-sm shrink-0 shadow-xs ${moduleColorStyles[mIdx % moduleColorStyles.length]
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center font-semibold text-sm shrink-0 shadow-xs ${moduleColorStyles[mIdx % moduleColorStyles.length]
             }`}>
             {mIdx + 1}
           </div>
-          <div className="min-w-0">
-            <h3 className="text-xs sm:text-sm font-semibold text-slate-800 leading-tight truncate">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold text-slate-900 leading-snug line-clamp-2">
               {module.title?.toLowerCase().startsWith("module") ? module.title : `Module ${mIdx + 1}: ${module.title}`}
             </h3>
-            <p className="hidden sm:block text-[11px] text-slate-500 font-normal mt-0.5 line-clamp-1">
-              {module.description || "Foundational concepts, practice tasks, and exercises."}
+            <p className="text-xs text-slate-600 font-normal mt-0.5 line-clamp-1">
+              {completedInModule}/{lessons.length} lessons • {Math.round(progress)}% complete
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 shrink-0 ml-3">
-          <div className="flex items-center gap-2 hidden sm:flex">
-            <span className="text-[11px] font-medium text-slate-500">
-              {completedInModule} / {lessons.length} lessons
-            </span>
-            <div className="w-16 sm:w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden inline-block">
+          <div className="hidden sm:flex items-center gap-2">
+            <div className="w-20 h-2 bg-slate-100 rounded-full overflow-hidden inline-block">
               <div
-                className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                className="h-full bg-emerald-500 rounded-full transition-all duration-200"
                 style={{ width: `${progress}%` }}
               />
             </div>
-            <span className="text-[10px] font-medium text-slate-400 min-w-[24px]">
-              {Math.round(progress)}%
-            </span>
           </div>
-          <div className={`w-5 h-5 rounded-md flex items-center justify-center transition-transform duration-200 shrink-0 ${isExpanded ? 'text-blue-600 rotate-180' : 'text-slate-400'
+          <div className={`w-7 h-7 rounded-md flex items-center justify-center transition-transform duration-150 shrink-0 ${isExpanded ? 'text-blue-600 rotate-180' : 'text-slate-500'
             }`}>
-            <ChevronDown size={16} />
+            <ChevronDown size={18} />
           </div>
         </div>
       </button>
 
-      <div className={`overflow-hidden transition-all duration-300 ${isExpanded ? 'max-h-[5000px] opacity-100 pb-3' : 'max-h-0 opacity-0'}`}>
-        <div className="mx-3.5 sm:mx-4 h-[1px] bg-slate-100 mb-2.5" />
-        <div className="px-2.5 sm:px-3.5 space-y-2">
+      <div className={`overflow-hidden transition-all duration-200 ${isExpanded ? 'max-h-[5000px] opacity-100 pb-3' : 'max-h-0 opacity-0'}`}>
+        <div className="mx-4 h-[1px] bg-slate-100 mb-2.5" />
+        <div className="px-3 sm:px-4 space-y-2">
           {/* Categorized Chapters */}
           {moduleChapters.map((chapter: any, cIdx: number) => (
-            <div key={chapter.id} className="space-y-1">
+            <div key={chapter.id} className="space-y-1.5">
               <button
+                type="button"
                 onClick={() => toggleChapter(chapter.id)}
-                className="w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 transition-all border border-slate-200/60 group/chapter cursor-pointer"
+                className="w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 transition-all duration-150 border border-slate-200/60 group/chapter cursor-pointer touch-manipulation"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className={`transition-transform duration-200 text-slate-400 group-hover/chapter:text-slate-600 ${expandedChapters.includes(chapter.id) ? 'rotate-180' : ''}`}>
-                    <ChevronDown size={14} />
+                  <div className={`transition-transform duration-150 text-slate-500 group-hover/chapter:text-slate-700 ${expandedChapters.includes(chapter.id) ? 'rotate-180' : ''}`}>
+                    <ChevronDown size={15} />
                   </div>
-                  <BookOpen size={14} className="text-blue-600 shrink-0" />
-                  <h4 className="text-xs font-bold text-slate-800 leading-tight truncate">{chapter.title}</h4>
+                  <BookOpen size={15} className="text-blue-600 shrink-0" />
+                  <h4 className="text-xs sm:text-sm font-bold text-slate-800 leading-snug line-clamp-2 text-left">{chapter.title}</h4>
                 </div>
-                <div className="flex items-center gap-1 shrink-0 text-slate-500 text-[11px] font-medium">
-                  <span>{chapter.lessons.length} Lessons</span>
-                  <ChevronDown size={12} className="text-slate-400" />
+                <div className="flex items-center gap-1 shrink-0 text-slate-600 text-xs font-medium">
+                  <span>{pluralize(chapter.lessons.length, "lesson")}</span>
                 </div>
               </button>
 
@@ -3000,89 +3119,172 @@ function LessonItem({
   return (
     <div
       onClick={() => !isLocked && openLesson(lesson)}
-      className={`flex items-center justify-between px-2.5 py-2.5 sm:px-3.5 sm:py-2.5 rounded-xl transition-all duration-150 group border ${
-        !isLocked ? 'cursor-pointer hover:bg-slate-50/80 border-slate-100 hover:border-slate-200' : 'cursor-default opacity-85 border-slate-100/70 bg-slate-50/30'
-      } ${
-        isCurrentNext ? 'bg-sky-50/50 border-sky-200/80 shadow-2xs' : isCompleted ? 'bg-white' : 'bg-white'
+      role={!isLocked ? "button" : undefined}
+      tabIndex={!isLocked ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (!isLocked && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          openLesson(lesson);
+        }
+      }}
+      className={`min-h-[48px] flex items-center justify-between px-3 py-2.5 rounded-xl transition-colors duration-150 group border touch-manipulation ${
+        !isLocked ? 'cursor-pointer hover:bg-[var(--surface-2)]' : 'cursor-default opacity-85'
       }`}
+      style={
+        isCurrentNext
+          ? {
+              backgroundColor: "color-mix(in srgb, var(--primary) 14%, var(--surface))",
+              borderColor: "color-mix(in srgb, var(--primary) 45%, transparent)",
+            }
+          : {
+              backgroundColor: "var(--surface)",
+              borderColor: "var(--border)",
+            }
+      }
     >
       {/* Left side: Status Icon, File Icon, Index, Title */}
-      <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
         {/* Status circle */}
         {isCompleted ? (
-          <CheckCircle2 size={16} className="text-emerald-500 fill-emerald-50 shrink-0" />
+          <CheckCircle2 size={17} style={{ color: "var(--success)" }} className="shrink-0" />
         ) : isCurrentNext ? (
-          <PlayCircle size={16} className="text-blue-600 fill-blue-50 shrink-0" />
+          <PlayCircle size={17} style={{ color: "var(--primary)" }} className="shrink-0" />
         ) : isLocked && !isNextLocked ? (
-          <Circle size={16} className="text-slate-300 shrink-0" />
+          <Circle size={17} style={{ color: "var(--text-muted)" }} className="shrink-0" />
         ) : isNextLocked ? (
-          <Lock size={15} className="text-blue-600 shrink-0" />
+          <Lock size={16} style={{ color: "var(--primary)" }} className="shrink-0" />
         ) : (
-          <Circle size={16} className="text-slate-300 shrink-0" />
+          <Circle size={17} style={{ color: "var(--text-muted)" }} className="shrink-0" />
         )}
 
         {/* Small document icon */}
-        <FileText size={13} className="text-slate-400 shrink-0 hidden sm:block" />
+        <FileText size={14} style={{ color: "var(--text-muted)" }} className="shrink-0 hidden sm:block" />
 
         {/* Index e.g. 1.1, 2.1 */}
-        <span className="text-[11px] font-medium text-slate-400 shrink-0 min-w-[20px] text-left">
+        <span className="text-xs font-semibold shrink-0 min-w-[24px] text-left" style={{ color: "var(--text-muted)" }}>
           {indexLabel}
         </span>
 
         {/* Title: full width, clean line-clamp-2 on mobile */}
-        <span className={`text-xs sm:text-[13px] font-medium min-w-0 line-clamp-2 leading-snug break-words ${
-          isCompleted ? 'text-slate-700' : isCurrentNext ? 'text-blue-900 font-semibold' : isLocked ? 'text-slate-500' : 'text-slate-900'
-        }`}>
+        <span
+          className={`text-sm min-w-0 line-clamp-2 leading-snug break-words ${
+            isCurrentNext ? "font-bold" : "font-medium"
+          }`}
+          style={{ color: isLocked ? "var(--text-muted)" : "var(--text)" }}
+        >
           {lesson.title}
         </span>
       </div>
 
-      {/* Right side: Status Pill, Type Pill, Duration, Action Button */}
-      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 ml-2 sm:ml-3">
-        {/* Status Pill - visible on desktop, hidden on mobile so title has full breathing room */}
+      {/* Right side: Status Pill, Type Pill, Duration */}
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-2 sm:ml-3">
+        {/* Status Pill */}
         {isCompleted ? (
-          <span className="hidden sm:inline-block bg-emerald-50 text-emerald-600 border border-emerald-100/80 text-[10px] font-semibold px-2 py-0.5 rounded-md shrink-0">
+          <span
+            className="hidden sm:inline-block text-xs font-semibold px-2 py-0.5 rounded-md border shrink-0"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--success) 14%, transparent)",
+              color: "var(--success)",
+              borderColor: "color-mix(in srgb, var(--success) 30%, transparent)",
+            }}
+          >
             Completed
           </span>
         ) : isCurrentNext ? (
-          <span className="hidden sm:inline-block bg-blue-50 text-blue-600 border border-blue-200 text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0">
+          <span
+            className="hidden sm:inline-block text-xs font-bold px-2 py-0.5 rounded-md border shrink-0"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--primary) 18%, transparent)",
+              color: "var(--primary)",
+              borderColor: "color-mix(in srgb, var(--primary) 35%, transparent)",
+            }}
+          >
             Up Next
           </span>
         ) : isNextLocked ? (
-          <span className="hidden sm:inline-block bg-blue-50 text-blue-600 border border-blue-100/80 text-[10px] font-semibold px-2 py-0.5 rounded-md shrink-0">
+          <span
+            className="hidden sm:inline-block text-xs font-semibold px-2 py-0.5 rounded-md border shrink-0"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)",
+              color: "var(--primary)",
+              borderColor: "color-mix(in srgb, var(--primary) 28%, transparent)",
+            }}
+          >
             Next
           </span>
         ) : isLocked ? (
-          <span className="hidden sm:inline-block bg-slate-100 text-slate-400 border border-slate-200/60 text-[10px] font-semibold px-2 py-0.5 rounded-md shrink-0">
+          <span
+            className="hidden sm:inline-block text-xs font-semibold px-2 py-0.5 rounded-md border shrink-0"
+            style={{
+              backgroundColor: "var(--surface-2)",
+              color: "var(--text-muted)",
+              borderColor: "var(--border)",
+            }}
+          >
             Locked
           </span>
         ) : (
-          <span className="hidden sm:inline-block bg-slate-50 text-slate-400 border border-slate-200/60 text-[10px] font-medium px-2 py-0.5 rounded-md shrink-0">
+          <span
+            className="hidden sm:inline-block text-xs font-medium px-2 py-0.5 rounded-md border shrink-0"
+            style={{
+              backgroundColor: "var(--surface-2)",
+              color: "var(--text-muted)",
+              borderColor: "var(--border)",
+            }}
+          >
             Upcoming
           </span>
         )}
 
-        {/* Type Pill - hidden on mobile to give space for title */}
+        {/* Type Pill */}
         {lessonType === 'video' ? (
-          <span className="hidden sm:inline-flex bg-sky-50 text-sky-600 border border-sky-100/70 text-[10px] font-semibold px-2 py-0.5 rounded-md items-center gap-1 shrink-0">
-            <Play size={9} className="fill-current" /> Video
+          <span
+            className="hidden sm:inline-flex text-xs font-semibold px-2 py-0.5 rounded-md border items-center gap-1 shrink-0"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)",
+              color: "var(--primary)",
+              borderColor: "color-mix(in srgb, var(--primary) 28%, transparent)",
+            }}
+          >
+            <Play size={10} className="fill-current" /> Video
           </span>
         ) : lessonType === 'mcq' ? (
-          <span className="hidden sm:inline-flex bg-purple-50 text-purple-600 border border-purple-100/70 text-[10px] font-semibold px-2 py-0.5 rounded-md items-center gap-1 shrink-0">
-            <HelpCircle size={10} /> MCQ Test
+          <span
+            className="hidden sm:inline-flex text-xs font-semibold px-2 py-0.5 rounded-md border items-center gap-1 shrink-0"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--accent-indigo) 14%, transparent)",
+              color: "var(--accent-indigo)",
+              borderColor: "color-mix(in srgb, var(--accent-indigo) 28%, transparent)",
+            }}
+          >
+            <HelpCircle size={11} /> MCQ Test
           </span>
         ) : lessonType === 'assignment' || lessonType === 'project' ? (
-          <span className="hidden sm:inline-flex bg-amber-50 text-amber-600 border border-amber-100/70 text-[10px] font-semibold px-2 py-0.5 rounded-md items-center gap-1 shrink-0">
-            <PenTool size={9} /> Practical
+          <span
+            className="hidden sm:inline-flex text-xs font-semibold px-2 py-0.5 rounded-md border items-center gap-1 shrink-0"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--warning) 14%, transparent)",
+              color: "var(--warning)",
+              borderColor: "color-mix(in srgb, var(--warning) 28%, transparent)",
+            }}
+          >
+            <PenTool size={10} /> Practical
           </span>
         ) : (
-          <span className="hidden sm:inline-flex bg-sky-50 text-sky-600 border border-sky-100/70 text-[10px] font-semibold px-2 py-0.5 rounded-md items-center gap-1 shrink-0">
-            <BookOpen size={9} /> Theory
+          <span
+            className="hidden sm:inline-flex text-xs font-semibold px-2 py-0.5 rounded-md border items-center gap-1 shrink-0"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)",
+              color: "var(--primary)",
+              borderColor: "color-mix(in srgb, var(--primary) 28%, transparent)",
+            }}
+          >
+            <BookOpen size={10} /> Theory
           </span>
         )}
 
         {/* Duration */}
-        <span className="text-[11px] font-medium text-slate-400 w-11 text-right hidden sm:inline-block shrink-0">
+        <span className="text-xs font-medium w-12 text-right hidden sm:inline-block shrink-0" style={{ color: "var(--text-muted)" }}>
           {durationText}
         </span>
 

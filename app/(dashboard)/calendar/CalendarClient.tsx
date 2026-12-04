@@ -3,6 +3,8 @@
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ScreenHeader } from "@/components/ui/MobilePrimitives";
+import { formatTitleCase, formatTime12h, formatRelativeDate, pluralize } from "@/lib/ui-helpers";
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -404,155 +406,162 @@ export default function CalendarClient({
   };
 
   return (
-    <div className="space-y-4 animate-in fade-in duration-300 relative">
-      {/* Toast Notification */}
+    <div className="space-y-4 animate-in fade-in duration-200 relative">
+      <ScreenHeader
+        title="Learning Calendar"
+        subtitle={formatTitleCase(courseTitle)}
+        backHref="/dashboard"
+      />
+
+      {/* Toast Notification (above mobile bottom nav) */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-[120] bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 animate-in slide-in-from-bottom-2">
-          <CheckCircle2 size={15} className="text-emerald-400" />
-          <span>{toastMessage}</span>
+        <div className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-[120] bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 animate-in fade-in duration-150">
+          <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
+          <span className="truncate">{toastMessage}</span>
         </div>
       )}
 
-      {/* 1. Breadcrumb navigation */}
-      <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-        <Link href="/" className="hover:text-slate-800 flex items-center gap-1">
-          <Home size={13} className="text-slate-400" />
-          <span>My Courses</span>
+      {/* 1. Breadcrumb navigation (desktop) */}
+      <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-600 font-medium">
+        <Link href="/dashboard" className="hover:text-slate-800 flex items-center gap-1">
+          <Home size={13} className="text-slate-500" />
+          <span>Dashboard</span>
         </Link>
         <ChevronRight size={12} className="text-slate-400" />
         <Link href="/curriculum" className="hover:text-slate-800 truncate max-w-[220px]">
-          <span>{courseTitle}</span>
+          <span>{formatTitleCase(courseTitle)}</span>
         </Link>
         <ChevronRight size={12} className="text-slate-400" />
         <span className="text-slate-800 font-semibold">Calendar</span>
       </div>
 
-      {/* 2. Learning Calendar Hero Banner */}
-      <div className="bg-gradient-to-r from-purple-50/70 via-indigo-50/40 to-blue-50/40 rounded-2xl border border-purple-100/70 p-3.5 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4 relative overflow-hidden shadow-2xs">
-        {/* Left: Icon + Text */}
-        <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 z-10 w-full md:w-auto">
-          <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-purple-100/90 border border-purple-200/80 text-purple-600 flex items-center justify-center shrink-0 shadow-2xs">
-            <CalendarIcon size={20} className="sm:hidden stroke-[1.9]" />
-            <CalendarIcon size={26} className="hidden sm:block stroke-[1.9]" />
+      {/* 2. Learning Calendar Hero & Filter Bar */}
+      <div className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4 relative overflow-visible">
+        {/* Left: Icon + Text + Filter Pills */}
+        <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 z-10 w-full md:w-auto min-w-0">
+          <div
+            className="hidden sm:flex w-12 h-12 rounded-xl border border-[var(--border)] items-center justify-center shrink-0"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)",
+              color: "#60A5FA",
+            }}
+          >
+            <CalendarIcon size={24} className="stroke-[1.9]" />
           </div>
           <div className="min-w-0 flex-1 sm:flex-initial">
-            <h1 className="text-base sm:text-xl font-bold text-slate-900 leading-tight">
-              Learning Calendar
-            </h1>
-            <p className="hidden sm:block text-xs text-slate-500 mt-0.5">
-              Your class schedule, live sessions, tests, assignments and important dates.
-            </p>
+            <h2 className="hidden sm:block text-lg font-bold text-[var(--text)] leading-tight">
+              Schedule Filters
+            </h2>
 
-            {/* Interactive Category Dots Legend */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5 mt-2 sm:mt-2.5 text-xs text-slate-600 font-medium overflow-x-auto no-scrollbar py-0.5 max-w-full">
+            {/* Interactive Category Filter Pills (wraps cleanly on mobile, zero horizontal clipping) */}
+            <div className="flex flex-wrap items-center gap-2 sm:mt-2 text-xs font-medium">
               <button
+                type="button"
                 onClick={() => setActiveCategoryFilter("all")}
-                className={`px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap transition-all cursor-pointer ${
-                  activeCategoryFilter === "all" ? "bg-slate-900 text-white font-semibold shadow-2xs" : "bg-white/80 hover:bg-white text-slate-600 border border-slate-200/70"
+                className={`min-h-[38px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  activeCategoryFilter === "all"
+                    ? "bg-[var(--primary)] text-white"
+                    : "bg-[var(--surface-2)] hover:border-[var(--primary)] text-[var(--text)] border border-[var(--border)]"
                 }`}
               >
                 All
               </button>
               <button
+                type="button"
                 onClick={() => setActiveCategoryFilter(activeCategoryFilter === "class" ? "all" : "class")}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap transition-all cursor-pointer ${
-                  activeCategoryFilter === "class" ? "bg-blue-600 text-white font-semibold shadow-2xs" : "bg-white/80 hover:bg-white text-slate-600 border border-slate-200/70"
+                className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  activeCategoryFilter === "class"
+                    ? "bg-[var(--primary)] text-white"
+                    : "bg-[var(--surface-2)] hover:border-[var(--primary)] text-[var(--text)] border border-[var(--border)]"
                 }`}
               >
-                <span className={`w-2 h-2 rounded-full ${activeCategoryFilter === "class" ? "bg-white" : "bg-blue-600"} shrink-0`} />
+                <span className={`w-2 h-2 rounded-full ${activeCategoryFilter === "class" ? "bg-white" : "bg-blue-500"} shrink-0`} />
                 <span className="sm:hidden">Class</span>
                 <span className="hidden sm:inline">Live Class</span>
               </button>
               <button
+                type="button"
                 onClick={() => setActiveCategoryFilter(activeCategoryFilter === "assignment" ? "all" : "assignment")}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap transition-all cursor-pointer ${
-                  activeCategoryFilter === "assignment" ? "bg-emerald-600 text-white font-semibold shadow-2xs" : "bg-white/80 hover:bg-white text-slate-600 border border-slate-200/70"
+                className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  activeCategoryFilter === "assignment"
+                    ? "bg-emerald-600 text-white"
+                    : "bg-[var(--surface-2)] hover:border-emerald-500/60 text-[var(--text)] border border-[var(--border)]"
                 }`}
               >
                 <span className={`w-2 h-2 rounded-full ${activeCategoryFilter === "assignment" ? "bg-white" : "bg-emerald-500"} shrink-0`} />
                 <span>Assignment</span>
               </button>
               <button
+                type="button"
                 onClick={() => setActiveCategoryFilter(activeCategoryFilter === "test" ? "all" : "test")}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap transition-all cursor-pointer ${
-                  activeCategoryFilter === "test" ? "bg-amber-600 text-white font-semibold shadow-2xs" : "bg-white/80 hover:bg-white text-slate-600 border border-slate-200/70"
+                className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  activeCategoryFilter === "test"
+                    ? "bg-amber-600 text-white"
+                    : "bg-[var(--surface-2)] hover:border-amber-500/60 text-[var(--text)] border border-[var(--border)]"
                 }`}
               >
                 <span className={`w-2 h-2 rounded-full ${activeCategoryFilter === "test" ? "bg-white" : "bg-amber-500"} shrink-0`} />
                 <span>Test</span>
               </button>
               <button
+                type="button"
                 onClick={() => setActiveCategoryFilter(activeCategoryFilter === "holiday" ? "all" : "holiday")}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap transition-all cursor-pointer ${
-                  activeCategoryFilter === "holiday" ? "bg-rose-600 text-white font-semibold shadow-2xs" : "bg-white/80 hover:bg-white text-slate-600 border border-slate-200/70"
+                className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  activeCategoryFilter === "holiday"
+                    ? "bg-rose-600 text-white"
+                    : "bg-[var(--surface-2)] hover:border-rose-500/60 text-[var(--text)] border border-[var(--border)]"
                 }`}
               >
                 <span className={`w-2 h-2 rounded-full ${activeCategoryFilter === "holiday" ? "bg-white" : "bg-rose-500"} shrink-0`} />
                 <span>Holiday</span>
               </button>
               <button
+                type="button"
                 onClick={() => setActiveCategoryFilter(activeCategoryFilter === "project" ? "all" : "project")}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] whitespace-nowrap transition-all cursor-pointer ${
-                  activeCategoryFilter === "project" ? "bg-purple-600 text-white font-semibold shadow-2xs" : "bg-white/80 hover:bg-white text-slate-600 border border-slate-200/70"
+                className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  activeCategoryFilter === "project"
+                    ? "bg-purple-600 text-white"
+                    : "bg-[var(--surface-2)] hover:border-purple-500/60 text-[var(--text)] border border-[var(--border)]"
                 }`}
               >
-                <span className={`w-2 h-2 rounded-full ${activeCategoryFilter === "project" ? "bg-white" : "bg-purple-600"} shrink-0`} />
+                <span className={`w-2 h-2 rounded-full ${activeCategoryFilter === "project" ? "bg-white" : "bg-purple-500"} shrink-0`} />
                 <span>Project</span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* Right: Graphic & Add to Google Calendar Action */}
+        {/* Right: Sync / Export Action */}
         <div className="flex items-center gap-3 self-stretch md:self-auto justify-end z-10 shrink-0 relative">
-          {/* Subtle calendar illustration */}
-          <div className="hidden lg:flex items-center opacity-85 pr-2">
-            <svg className="w-24 h-14" viewBox="0 0 120 70" fill="none">
-              <rect x="20" y="8" width="50" height="44" rx="7" fill="#EEF2FF" stroke="#818CF8" strokeWidth="1.8" />
-              <rect x="20" y="8" width="50" height="12" rx="5" fill="#6366F1" />
-              <circle cx="28" cy="14" r="1.8" fill="white" />
-              <circle cx="36" cy="14" r="1.8" fill="white" />
-              <circle cx="62" cy="14" r="1.8" fill="white" />
-              <circle cx="32" cy="30" r="2.2" fill="#6366F1" />
-              <circle cx="45" cy="30" r="2.2" fill="#A5B4FC" />
-              <circle cx="58" cy="30" r="2.2" fill="#A5B4FC" />
-              <circle cx="32" cy="40" r="2.2" fill="#A5B4FC" />
-              <circle cx="45" cy="40" r="2.2" fill="#10B981" />
-              <circle cx="58" cy="40" r="2.2" fill="#F59E0B" />
-              <circle cx="12" cy="38" r="9" fill="#FFFFFF" stroke="#6366F1" strokeWidth="1.6" />
-              <path d="M12 32V38L15 40" stroke="#6366F1" strokeWidth="1.6" strokeLinecap="round" />
-              <path d="M82 40C82 40 85 32 89 32C93 32 96 40 96 40" stroke="#10B981" strokeWidth="1.8" strokeLinecap="round" />
-              <path d="M89 32V44" stroke="#059669" strokeWidth="1.8" />
-              <path d="M84 44H94L92 52H86L84 44Z" fill="#FDE68A" stroke="#F59E0B" strokeWidth="1.4" />
-            </svg>
-          </div>
-
           <div className="relative w-full sm:w-auto">
             <button
+              type="button"
               onClick={() => setShowCalendarExportMenu(!showCalendarExportMenu)}
-              className="w-full sm:w-auto justify-center bg-white hover:bg-slate-50 border border-blue-400 text-blue-600 rounded-xl px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all active:scale-95 shrink-0 cursor-pointer"
+              className="btn-app-secondary w-full sm:w-auto px-4 text-xs text-[var(--text)] hover:border-[var(--primary)] cursor-pointer"
             >
-              <CalendarIcon size={14} className="text-blue-600 shrink-0" />
+              <CalendarIcon size={15} className="text-blue-600 dark:text-[#60A5FA] shrink-0" />
               <span className="sm:hidden">Sync / Export</span>
               <span className="hidden sm:inline">Add to Google Calendar</span>
-              <ChevronDown size={12} className="text-blue-500 shrink-0" />
+              <ChevronDown size={14} className="text-[var(--text-muted)] shrink-0" />
             </button>
 
             {/* Dropdown Menu */}
             {showCalendarExportMenu && (
-              <div className="absolute right-0 top-full mt-1.5 w-52 bg-white rounded-xl shadow-xl border border-slate-200/90 py-1.5 z-50 animate-in fade-in zoom-in-95">
+              <div className="absolute right-0 top-full mt-1.5 w-52 bg-[var(--surface)] rounded-xl shadow-xl border border-[var(--border)] py-1.5 z-50 animate-in fade-in zoom-in-95">
                 <button
+                  type="button"
                   onClick={handleOpenGoogleWebCalendar}
-                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                  className="w-full min-h-[44px] text-left px-3.5 py-2 text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2 cursor-pointer"
                 >
-                  <ExternalLink size={13} className="text-blue-600 shrink-0" />
+                  <ExternalLink size={14} className="text-blue-600 dark:text-[#60A5FA] shrink-0" />
                   <span>Google Calendar</span>
                 </button>
                 <button
+                  type="button"
                   onClick={handleDownloadIcs}
-                  className="w-full text-left px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 border-t border-slate-100 cursor-pointer"
+                  className="w-full min-h-[44px] text-left px-3.5 py-2 text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2 border-t border-[var(--border)] cursor-pointer"
                 >
-                  <Download size={13} className="text-emerald-600 shrink-0" />
+                  <Download size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>Download .ICS file</span>
                 </button>
               </div>
@@ -566,62 +575,67 @@ export default function CalendarClient({
         {/* Left Column (8 of 12 cols): Month Calendar & Next 7 Days Schedule */}
         <div className="lg:col-span-8 space-y-4">
           {/* Card A: Calendar View */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-2xs">
+          <div className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-3.5 sm:p-5">
             {/* Header: < Month Year > | [Month] [Week] [Day] | [Today] */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
               <div className="flex items-center justify-between sm:justify-start gap-2 sm:gap-3">
-                <div className="flex items-center gap-1.5 sm:gap-3">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   <button
+                    type="button"
                     onClick={handlePrevMonth}
-                    className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-[var(--surface-2)] rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
                     aria-label="Previous month"
                   >
-                    <ChevronLeft size={16} />
+                    <ChevronLeft size={18} />
                   </button>
 
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                  <h2 className="text-base sm:text-lg font-bold text-[var(--text)] tracking-tight">
                     {monthNames[currentMonth]} {currentYear}
                   </h2>
 
                   <button
+                    type="button"
                     onClick={handleNextMonth}
-                    className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-[var(--surface-2)] rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
                     aria-label="Next month"
                   >
-                    <ChevronRight size={16} />
+                    <ChevronRight size={18} />
                   </button>
                 </div>
               </div>
 
               {/* View Switcher & Today button */}
               <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
-                <div className="inline-flex rounded-lg border border-slate-200/80 bg-white p-0.5 text-xs font-semibold">
+                <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1 text-xs font-semibold">
                   <button
+                    type="button"
                     onClick={() => setViewMode("month")}
-                    className={`px-2.5 sm:px-3 py-1 rounded-md transition-all cursor-pointer ${
+                    className={`min-h-[38px] px-3.5 rounded-lg transition-colors cursor-pointer ${
                       viewMode === "month"
-                        ? "bg-blue-600 text-white shadow-2xs"
-                        : "text-slate-600 hover:text-slate-900"
+                        ? "bg-[var(--primary)] text-white"
+                        : "text-[var(--text-muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     Month
                   </button>
                   <button
+                    type="button"
                     onClick={() => setViewMode("week")}
-                    className={`px-2.5 sm:px-3 py-1 rounded-md transition-all cursor-pointer ${
+                    className={`min-h-[38px] px-3.5 rounded-lg transition-colors cursor-pointer ${
                       viewMode === "week"
-                        ? "bg-blue-600 text-white shadow-2xs"
-                        : "text-slate-600 hover:text-slate-900"
+                        ? "bg-[var(--primary)] text-white"
+                        : "text-[var(--text-muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     Week
                   </button>
                   <button
+                    type="button"
                     onClick={() => setViewMode("day")}
-                    className={`px-2.5 sm:px-3 py-1 rounded-md transition-all cursor-pointer ${
+                    className={`min-h-[38px] px-3.5 rounded-lg transition-colors cursor-pointer ${
                       viewMode === "day"
-                        ? "bg-blue-600 text-white shadow-2xs"
-                        : "text-slate-600 hover:text-slate-900"
+                        ? "bg-[var(--primary)] text-white"
+                        : "text-[var(--text-muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     Day
@@ -629,8 +643,9 @@ export default function CalendarClient({
                 </div>
 
                 <button
+                  type="button"
                   onClick={handleGoToToday}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-all shadow-2xs cursor-pointer active:scale-95"
+                  className="btn-app-secondary px-4 text-xs cursor-pointer"
                 >
                   Today
                 </button>
@@ -641,7 +656,7 @@ export default function CalendarClient({
             {viewMode === "month" && (
               <>
                 {/* Weekday labels */}
-                <div className="grid grid-cols-7 text-center text-xs font-semibold text-slate-500 py-2 sm:py-2.5 border-b border-slate-100">
+                <div className="grid grid-cols-7 text-center text-xs font-semibold text-[var(--text-muted)] py-2 sm:py-2.5 border-b border-[var(--border)]">
                   {dayNames.map((day) => (
                     <div key={day} className="py-0.5">
                       <span className="sm:hidden">{day.slice(0, 1)}</span>
@@ -651,7 +666,7 @@ export default function CalendarClient({
                 </div>
 
                 {/* Calendar Cells Matrix */}
-                <div className="grid grid-cols-7 border-l border-t border-slate-100">
+                <div className="grid grid-cols-7 border-l border-t border-[var(--border)]">
                   {calendarDays.map((cell, idx) => {
                     const isSelected = cell.dateStr === selectedDate;
                     const isToday = cell.dateStr === todayStr;
@@ -664,26 +679,30 @@ export default function CalendarClient({
                             setSelectedDate(cell.dateStr);
                           }
                         }}
-                        className={`min-h-[50px] sm:min-h-[85px] p-1 sm:p-2 border-r border-b border-slate-100 transition-all flex flex-col justify-between touch-manipulation ${
+                        className={`min-h-[52px] sm:min-h-[85px] p-1 sm:p-2 border-r border-b border-[var(--border)] transition-colors flex flex-col justify-between touch-manipulation ${
                           cell.isCurrentMonth
                             ? isSelected
-                              ? "bg-blue-50/40 ring-2 ring-inset ring-blue-500/80 cursor-pointer z-10"
-                              : "bg-white hover:bg-slate-50/70 cursor-pointer active:bg-blue-50/30"
-                            : "bg-slate-50/40 text-slate-300 pointer-events-none"
+                              ? "bg-blue-500/12 ring-2 ring-inset ring-[var(--primary)] cursor-pointer z-10"
+                              : "bg-[var(--surface)] hover:bg-[var(--surface-2)] cursor-pointer"
+                            : "bg-[var(--bg)] opacity-45 pointer-events-none"
                         }`}
                       >
                         {/* Top Row: Date Number */}
                         <div className="flex items-center justify-center sm:justify-between">
                           {isSelected ? (
-                            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-blue-600 text-white font-bold text-[11px] sm:text-xs flex items-center justify-center shadow-2xs">
+                            <div className="w-6 h-6 rounded-full bg-[var(--primary)] text-white font-bold text-xs flex items-center justify-center">
                               {cell.dayNumber}
                             </div>
                           ) : isToday ? (
-                            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-slate-900 text-white font-bold text-[11px] sm:text-xs flex items-center justify-center shadow-2xs">
+                            <div className="w-6 h-6 rounded-full bg-[var(--surface-2)] border border-[var(--primary)] text-[var(--text)] font-bold text-xs flex items-center justify-center">
                               {cell.dayNumber}
                             </div>
                           ) : (
-                            <span className={`text-[11px] sm:text-xs font-medium ${cell.isCurrentMonth ? "text-slate-700" : "text-slate-300"}`}>
+                            <span
+                              className={`text-xs font-medium ${
+                                cell.isCurrentMonth ? "text-[var(--text)]" : "text-[var(--text-muted)]"
+                              }`}
+                            >
                               {cell.dayNumber}
                             </span>
                           )}
@@ -758,8 +777,9 @@ export default function CalendarClient({
                     {selectedWeekDays.map((col, idx) => (
                       <button
                         key={idx}
+                        type="button"
                         onClick={() => setSelectedDate(col.dateStr)}
-                        className={`py-1.5 rounded-lg flex flex-col items-center justify-center transition-all cursor-pointer ${
+                        className={`min-h-[48px] py-1.5 rounded-lg flex flex-col items-center justify-center transition-colors cursor-pointer ${
                           col.isSelected
                             ? "bg-blue-600 text-white shadow-xs font-bold"
                             : col.isToday
@@ -767,7 +787,7 @@ export default function CalendarClient({
                             : "hover:bg-white text-slate-700"
                         }`}
                       >
-                        <span className={`text-[10px] ${col.isSelected || col.isToday ? "text-white/80" : "text-slate-400"}`}>
+                        <span className={`text-xs ${col.isSelected || col.isToday ? "text-white/90" : "text-slate-600"}`}>
                           {col.dayName.slice(0, 1)}
                         </span>
                         <span className="text-xs font-bold mt-0.5">{col.dayNumber}</span>
@@ -783,7 +803,7 @@ export default function CalendarClient({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs font-semibold text-slate-600 px-0.5">
                       <span>{formattedSelectedDateHeader}</span>
-                      <span className="text-[11px] text-blue-600">{selectedDayEvents.length} events</span>
+                      <span className="text-xs text-blue-600">{selectedDayEvents.length} {pluralize(selectedDayEvents.length, "event")}</span>
                     </div>
                     {selectedDayEvents.length > 0 ? (
                       selectedDayEvents.map((ev) => {
@@ -796,26 +816,27 @@ export default function CalendarClient({
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">
                                 <span className={`w-1.5 h-1.5 rounded-full ${cfg.dotClass}`} />
-                                <span className={`text-[10px] font-bold uppercase tracking-wider ${cfg.textColor}`}>
+                                <span className={`text-xs font-bold ${cfg.textColor}`}>
                                   {cfg.label}
                                 </span>
-                                <span className="text-[10px] text-slate-400">• {ev.start_time}</span>
+                                <span className="text-xs text-slate-600">• {formatTime12h(ev.start_time) || "10:00 AM"}</span>
                               </div>
-                              <h4 className="text-xs font-semibold text-slate-800 truncate mt-0.5">
-                                {ev.title}
+                              <h4 className="text-sm font-semibold text-slate-800 line-clamp-2 mt-0.5">
+                                {formatTitleCase(ev.title)}
                               </h4>
-                              <p className="text-[10px] text-slate-500 truncate mt-0.5">{ev.module}</p>
+                              <p className="text-xs text-slate-600 truncate mt-0.5">{formatTitleCase(ev.module)}</p>
                             </div>
                             <button
+                              type="button"
                               onClick={() => handleActionClick({
                                 title: ev.title,
                                 module: ev.module,
                                 type: ev.type,
                                 action: ev.type === "class" ? "Join" : "View"
                               })}
-                              className="shrink-0 px-3 py-1 rounded-lg border border-blue-500 bg-white text-blue-600 hover:bg-blue-50 text-xs font-medium shadow-2xs"
+                              className="shrink-0 min-h-[44px] px-3.5 rounded-xl border border-blue-500 bg-white text-blue-600 hover:bg-blue-50 text-xs font-semibold shadow-2xs cursor-pointer"
                             >
-                              {ev.type === "class" ? "Join" : "View"}
+                              {ev.type === "class" ? "Join class" : "View details"}
                             </button>
                           </div>
                         );
@@ -931,15 +952,16 @@ export default function CalendarClient({
           </div>
 
           {/* Card B: Your Schedule (Next 7 Days) */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-2xs space-y-3">
+          <div className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-3.5 sm:p-5 space-y-3">
             <div className="flex items-center justify-between pb-1">
-              <h3 className="text-sm sm:text-base font-bold text-slate-900">
+              <h3 className="text-sm sm:text-base font-bold text-[var(--text)]">
                 <span className="sm:hidden">Next 7 Days</span>
                 <span className="hidden sm:inline">Your Schedule (Next 7 Days)</span>
               </h3>
-              <button 
+              <button
+                type="button"
                 onClick={() => setShowViewAllSchedule(true)}
-                className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                className="min-h-[44px] px-2 flex items-center text-xs font-semibold text-blue-600 dark:text-[#60A5FA] hover:underline cursor-pointer"
               >
                 View All
               </button>
@@ -1013,12 +1035,12 @@ export default function CalendarClient({
                 })}
               </div>
             ) : (
-              <div className="py-6 sm:py-8 text-center space-y-1">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-300 mx-auto">
+              <div className="py-6 sm:py-8 text-center space-y-1.5">
+                <div className="w-10 h-10 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] mx-auto">
                   <CalendarIcon size={18} />
                 </div>
-                <p className="text-xs font-semibold text-slate-700">No events in next 7 days</p>
-                <p className="hidden sm:block text-[11px] text-slate-400">All caught up! Check back soon or select a date on the calendar.</p>
+                <p className="text-xs font-semibold text-[var(--text)]">No events in next 7 days</p>
+                <p className="hidden sm:block text-xs text-[var(--text-muted)]">All caught up! Check back soon or select a date on the calendar.</p>
               </div>
             )}
           </div>
@@ -1048,9 +1070,9 @@ export default function CalendarClient({
                   return (
                     <div key={ev.id} className="relative flex items-start gap-2.5 sm:gap-3">
                       {/* Time Column */}
-                      <div className="w-13 sm:w-14 shrink-0 text-right text-[10px] font-medium text-slate-400 pt-1 leading-tight">
-                        <div>{ev.start_time || "10:00 AM"}</div>
-                        <div className="text-slate-300 mt-0.5">{ev.end_time || "11:00 AM"}</div>
+                      <div className="w-16 shrink-0 text-right text-xs font-medium text-slate-600 pt-1 leading-tight">
+                        <div>{formatTime12h(ev.start_time) || "10:00 AM"}</div>
+                        <div className="text-slate-500 mt-0.5">{formatTime12h(ev.end_time) || "11:00 AM"}</div>
                       </div>
 
                       {/* Vertical line + dot indicator */}
@@ -1060,60 +1082,62 @@ export default function CalendarClient({
                       </div>
 
                       {/* Event Card Content */}
-                      <div className="flex-1 min-w-0 bg-slate-50/60 hover:bg-slate-50 rounded-xl border border-slate-200/70 p-2.5 sm:p-3 transition-colors">
+                      <div className="flex-1 min-w-0 bg-slate-50/60 hover:bg-slate-50 rounded-xl border border-slate-200/70 p-3 transition-colors">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-start gap-2 sm:gap-2.5 min-w-0 flex-1">
+                          <div className="flex items-start gap-2.5 min-w-0 flex-1">
                             {/* Icon Box */}
-                            <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg shrink-0 flex items-center justify-center border ${cfg.iconBg}`}>
+                            <div className={`w-8 h-8 rounded-lg shrink-0 flex items-center justify-center border ${cfg.iconBg}`}>
                               {ev.type === "class" ? (
-                                <Video size={13} />
+                                <Video size={14} />
                               ) : ev.type === "assignment" ? (
-                                <FileText size={13} />
+                                <FileText size={14} />
                               ) : (
-                                <FolderCode size={13} />
+                                <FolderCode size={14} />
                               )}
                             </div>
 
                             <div className="min-w-0 flex-1">
-                              <span className={`text-[10px] font-bold uppercase tracking-wider block ${cfg.textColor}`}>
+                              <span className={`text-xs font-bold block ${cfg.textColor}`}>
                                 {cfg.label}
                               </span>
-                              <h4 className="text-xs font-semibold text-slate-800 truncate mt-0.5">
-                                {ev.title}
+                              <h4 className="text-sm font-semibold text-slate-800 line-clamp-2 mt-0.5">
+                                {formatTitleCase(ev.title)}
                               </h4>
-                              <p className="text-[10px] text-slate-400 truncate mt-0.5">
-                                {ev.module || "Course Module"}
+                              <p className="text-xs text-slate-600 truncate mt-0.5">
+                                {formatTitleCase(ev.module) || "Course Module"}
                               </p>
                             </div>
                           </div>
 
                           {/* More Menu */}
                           <button 
+                            type="button"
                             onClick={() => handleActionClick({
                               title: ev.title,
                               module: ev.module,
                               type: ev.type,
                               action: ev.type === "class" ? "Join" : "View"
                             })}
-                            className="p-1 rounded text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
                             aria-label="More options"
                           >
-                            <MoreVertical size={14} />
+                            <MoreVertical size={16} />
                           </button>
                         </div>
 
                         {/* Join Class button for live classes */}
                         {ev.type === "class" && (
                           <button
+                            type="button"
                             onClick={() => handleActionClick({
                               title: ev.title,
                               module: ev.module,
                               type: ev.type,
                               action: "Join"
                             })}
-                            className="w-full mt-2 sm:mt-2.5 py-1.5 rounded-lg border border-blue-500 text-blue-600 hover:bg-blue-50 text-xs font-medium transition-colors text-center shadow-2xs active:scale-98 cursor-pointer"
+                            className="btn-app-secondary w-full mt-2.5 text-xs border-blue-500 text-blue-600 hover:bg-blue-50"
                           >
-                            Join Class
+                            Join class
                           </button>
                         )}
                       </div>
@@ -1122,27 +1146,28 @@ export default function CalendarClient({
                 })}
               </div>
             ) : (
-              <div className="py-8 sm:py-10 text-center space-y-1 sm:space-y-2">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-slate-50 rounded-2xl flex items-center justify-center text-slate-300 mx-auto border border-slate-100">
+              <div className="py-8 sm:py-10 text-center space-y-1.5">
+                <div className="w-11 h-11 bg-slate-50 rounded-2xl flex items-center justify-center text-slate-500 mx-auto border border-slate-100">
                   <CalendarIcon size={20} />
                 </div>
-                <p className="text-xs font-semibold text-slate-700">No events on this day</p>
-                <p className="hidden sm:block text-[11px] text-slate-400">Enjoy your free time or revise previous course modules.</p>
+                <p className="text-sm font-semibold text-slate-700">No events on this day</p>
+                <p className="text-xs text-slate-600">Enjoy your free time or revise previous course modules.</p>
               </div>
             )}
           </div>
 
           {/* Card 2: Upcoming Events */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-2xs space-y-3">
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-3">
             <div className="flex items-center justify-between pb-1">
               <h3 className="text-sm font-bold text-slate-900">
-                Upcoming Events
+                Upcoming events
               </h3>
               <button 
+                type="button"
                 onClick={() => setShowViewAllSchedule(true)}
-                className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+                className="min-h-[44px] px-2 flex items-center text-xs font-semibold text-blue-600 dark:text-[#60A5FA] hover:underline cursor-pointer"
               >
-                View All
+                View all events
               </button>
             </div>
 
@@ -1151,48 +1176,49 @@ export default function CalendarClient({
                 {upcomingEventsList.map((item, idx) => {
                   const cfg = getCategoryConfig(item.type);
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={idx}
                       onClick={() => {
                         setSelectedDate(item.dateStr);
-                        setToastMessage(`Selected date: ${item.dateFormatted}`);
+                        setToastMessage(`Selected date: ${formatRelativeDate(item.dateStr)}`);
                       }}
-                      className="py-2.5 flex items-center justify-between gap-2.5 hover:bg-slate-50/60 rounded-xl px-1 sm:px-1.5 transition-colors cursor-pointer group"
+                      className="w-full text-left min-h-[52px] py-2.5 flex items-center justify-between gap-2.5 hover:bg-slate-50/60 rounded-xl px-1.5 transition-colors cursor-pointer group"
                     >
                       {/* Left: Icon Box + Details */}
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg shrink-0 flex items-center justify-center border transition-transform group-hover:scale-105 ${cfg.iconBg}`}>
+                        <div className={`w-8 h-8 rounded-lg shrink-0 flex items-center justify-center border ${cfg.iconBg}`}>
                           {item.type === "class" ? (
-                            <Video size={13} />
+                            <Video size={14} />
                           ) : item.type === "test" ? (
-                            <HelpCircle size={13} />
+                            <HelpCircle size={14} />
                           ) : item.type === "assignment" ? (
-                            <FileText size={13} />
+                            <FileText size={14} />
                           ) : (
-                            <FolderCode size={13} />
+                            <FolderCode size={14} />
                           )}
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <div className="text-[10px] text-slate-400 font-medium truncate">
-                            {item.dateFormatted} • {item.timeFormatted}
+                          <div className="text-xs text-slate-600 font-medium truncate">
+                            {formatRelativeDate(item.dateStr)} • {formatTime12h(item.timeFormatted) || item.timeFormatted}
                           </div>
-                          <h4 className="text-xs font-semibold text-slate-800 truncate leading-snug group-hover:text-blue-600 transition-colors">
-                            {item.title}
+                          <h4 className="text-sm font-semibold text-slate-800 line-clamp-2 leading-snug group-hover:text-blue-600 transition-colors">
+                            {formatTitleCase(item.title)}
                           </h4>
                         </div>
                       </div>
 
                       {/* Right: Chevron */}
-                      <ChevronRight size={14} className="text-slate-300 group-hover:text-slate-500 shrink-0 transition-colors" />
-                    </div>
+                      <ChevronRight size={15} className="text-slate-400 group-hover:text-slate-600 shrink-0 transition-colors" />
+                    </button>
                   );
                 })}
               </div>
             ) : (
               <div className="py-6 text-center space-y-1">
-                <p className="text-xs font-semibold text-slate-700">No upcoming events</p>
-                <p className="hidden sm:block text-[11px] text-slate-400">All scheduled sessions are up to date.</p>
+                <p className="text-sm font-semibold text-slate-700">No upcoming events</p>
+                <p className="text-xs text-slate-600">All scheduled sessions are up to date.</p>
               </div>
             )}
           </div>
@@ -1201,68 +1227,71 @@ export default function CalendarClient({
 
       {/* MODAL 1: Live Class Join Interactive Modal */}
       {activeJoinModal && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-[130] flex items-center justify-center p-3.5 sm:p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden animate-in zoom-in-95">
+        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-[130] flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-4 sm:p-5 text-white flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center text-white border border-white/20">
+                <div className="w-10 h-10 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center text-white border border-white/20">
                   <Video size={18} />
                 </div>
                 <div>
                   <h3 className="font-bold text-sm">Live Class Session</h3>
-                  <p className="text-[11px] text-blue-100">{activeJoinModal.module || "Web Development"}</p>
+                  <p className="text-xs text-blue-100">{formatTitleCase(activeJoinModal.module) || "Live Batch"}</p>
                 </div>
               </div>
               <button 
+                type="button"
                 onClick={() => setActiveJoinModal(null)}
-                className="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/10 cursor-pointer"
+                aria-label="Close live class modal"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-white/90 hover:text-white hover:bg-white/10 cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="p-4 sm:p-5 space-y-3.5 sm:space-y-4">
+            <div className="p-4 sm:p-5 space-y-4">
               <div>
-                <h4 className="font-bold text-slate-900 text-sm sm:text-base">{activeJoinModal.title}</h4>
-                <div className="flex items-center gap-3 text-xs text-slate-500 mt-1 font-medium">
+                <h4 className="font-bold text-slate-900 text-base line-clamp-2">{formatTitleCase(activeJoinModal.title)}</h4>
+                <div className="flex items-center gap-3 text-xs text-slate-600 mt-1.5 font-medium">
                   <div className="flex items-center gap-1">
                     <CalendarIcon size={13} className="text-blue-600" />
                     <span>{activeJoinModal.date}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <Clock size={13} className="text-blue-600" />
-                    <span>{activeJoinModal.time}</span>
+                    <span>{formatTime12h(activeJoinModal.time) || activeJoinModal.time}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Class Instructions: Hidden on mobile to keep action visible */}
               <div className="hidden sm:block bg-blue-50/70 border border-blue-100 rounded-xl p-3 text-xs text-blue-900 space-y-1">
-                <p className="font-semibold">Class Instructions:</p>
-                <p className="text-[11px] text-blue-700 leading-relaxed">
-                  Make sure your microphone and camera are tested. Have your code editor ready for live practical coding.
+                <p className="font-semibold">Class instructions:</p>
+                <p className="text-xs text-blue-700 leading-relaxed">
+                  Make sure your microphone and camera are tested before joining the session.
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex items-center gap-2.5 pt-1">
                 <button
+                  type="button"
                   onClick={() => {
                     setActiveJoinModal(null);
-                    setToastMessage("Redirecting to Live Classroom session...");
+                    setToastMessage("Opening classroom...");
                     router.push("/curriculum");
                   }}
-                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2.5 rounded-xl transition-all shadow-md active:scale-98 cursor-pointer"
+                  className="btn-app-primary flex-1 text-xs"
                 >
-                  Enter Classroom
+                  Enter classroom
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     navigator.clipboard.writeText(window.location.origin + "/curriculum");
-                    setToastMessage("Classroom link copied to clipboard!");
+                    setToastMessage("Classroom link copied to clipboard");
                   }}
-                  className="px-3.5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs rounded-xl transition-colors cursor-pointer"
+                  className="btn-app-secondary px-4 text-xs"
                 >
-                  Copy Link
+                  Copy link
                 </button>
               </div>
             </div>
@@ -1270,48 +1299,51 @@ export default function CalendarClient({
         </div>
       )}
 
-      {/* MODAL 2: View Details Modal (Tests / Assignments / Projects) */}
+      {/* MODAL 2: View Details Modal */}
       {activeViewModal && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-[130] flex items-center justify-center p-3.5 sm:p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden animate-in zoom-in-95">
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center border ${
+        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-[130] flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center border shrink-0 ${
                   activeViewModal.type === "test" ? "bg-amber-50 text-amber-600 border-amber-200" : "bg-emerald-50 text-emerald-600 border-emerald-200"
                 }`}>
                   {activeViewModal.type === "test" ? <HelpCircle size={16} /> : <FileText size={16} />}
                 </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 text-sm">{activeViewModal.title}</h3>
-                  <p className="text-[11px] text-slate-400">{activeViewModal.module}</p>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-slate-900 text-sm line-clamp-2">{formatTitleCase(activeViewModal.title)}</h3>
+                  <p className="text-xs text-slate-600 truncate">{formatTitleCase(activeViewModal.module)}</p>
                 </div>
               </div>
               <button 
+                type="button"
                 onClick={() => setActiveViewModal(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                aria-label="Close event details modal"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="p-4 sm:p-5 space-y-3 sm:space-y-3.5">
+            <div className="p-4 sm:p-5 space-y-3.5">
               <div className="space-y-1">
-                <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Scheduled Timing</span>
-                <p className="text-xs font-semibold text-slate-800 flex items-center gap-2">
-                  <CalendarIcon size={14} className="text-slate-400" />
-                  <span>{activeViewModal.date} at {activeViewModal.time}</span>
+                <span className="text-xs font-semibold text-slate-600">Scheduled timing</span>
+                <p className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                  <CalendarIcon size={14} className="text-slate-500" />
+                  <span>{activeViewModal.date} at {formatTime12h(activeViewModal.time) || activeViewModal.time}</span>
                 </p>
               </div>
 
-              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 sm:p-3 text-xs text-slate-600">
-                <p className="font-semibold text-slate-800 mb-0.5">Details & Requirements:</p>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Complete and submit before deadline.<span className="hidden sm:inline"> Results and teacher feedback will be available immediately following submission.</span>
+              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs text-slate-600">
+                <p className="font-semibold text-slate-800 mb-0.5">Details & requirements:</p>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Complete and submit before deadline.<span className="hidden sm:inline"> Results and teacher feedback will be available after submission.</span>
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 pt-1 sm:pt-2">
+              <div className="flex items-center gap-2 pt-1">
                 <button
+                  type="button"
                   onClick={() => {
                     setActiveViewModal(null);
                     if (activeViewModal.type === "test") {
@@ -1320,9 +1352,9 @@ export default function CalendarClient({
                       router.push("/curriculum?tab=assignments");
                     }
                   }}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2.5 rounded-xl transition-all shadow-md active:scale-98 cursor-pointer"
+                  className="btn-app-primary w-full text-xs"
                 >
-                  {activeViewModal.type === "test" ? "Start Test Assessment" : "Open Assignment Workspace"}
+                  {activeViewModal.type === "test" ? "Start test assessment" : "Open assignment workspace"}
                 </button>
               </div>
             </div>
@@ -1332,40 +1364,43 @@ export default function CalendarClient({
 
       {/* MODAL 3: View All Schedule Modal */}
       {showViewAllSchedule && (
-        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-[130] flex items-center justify-center p-3.5 sm:p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95">
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-[130] flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-2">
               <div>
-                <h3 className="font-bold text-slate-900 text-sm sm:text-base">Complete Monthly Schedule</h3>
-                <p className="text-xs text-slate-500 mt-0.5">{monthNames[currentMonth]} {currentYear} • {allEvents.length} total events</p>
+                <h3 className="font-bold text-slate-900 text-base">Complete Monthly Schedule</h3>
+                <p className="text-xs text-slate-600 mt-0.5">{monthNames[currentMonth]} {currentYear} • {allEvents.length} {pluralize(allEvents.length, "event")}</p>
               </div>
               <button 
+                type="button"
                 onClick={() => setShowViewAllSchedule(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                aria-label="Close schedule modal"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="p-3.5 sm:p-5 overflow-y-auto divide-y divide-slate-100 space-y-2">
+            <div className="p-4 sm:p-5 overflow-y-auto divide-y divide-slate-100 space-y-2">
               {allEvents.length > 0 ? (
                 allEvents.map((item, idx) => {
                   const cfg = getCategoryConfig(item.type);
                   return (
-                    <div key={idx} className="pt-2.5 flex items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-                        <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg shrink-0 flex items-center justify-center border ${cfg.iconBg}`}>
-                          {item.type === "class" ? <Video size={13} /> : item.type === "test" ? <HelpCircle size={13} /> : <FileText size={13} />}
+                    <div key={idx} className="pt-2.5 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className={`w-8 h-8 rounded-lg shrink-0 flex items-center justify-center border ${cfg.iconBg}`}>
+                          {item.type === "class" ? <Video size={14} /> : item.type === "test" ? <HelpCircle size={14} /> : <FileText size={14} />}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h4 className="text-xs font-semibold text-slate-800 truncate">{item.title}</h4>
-                          <p className="text-[10px] text-slate-400 truncate">
-                            {item.event_date} • {item.start_time || "10:00 AM"}
-                            <span className="hidden sm:inline"> • {item.module}</span>
+                          <h4 className="text-sm font-semibold text-slate-800 line-clamp-2">{formatTitleCase(item.title)}</h4>
+                          <p className="text-xs text-slate-600 truncate">
+                            {formatRelativeDate(item.event_date)} • {formatTime12h(item.start_time) || "10:00 AM"}
+                            <span className="hidden sm:inline"> • {formatTitleCase(item.module)}</span>
                           </p>
                         </div>
                       </div>
                       <button
+                        type="button"
                         onClick={() => {
                           setShowViewAllSchedule(false);
                           handleActionClick({
@@ -1375,20 +1410,20 @@ export default function CalendarClient({
                             action: item.type === "class" ? "Join" : "View"
                           });
                         }}
-                        className="shrink-0 px-3 py-1 rounded-lg border border-blue-500 text-blue-600 hover:bg-blue-50 text-xs font-medium cursor-pointer"
+                        className="shrink-0 min-h-[44px] px-3.5 rounded-xl border border-blue-500 text-blue-600 hover:bg-blue-50 text-xs font-semibold cursor-pointer"
                       >
-                        {item.type === "class" ? "Join" : "View"}
+                        {item.type === "class" ? "Join class" : "View details"}
                       </button>
                     </div>
                   );
                 })
               ) : (
-                <div className="py-8 sm:py-10 text-center space-y-2">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 bg-slate-50 rounded-2xl flex items-center justify-center text-slate-300 mx-auto border border-slate-100">
+                <div className="py-10 text-center space-y-2">
+                  <div className="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center text-slate-500 mx-auto border border-slate-100">
                     <CalendarIcon size={20} />
                   </div>
-                  <p className="text-xs font-semibold text-slate-700">No events found for this month</p>
-                  <p className="hidden sm:block text-[11px] text-slate-400">Classes and events will appear here once scheduled by the institute.</p>
+                  <p className="text-sm font-semibold text-slate-700">No events found for this month</p>
+                  <p className="text-xs text-slate-600">Classes and events will appear here once scheduled by the institute.</p>
                 </div>
               )}
             </div>

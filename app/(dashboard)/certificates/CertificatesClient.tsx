@@ -2,6 +2,8 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { ScreenHeader, ProgressBar, EmptyState } from "@/components/ui/MobilePrimitives";
+import { formatTitleCase, pluralize } from "@/lib/ui-helpers";
 import { 
   Home, 
   ChevronRight, 
@@ -241,41 +243,47 @@ export default function CertificatesClient({
   };
 
   return (
-    <div className="space-y-3.5 sm:space-y-4 animate-in fade-in duration-300 pb-12">
-      {/* 1. Breadcrumbs Navigation */}
-      <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+    <div className="space-y-4 animate-in fade-in duration-200">
+      <ScreenHeader
+        title="My Certificates"
+        subtitle={formatTitleCase(courseTitle)}
+        backHref="/dashboard"
+      />
+
+      {/* 1. Breadcrumbs Navigation (desktop) */}
+      <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-600 font-medium">
         <Link href="/dashboard" className="hover:text-slate-800 flex items-center gap-1">
-          <Home size={13} className="text-slate-400" />
+          <Home size={13} className="text-slate-500" />
           <span>Dashboard</span>
         </Link>
         <ChevronRight size={12} className="text-slate-400" />
-        <Link href="/curriculum" className="hover:text-slate-800 truncate max-w-[140px] sm:max-w-none">
-          <span>{courseTitle}</span>
+        <Link href="/curriculum" className="hover:text-slate-800 truncate max-w-[160px] sm:max-w-none">
+          <span>{formatTitleCase(courseTitle)}</span>
         </Link>
         <ChevronRight size={12} className="text-slate-400" />
         <span className="text-slate-800 font-semibold">Certificates</span>
       </div>
 
-      {/* 2. Hero Banner */}
-      <div className="bg-gradient-to-r from-blue-50/70 via-indigo-50/50 to-purple-50/40 rounded-2xl border border-blue-100/70 p-4 sm:p-5 flex items-center justify-between gap-4 relative overflow-hidden shadow-2xs">
-        <div className="flex items-center gap-3 sm:gap-3.5 z-10 min-w-0">
-          <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-blue-100/90 border border-blue-200/80 text-blue-600 flex items-center justify-center shrink-0 shadow-2xs">
+      {/* 2. Hero Banner (Desktop) */}
+      <div className="hidden sm:flex bg-gradient-to-r from-blue-50/70 via-indigo-50/50 to-purple-50/40 rounded-2xl border border-blue-100/70 p-5 items-center justify-between gap-4 relative overflow-hidden shadow-2xs">
+        <div className="flex items-center gap-3.5 z-10 min-w-0">
+          <div className="w-13 h-13 rounded-2xl bg-blue-100/90 border border-blue-200/80 text-blue-600 flex items-center justify-center shrink-0 shadow-2xs">
             <Award size={24} className="stroke-[1.9]" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-base sm:text-xl font-bold text-slate-900 leading-tight">
+            <h2 className="text-xl font-bold text-slate-900 leading-tight">
               My Verified Certificates
-            </h1>
-            <p className="hidden sm:block text-xs text-slate-500 mt-0.5 font-normal truncate">
+            </h2>
+            <p className="text-xs text-slate-600 mt-0.5 font-normal truncate">
               Earn accredited certificates by completing courses and passing test evaluations
             </p>
-            <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] text-slate-600 font-medium">
-              <span className="hidden sm:inline-flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-md border border-blue-100">
-                <ShieldCheck size={11} className="text-blue-600" />
+            <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-slate-600 font-medium">
+              <span className="inline-flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-md border border-blue-100">
+                <ShieldCheck size={12} className="text-blue-600" />
                 Verified Credentials
               </span>
-              <span className="hidden sm:inline-flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-md border border-blue-100">
-                <Download size={11} className="text-blue-600" />
+              <span className="inline-flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-md border border-blue-100">
+                <Download size={12} className="text-blue-600" />
                 Instant PDF Export
               </span>
             </div>
@@ -283,7 +291,7 @@ export default function CertificatesClient({
         </div>
 
         {/* Right Graphic */}
-        <div className="hidden sm:flex items-center pr-2 shrink-0 opacity-90">
+        <div className="flex items-center pr-2 shrink-0 opacity-90">
           <div className="w-12 h-12 rounded-2xl bg-white/80 border border-blue-100 flex items-center justify-center text-blue-600 shadow-2xs">
             <Sparkles size={24} />
           </div>
@@ -293,58 +301,58 @@ export default function CertificatesClient({
       {/* 3. Top 4 Metric Summary Cards (2x2 on mobile) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
         {/* Card 1: Total Certificates */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
             <Award size={18} className="stroke-[1.9]" />
           </div>
           <div className="min-w-0">
-            <div className="text-base sm:text-xl font-bold text-slate-900 leading-none">
+            <div className="text-lg sm:text-xl font-bold text-slate-900 leading-none">
               {stats.total}
             </div>
-            <div className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">Earned</div>
-            <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">Unlocked credentials</div>
+            <div className="text-xs font-semibold text-slate-700 mt-1 truncate">Earned</div>
+            <div className="hidden sm:block text-xs text-slate-500 mt-0.5 truncate">Unlocked</div>
           </div>
         </div>
 
         {/* Card 2: Course Certificates */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
             <CheckCircle2 size={18} className="stroke-[1.9]" />
           </div>
           <div className="min-w-0">
-            <div className="text-base sm:text-xl font-bold text-slate-900 leading-none">
+            <div className="text-lg sm:text-xl font-bold text-slate-900 leading-none">
               {stats.coursesCount}
             </div>
-            <div className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">Courses</div>
-            <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">Full programs</div>
+            <div className="text-xs font-semibold text-slate-700 mt-1 truncate">Courses</div>
+            <div className="hidden sm:block text-xs text-slate-500 mt-0.5 truncate">Full programs</div>
           </div>
         </div>
 
         {/* Card 3: Test Certificates */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center shrink-0">
             <Trophy size={18} className="stroke-[1.9]" />
           </div>
           <div className="min-w-0">
-            <div className="text-base sm:text-xl font-bold text-slate-900 leading-none">
+            <div className="text-lg sm:text-xl font-bold text-slate-900 leading-none">
               {stats.testsCount}
             </div>
-            <div className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">Tests</div>
-            <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">Scored ≥70%</div>
+            <div className="text-xs font-semibold text-slate-700 mt-1 truncate">Tests</div>
+            <div className="hidden sm:block text-xs text-slate-500 mt-0.5 truncate">Scored ≥70%</div>
           </div>
         </div>
 
         {/* Card 4: In Progress */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
             <Layers size={18} className="stroke-[1.9]" />
           </div>
           <div className="min-w-0">
-            <div className="text-base sm:text-xl font-bold text-slate-900 leading-none">
+            <div className="text-lg sm:text-xl font-bold text-slate-900 leading-none">
               {stats.inProgressCount}
             </div>
-            <div className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">In Progress</div>
-            <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">To be unlocked</div>
+            <div className="text-xs font-semibold text-slate-700 mt-1 truncate">In progress</div>
+            <div className="hidden sm:block text-xs text-slate-500 mt-0.5 truncate">Unlockable</div>
           </div>
         </div>
       </div>
@@ -354,22 +362,21 @@ export default function CertificatesClient({
         <button
           type="button"
           onClick={() => setActiveTab("all")}
-          className={`pb-2 px-2.5 sm:px-3 whitespace-nowrap transition-all border-b-2 cursor-pointer ${
+          className={`min-h-[44px] px-3 whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center ${
             activeTab === "all"
               ? "border-blue-600 text-blue-600 font-bold"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              : "border-transparent text-slate-600 hover:text-slate-900"
           }`}
         >
-          <span className="sm:hidden">All ({stats.total})</span>
-          <span className="hidden sm:inline">All Certificates ({stats.total})</span>
+          All ({stats.total})
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("Course")}
-          className={`pb-2 px-2.5 sm:px-3 whitespace-nowrap transition-all border-b-2 cursor-pointer ${
+          className={`min-h-[44px] px-3 whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center ${
             activeTab === "Course"
               ? "border-blue-600 text-blue-600 font-bold"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              : "border-transparent text-slate-600 hover:text-slate-900"
           }`}
         >
           Course ({stats.coursesCount})
@@ -377,10 +384,10 @@ export default function CertificatesClient({
         <button
           type="button"
           onClick={() => setActiveTab("Test")}
-          className={`pb-2 px-2.5 sm:px-3 whitespace-nowrap transition-all border-b-2 cursor-pointer ${
+          className={`min-h-[44px] px-3 whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center ${
             activeTab === "Test"
               ? "border-blue-600 text-blue-600 font-bold"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              : "border-transparent text-slate-600 hover:text-slate-900"
           }`}
         >
           Test ({stats.testsCount})
@@ -389,43 +396,43 @@ export default function CertificatesClient({
 
       {/* 5. Search & Filters Bar */}
       <div className="flex flex-wrap items-center gap-2">
-        {/* Search */}
         <div className="relative flex-1 min-w-[160px]">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search certificates..."
-            className="w-full min-h-[38px] pl-8.5 pr-8 py-2 text-xs bg-white rounded-xl border border-slate-200/80 focus:outline-none focus:border-blue-500 text-slate-800 placeholder-slate-400 shadow-2xs"
+            className="w-full min-h-[44px] pl-10 pr-11 py-2.5 text-sm bg-white rounded-xl border border-slate-200/80 focus:outline-none focus:border-blue-500 text-slate-800 placeholder-slate-500 shadow-2xs"
           />
           {searchQuery && (
             <button 
               type="button"
               onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              aria-label="Clear search"
+              className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
             >
-              <X size={13} />
+              <X size={16} />
             </button>
           )}
         </div>
 
-        {/* Filter: Sort */}
         <div className="relative">
           <select
             value={sortOrder}
             onChange={(e) => setSortOrder(e.target.value)}
-            className="appearance-none min-h-[38px] bg-white text-xs font-medium text-slate-700 py-2 pl-3 pr-7 rounded-xl border border-slate-200/80 focus:outline-none focus:border-blue-500 shadow-2xs cursor-pointer"
+            aria-label="Sort certificates"
+            className="appearance-none min-h-[44px] bg-white text-xs font-medium text-slate-700 py-2.5 pl-3 pr-8 rounded-xl border border-slate-200/80 focus:outline-none focus:border-blue-500 shadow-2xs cursor-pointer"
           >
-            <option value="newest">Newest First</option>
-            <option value="oldest">Oldest First</option>
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
           </select>
-          <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
         </div>
       </div>
 
       {/* 6. Unlocked Certificates List */}
-      <div className="space-y-2.5 sm:space-y-3">
+      <div className="space-y-3">
         {filteredCertificates.map((cert) => {
           let iconBg = "bg-blue-50 text-blue-600 border-blue-100";
           let IconComponent = FileText;
@@ -444,38 +451,38 @@ export default function CertificatesClient({
           return (
             <div
               key={cert.id}
-              className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-2xs hover:shadow-xs transition-all flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4"
+              className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs hover:shadow-xs transition-shadow flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4"
             >
-              {/* Left Column: Icon + Title + Type Badge */}
-              <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
-                <div className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 border ${iconBg}`}>
-                  <IconComponent size={17} className="stroke-[1.9]" />
+              {/* Left Column */}
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 border ${iconBg}`}>
+                  <IconComponent size={18} className="stroke-[1.9]" />
                 </div>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                    <h3 className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                      {cert.title}
+                    <h3 className="text-sm font-bold text-slate-900 line-clamp-2">
+                      {formatTitleCase(cert.title)}
                     </h3>
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${pillBg} shrink-0`}>
+                    <span className={`px-2 py-0.5 rounded-md text-xs font-bold border ${pillBg} shrink-0`}>
                       {cert.type}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 font-medium truncate">
-                    <span>{cert.subtitle}</span>
+                  <p className="text-xs text-slate-600 font-medium truncate">
+                    <span>{formatTitleCase(cert.subtitle)}</span>
                     <span className="hidden sm:inline"> • {cert.description}</span>
                   </p>
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-1.5 text-[11px] text-slate-400">
-                    <span className="font-mono text-[10px] text-slate-500 max-w-[130px] sm:max-w-none truncate">#{cert.certCode}</span>
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-1.5 text-xs text-slate-600">
+                    <span className="font-mono text-xs text-slate-600 max-w-[140px] sm:max-w-none truncate">#{cert.certCode}</span>
                     <span>•</span>
                     <span className="flex items-center gap-1 text-slate-600">
-                      <Calendar size={11} className="text-slate-400" />
-                      <span className="hidden sm:inline">Issued: </span>{cert.issuedDate}
+                      <Calendar size={12} className="text-slate-500" />
+                      <span>Issued: {cert.issuedDate}</span>
                     </span>
                     {cert.grade && (
                       <>
                         <span>•</span>
-                        <span className="font-bold text-emerald-600 bg-emerald-50 px-1.5 sm:px-2 py-0.5 rounded-md border border-emerald-100 text-[10px]">
+                        <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100 text-xs">
                           {cert.grade}
                         </span>
                       </>
@@ -484,24 +491,24 @@ export default function CertificatesClient({
                 </div>
               </div>
 
-              {/* Right Column: Download & Share Buttons */}
-              <div className="flex items-center justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
+              {/* Right Column: Actions */}
+              <div className="flex items-center justify-end gap-2 shrink-0 pt-2.5 md:pt-0 border-t md:border-t-0 border-slate-100">
                 <button
                   type="button"
                   onClick={() => setSelectedCertificate(cert)}
-                  className="flex-1 md:flex-initial min-h-[38px] px-3.5 py-1.5 rounded-xl border border-blue-500 text-blue-600 hover:bg-blue-50 text-xs font-semibold transition-all shadow-2xs active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
+                  className="btn-app-secondary flex-1 md:flex-initial px-3.5 text-xs border-blue-500 text-blue-600 hover:bg-blue-50"
                 >
-                  <Download size={13} />
-                  <span>Preview / PDF</span>
+                  <Download size={14} />
+                  <span>Preview PDF</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setSharingCertificate(cert)}
-                  className="flex-1 md:flex-initial min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-all shadow-2xs active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
+                  className="btn-app-secondary flex-1 md:flex-initial px-3.5 text-xs"
                 >
-                  <Share2 size={13} />
-                  <span>Share</span>
+                  <Share2 size={14} />
+                  <span>Share link</span>
                 </button>
               </div>
             </div>
@@ -509,23 +516,24 @@ export default function CertificatesClient({
         })}
 
         {filteredCertificates.length === 0 && (
-          <div className="p-6 sm:p-10 text-center bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-2">
-            <Award className="mx-auto text-slate-300" size={32} />
-            <h3 className="text-sm sm:text-base font-bold text-slate-800">No Unlocked Certificates Yet</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed font-normal">
-              <span className="hidden sm:inline">You haven't completed any course program or scored 70%+ on a test yet. </span>Complete your courses or score 70%+ on tests to unlock certificates!
-            </p>
-          </div>
+          <EmptyState
+            icon={<Award size={26} className="text-blue-600" />}
+            title="No unlocked certificates yet"
+            description="Complete your course modules or score 70% or higher on tests to earn verified certificates."
+            actionLabel={searchQuery ? "Clear search" : "Continue learning"}
+            actionHref={searchQuery ? undefined : "/curriculum"}
+            onAction={searchQuery ? () => { setSearchQuery(""); setActiveTab("all"); } : undefined}
+          />
         )}
       </div>
 
-      {/* 7. Real "Certificates in Progress" Section */}
+      {/* 7. Certificates in Progress */}
       {inProgressCourses.length > 0 && (
         <div className="pt-2 space-y-3">
           <div className="flex items-center gap-2">
-            <Lock size={15} className="text-amber-600" />
-            <h2 className="text-xs sm:text-sm font-bold text-slate-900">
-              Certificates in Progress ({inProgressCourses.length})
+            <Lock size={16} className="text-amber-600" />
+            <h2 className="text-sm font-bold text-slate-900">
+              Certificates in progress ({inProgressCourses.length})
             </h2>
           </div>
 
@@ -536,51 +544,44 @@ export default function CertificatesClient({
               return (
                 <div
                   key={c.courseId}
-                  className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-2xs space-y-3 flex flex-col justify-between"
+                  className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <h3 className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                          {c.title} Certificate
+                        <h3 className="text-sm font-bold text-slate-900 line-clamp-2">
+                          {formatTitleCase(c.title)} Certificate
                         </h3>
-                        <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                          Course Program • {c.totalLessons} Lessons
+                        <p className="text-xs text-slate-600 mt-0.5 truncate">
+                          Course Program • {c.totalLessons} {pluralize(c.totalLessons, "lesson")}
                         </p>
                       </div>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
                         {c.progress}%
                       </span>
                     </div>
 
-                    {/* Live Progress Bar */}
-                    <div className="mt-3 space-y-1.5">
-                      <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div 
-                          className="h-full bg-blue-600 rounded-full transition-all duration-500"
-                          style={{ width: `${c.progress}%` }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>{c.completedLessons} of {c.totalLessons} lessons completed</span>
-                        <span className="font-semibold text-slate-700">
-                          <span className="sm:hidden">{remaining} left</span>
-                          <span className="hidden sm:inline">{remaining} remaining</span>
-                        </span>
-                      </div>
+                    {/* 8px Progress Bar with label below */}
+                    <div className="mt-3">
+                      <ProgressBar
+                        value={c.progress}
+                        label={`${c.completedLessons}/${c.totalLessons} ${pluralize(c.totalLessons, "lesson")} done`}
+                        rightLabel={`${remaining} left`}
+                        barClassName="bg-blue-600"
+                      />
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                      <ShieldCheck size={12} className="text-amber-500" />
+                  <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <span className="text-xs text-slate-600 flex items-center gap-1">
+                      <ShieldCheck size={14} className="text-amber-600" />
                       Unlocks at 100%
                     </span>
                     <Link
                       href="/curriculum"
-                      className="min-h-[36px] px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-2xs flex items-center gap-1 touch-manipulation"
+                      className="btn-app-primary px-3.5 text-xs"
                     >
-                      Continue <ArrowRight size={12} />
+                      Continue course <ArrowRight size={13} />
                     </Link>
                   </div>
                 </div>
@@ -590,15 +591,14 @@ export default function CertificatesClient({
         </div>
       )}
 
-      {/* 8. Certificate Printable / Preview Modal (Fully Responsive on Mobile) */}
+      {/* 8. Certificate Preview Modal */}
       {selectedCertificate && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 z-50 animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 max-w-2xl w-full max-h-[94vh] overflow-y-auto shadow-2xl space-y-3 sm:space-y-4 animate-in zoom-in-95 duration-200 p-3.5 sm:p-6 print:p-0 print:border-none print:shadow-none">
-            {/* Modal Top Control Bar */}
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 z-50 animate-in fade-in duration-150">
+          <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 max-w-2xl w-full max-h-[94vh] overflow-y-auto shadow-2xl space-y-4 p-4 sm:p-6 print:p-0 print:border-none print:shadow-none">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 print:hidden">
               <div className="flex items-center gap-2 min-w-0 pr-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
-                <span className="text-xs font-bold text-slate-800 truncate max-w-[140px] sm:max-w-none">
+                <span className="text-xs font-bold text-slate-800 truncate max-w-[160px] sm:max-w-none">
                   Verified #{selectedCertificate.certCode}
                 </span>
               </div>
@@ -606,16 +606,16 @@ export default function CertificatesClient({
                 <button
                   type="button"
                   onClick={handlePrintCertificate}
-                  className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm touch-manipulation min-h-[34px]"
+                  className="btn-app-primary px-3.5 text-xs"
                 >
-                  <Printer size={13} />
-                  <span>Print / PDF</span>
+                  <Printer size={14} />
+                  <span>Print PDF</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedCertificate(null)}
-                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-                  aria-label="Close"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
+                  aria-label="Close certificate preview"
                 >
                   <X size={18} />
                 </button>
@@ -723,17 +723,17 @@ export default function CertificatesClient({
                   setSharingCertificate(selectedCertificate);
                   setSelectedCertificate(null);
                 }}
-                className="flex-1 min-h-[40px] py-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer touch-manipulation"
+                className="btn-app-secondary flex-1 text-xs"
               >
-                <Share2 size={13} />
-                <span>Share</span>
+                <Share2 size={14} />
+                <span>Share certificate</span>
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedCertificate(null)}
-                className="flex-1 min-h-[40px] py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all cursor-pointer touch-manipulation"
+                className="min-h-[44px] flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer touch-manipulation"
               >
-                Close
+                Close preview
               </button>
             </div>
           </div>
@@ -742,17 +742,18 @@ export default function CertificatesClient({
 
       {/* 9. Share Modal */}
       {sharingCertificate && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 max-w-md w-full shadow-xl space-y-3.5 sm:space-y-4 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900">Share Certificate</h3>
-                <p className="text-xs text-slate-500 truncate">{sharingCertificate.title}</p>
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50 animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl border border-slate-200 p-5 max-w-md w-full shadow-xl space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-slate-900">Share certificate</h3>
+                <p className="text-xs text-slate-600 truncate">{formatTitleCase(sharingCertificate.title)}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSharingCertificate(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                aria-label="Close share modal"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
               >
                 <X size={18} />
               </button>
@@ -760,8 +761,8 @@ export default function CertificatesClient({
 
             {/* Copy link input */}
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                Direct Verification Link
+              <label className="text-xs font-bold text-slate-700">
+                Verification link
               </label>
               <div className="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
                 <input
@@ -773,16 +774,16 @@ export default function CertificatesClient({
                 <button
                   type="button"
                   onClick={() => handleCopyShareLink(sharingCertificate)}
-                  className="min-h-[34px] px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 shadow-2xs active:scale-95 cursor-pointer shrink-0 touch-manipulation"
+                  className="min-h-[44px] px-3 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 shadow-2xs cursor-pointer shrink-0 touch-manipulation"
                 >
                   {copiedLink ? (
                     <>
-                      <Check size={12} className="text-emerald-600" />
-                      <span className="text-emerald-600">Copied</span>
+                      <Check size={14} className="text-emerald-600" />
+                      <span className="text-emerald-700">Copied</span>
                     </>
                   ) : (
                     <>
-                      <Copy size={12} />
+                      <Copy size={14} />
                       <span>Copy</span>
                     </>
                   )}
@@ -791,12 +792,12 @@ export default function CertificatesClient({
             </div>
 
             {/* Social Share Buttons */}
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
               <a
                 href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(`https://visionlearn.edu/verify?id=${sharingCertificate.certCode}`)}`}
                 target="_blank"
                 rel="noreferrer"
-                className="min-h-[40px] py-2.5 px-3 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer border border-blue-200/60 touch-manipulation"
+                className="min-h-[44px] px-3 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer border border-blue-200/60 touch-manipulation"
               >
                 <LinkedinIcon size={14} />
                 <span>LinkedIn</span>
@@ -806,7 +807,7 @@ export default function CertificatesClient({
                 href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Check out my verified ${sharingCertificate.title} from Vision Learn: https://visionlearn.edu/verify?id=${sharingCertificate.certCode}`)}`}
                 target="_blank"
                 rel="noreferrer"
-                className="min-h-[40px] py-2.5 px-3 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer border border-emerald-200/60 touch-manipulation"
+                className="min-h-[44px] px-3 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer border border-emerald-200/60 touch-manipulation"
               >
                 <Share2 size={14} />
                 <span>WhatsApp</span>
@@ -816,7 +817,7 @@ export default function CertificatesClient({
             <button
               type="button"
               onClick={() => setSharingCertificate(null)}
-              className="w-full min-h-[40px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition-all cursor-pointer mt-2 touch-manipulation"
+              className="btn-app-secondary w-full text-xs mt-1"
             >
               Done
             </button>

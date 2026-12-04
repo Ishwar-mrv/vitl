@@ -3,6 +3,8 @@
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { getOfflineData, saveOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
+import { pluralize, formatTitleCase } from "@/lib/ui-helpers";
+import { ScreenHeader, ProgressBar, EmptyState } from "@/components/ui/MobilePrimitives";
 import { 
   Play, 
   BookOpen, 
@@ -216,25 +218,23 @@ export function CoursesClient({
   const totalAllCount = enrolledCourses.length + exploreCoursesCatalog.length;
 
   return (
-    <div className="max-w-7xl mx-auto space-y-3.5 sm:space-y-4 pb-12 px-2.5 sm:px-4">
+    <div className="max-w-7xl mx-auto space-y-4">
       {/* 1. Page Header & Hero Banner */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            My Courses
-          </h1>
-          <p className="hidden sm:block text-xs text-slate-500 font-medium mt-0.5">
-            Continue your learning journey with Vision Learn
-          </p>
-        </div>
+        <ScreenHeader
+          title="My Courses"
+          subtitle="Continue your learning journey with Vision Learn"
+          backHref="/dashboard"
+          backLabel="Back to Dashboard"
+        />
 
         {/* Small Inspirational Hero Banner */}
         <div className="hidden md:flex bg-gradient-to-r from-sky-100/80 via-sky-50 to-blue-100/70 border border-sky-200/60 rounded-xl p-3 sm:px-4 sm:py-2.5 relative overflow-hidden items-center justify-between gap-3 shadow-2xs w-full md:w-auto md:min-w-[420px]">
           <div className="relative z-10 min-w-0">
-            <h2 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight leading-tight">
+            <h2 className="text-sm font-bold text-slate-900 tracking-tight leading-tight">
               Learn • Practice • Succeed
             </h2>
-            <p className="text-[10px] text-slate-600 font-medium mt-0.5 max-w-xs leading-snug">
+            <p className="text-xs text-slate-600 font-medium mt-0.5 max-w-xs leading-snug">
               Build your skills with expert designed courses and real-world projects.
             </p>
           </div>
@@ -243,7 +243,11 @@ export function CoursesClient({
           <div className="hidden sm:block relative shrink-0 w-28 h-14 rounded-lg overflow-hidden border border-white/60 shadow-2xs">
             <img 
               src="/images/course_banner_desk.jpg" 
-              alt="Study Desk" 
+              alt="Study desk illustration" 
+              width={112}
+              height={56}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover" 
             />
             <div className="absolute inset-0 bg-gradient-to-r from-sky-50/50 via-transparent to-transparent" />
@@ -252,10 +256,11 @@ export function CoursesClient({
       </div>
 
       {/* 2. Horizontal Navigation Tabs */}
-      <div className="border-b border-slate-200 flex items-center gap-4 sm:gap-7 overflow-x-auto scrollbar-hide text-xs sm:text-sm font-semibold text-slate-500 pb-2">
+      <div className="border-b border-slate-200 flex items-center gap-4 sm:gap-7 overflow-x-auto scrollbar-hide text-xs sm:text-sm font-semibold text-slate-500 pb-1">
         <button
+          type="button"
           onClick={() => setActiveTab("all")}
-          className={`pb-2 -mb-[10px] transition-all cursor-pointer whitespace-nowrap min-h-[36px] flex items-center ${
+          className={`pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap min-h-[44px] flex items-center touch-manipulation ${
             activeTab === "all"
               ? "text-blue-600 font-bold border-b-2 border-blue-600"
               : "text-slate-600 font-medium hover:text-slate-900 border-b-2 border-transparent"
@@ -266,8 +271,9 @@ export function CoursesClient({
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab("enrolled")}
-          className={`pb-2 -mb-[10px] transition-all cursor-pointer whitespace-nowrap min-h-[36px] flex items-center ${
+          className={`pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap min-h-[44px] flex items-center touch-manipulation ${
             activeTab === "enrolled"
               ? "text-blue-600 font-bold border-b-2 border-blue-600"
               : "text-slate-600 font-medium hover:text-slate-900 border-b-2 border-transparent"
@@ -278,8 +284,9 @@ export function CoursesClient({
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab("available")}
-          className={`pb-2 -mb-[10px] transition-all cursor-pointer whitespace-nowrap min-h-[36px] flex items-center ${
+          className={`pb-2 -mb-[5px] transition-all duration-150 cursor-pointer whitespace-nowrap min-h-[44px] flex items-center touch-manipulation ${
             activeTab === "available"
               ? "text-blue-600 font-bold border-b-2 border-blue-600"
               : "text-slate-600 font-medium hover:text-slate-900 border-b-2 border-transparent"
@@ -292,85 +299,78 @@ export function CoursesClient({
 
       {/* 3. Section: Your Enrolled Courses */}
       {(activeTab === "enrolled" || activeTab === "all") && (
-        <section className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-xs space-y-3 sm:space-y-3.5">
+        <section className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3.5">
           <div className="flex items-center justify-between gap-2 sm:gap-3">
             <div>
-              <h2 className="text-xs sm:text-sm font-bold text-slate-900">Your Enrolled Courses</h2>
-              <p className="hidden sm:block text-[11px] text-slate-400 font-medium mt-0.5">
-                Courses you have purchased or joined. Continue learning from where you left.
+              <h2 className="text-sm font-bold text-slate-900">Your Enrolled Courses</h2>
+              <p className="hidden sm:block text-xs text-slate-600 font-medium mt-0.5">
+                Courses you have joined. Continue learning from where you left.
               </p>
             </div>
             {activeTab === "enrolled" ? (
               <button
+                type="button"
                 onClick={() => setActiveTab("all")}
-                className="text-[11px] font-bold text-slate-600 hover:text-slate-800 border border-slate-200 hover:border-slate-300 rounded-lg px-2.5 py-1.5 sm:py-1 transition-all flex items-center gap-1 shadow-2xs whitespace-nowrap shrink-0 min-h-[32px] sm:min-h-0 cursor-pointer"
+                className="min-h-[44px] text-xs font-bold text-slate-700 hover:text-slate-900 border border-slate-200 hover:border-slate-300 rounded-xl px-3 transition-all flex items-center gap-1 shadow-2xs whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
               >
-                <span>Show All Courses</span>
-                <ArrowRight size={12} />
+                <span>Show all courses</span>
+                <ArrowRight size={13} />
               </button>
             ) : (
               <button
+                type="button"
                 onClick={() => setActiveTab("enrolled")}
-                className="text-[11px] font-bold text-blue-600 hover:text-blue-700 border border-blue-200 hover:border-blue-300 rounded-lg px-2.5 py-1.5 sm:py-1 transition-all flex items-center gap-1 shadow-2xs whitespace-nowrap shrink-0 min-h-[32px] sm:min-h-0 cursor-pointer"
+                className="min-h-[44px] text-xs font-bold text-blue-600 hover:text-blue-700 border border-blue-200 hover:border-blue-300 rounded-xl px-3 transition-all flex items-center gap-1 shadow-2xs whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
               >
-                <span className="sm:hidden">View All</span>
-                <span className="hidden sm:inline">View Enrolled ({enrolledCourses.length})</span>
-                <ArrowRight size={12} />
+                <span className="sm:hidden">View all</span>
+                <span className="hidden sm:inline">View enrolled ({enrolledCourses.length})</span>
+                <ArrowRight size={13} />
               </button>
             )}
           </div>
 
           {/* Enrolled Courses Cards Grid or Empty State */}
           {enrolledCourses.length === 0 ? (
-            <div className="text-center py-8 sm:py-10 px-3 sm:px-4 border border-dashed border-slate-200 rounded-xl bg-slate-50/50 space-y-2">
-              <BookOpen size={32} className="mx-auto text-slate-300" />
-              <h3 className="text-xs sm:text-sm font-bold text-slate-700">No Enrolled Courses Yet</h3>
-              <p className="text-[11px] text-slate-400 max-w-sm mx-auto leading-relaxed">
-                <span className="hidden sm:inline">You have not been assigned to any course yet. </span>Explore our course catalog below to enroll.
-              </p>
-              <button
-                onClick={() => setActiveTab("available")}
-                className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-2xs transition-all cursor-pointer min-h-[36px] sm:min-h-0"
-              >
-                <span className="sm:hidden">Browse Courses</span>
-                <span className="hidden sm:inline">Browse Available Courses</span>
-                <ArrowRight size={12} />
-              </button>
-            </div>
+            <EmptyState
+              icon={<BookOpen size={24} />}
+              title="No enrolled courses yet"
+              description="Explore our available courses below and apply to start learning."
+              actionLabel="Browse courses"
+              onAction={() => setActiveTab("available")}
+            />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {enrolledCourses.map((course: any) => (
                 <div 
                   key={course.id}
-                  className="bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 p-3 sm:p-3.5 space-y-2.5 sm:space-y-3 shadow-2xs transition-all hover:shadow-xs flex flex-col justify-between"
+                  className="bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 p-4 space-y-3 shadow-2xs transition-all duration-150 hover:shadow-xs flex flex-col justify-between"
                 >
                   {/* Header: Icon + Badges on Top Row, Title Full-Width below */}
                   <div className="space-y-2">
                     {/* Top Row: Icon on left, Batch & Status badges on right */}
                     <div className="flex items-center justify-between gap-2">
-                      <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs font-bold text-xs ${course.iconBg}`}>
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs font-bold text-xs ${course.iconBg}`}>
                         {course.icon}
                       </div>
 
                       <div className="flex items-center gap-1.5 flex-wrap justify-end">
                         {course.batch && (
                           <span 
-                            className="text-[9px] sm:text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md inline-flex items-center gap-1 max-w-[140px] sm:max-w-[180px] truncate"
+                            className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md inline-flex items-center gap-1 max-w-[160px] truncate"
                             title={`Batch: ${course.batch}`}
                           >
-                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
                             <span className="truncate">{course.batch}</span>
                           </span>
                         )}
                         {course.isCompleted ? (
-                          <span className="text-[9px] sm:text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0">
+                            <Check size={12} />
                             Completed
                           </span>
                         ) : (
-                          <span className="text-[9px] sm:text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
-                            In Progress
+                          <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0">
+                            <Clock size={12} />
+                            In progress
                           </span>
                         )}
                       </div>
@@ -378,77 +378,66 @@ export function CoursesClient({
 
                     {/* Title & Subtitle - Full Width, line-clamp-2 */}
                     <div className="pt-0.5">
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug line-clamp-2">
-                        {course.title}
+                      <h3 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">
+                        {formatTitleCase(course.title)}
                       </h3>
                       {course.subtitle && (
-                        <p className="hidden sm:block text-[10px] text-slate-400 font-medium truncate mt-0.5">
+                        <p className="text-xs text-slate-600 font-normal line-clamp-1 mt-0.5">
                           {course.subtitle}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="space-y-2 sm:space-y-2.5">
-                    {/* Progress Bar & Percentage */}
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px] font-bold">
-                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mr-2">
-                          <div 
-                            className="h-full bg-blue-600 rounded-full transition-all duration-700" 
-                            style={{ width: `${course.progress}%` }} 
-                          />
-                        </div>
-                        <span className="text-slate-700 text-[10px] shrink-0 min-w-[24px] text-right">
-                          {course.progress}%
-                        </span>
-                      </div>
-                    </div>
+                  <div className="space-y-2.5">
+                    {/* Progress Bar (8px height + label below) */}
+                    <ProgressBar
+                      value={course.progress}
+                      label={pluralize(course.lessonsCount, "lesson")}
+                      rightLabel={`${course.progress}% complete`}
+                    />
 
                     {/* Meta items: Duration, Modules, Lessons */}
-                    <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 pt-1 border-t border-slate-100/80">
+                    <div className="flex items-center justify-between text-xs font-medium text-slate-600 pt-2 border-t border-slate-100">
                       <span className="flex items-center gap-1 shrink-0">
-                        <Clock size={11} className="text-blue-600 shrink-0" />
+                        <Clock size={12} className="text-blue-600 shrink-0" />
                         <span>{course.duration}</span>
                       </span>
                       <span className="flex items-center gap-1 shrink-0">
-                        <BookOpen size={11} className="text-blue-600 shrink-0" />
-                        <span>{course.modulesCount} Modules</span>
+                        <BookOpen size={12} className="text-blue-600 shrink-0" />
+                        <span>{pluralize(course.modulesCount, "module")}</span>
                       </span>
                       <span className="flex items-center gap-1 shrink-0">
-                        <FileText size={11} className="text-blue-600 shrink-0" />
-                        <span>{course.lessonsCount}+ Lessons</span>
+                        <FileText size={12} className="text-blue-600 shrink-0" />
+                        <span>{pluralize(course.lessonsCount, "lesson")}</span>
                       </span>
                     </div>
                   </div>
 
                   {/* Action Buttons: Continue Learning & View Syllabus */}
-                  <div className="grid grid-cols-2 gap-2 pt-2">
+                  <div className="grid grid-cols-2 gap-2 pt-1">
                     <Link
                       href={course.nextLessonId ? `/curriculum?course=${course.courseId}&lessonId=${course.nextLessonId}` : `/curriculum?course=${course.courseId}`}
-                      className="w-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold py-2 sm:py-1.5 px-2 rounded-lg text-xs transition-all flex items-center justify-center gap-1 shadow-2xs min-h-[36px] sm:min-h-0"
+                      className="btn-app-primary text-xs flex items-center justify-center gap-1.5"
                     >
                       {course.isCompleted ? (
                         <>
-                          <RotateCcw size={11} />
-                          <span className="sm:hidden">Review</span>
-                          <span className="hidden sm:inline">Review Course</span>
+                          <RotateCcw size={13} />
+                          <span>Review course</span>
                         </>
                       ) : (
                         <>
-                          <Play size={10} className="fill-current" />
-                          <span className="sm:hidden">Continue</span>
-                          <span className="hidden sm:inline">Continue Learning</span>
+                          <Play size={12} className="fill-current" />
+                          <span>Continue</span>
                         </>
                       )}
                     </Link>
 
                     <Link
                       href={`/curriculum?course=${course.courseId}&tab=syllabus`}
-                      className="w-full bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 border border-slate-200/80 font-bold py-2 sm:py-1.5 px-2 rounded-lg text-xs transition-all flex items-center justify-center text-center min-h-[36px] sm:min-h-0"
+                      className="btn-app-secondary text-xs flex items-center justify-center text-center"
                     >
-                      <span className="sm:hidden">Syllabus</span>
-                      <span className="hidden sm:inline">View Syllabus</span>
+                      <span>View syllabus</span>
                     </Link>
                   </div>
                 </div>
@@ -460,13 +449,13 @@ export function CoursesClient({
 
       {/* 4. Section: Available Courses */}
       {(activeTab === "available" || activeTab === "all") && (
-        <section className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-xs space-y-3 sm:space-y-3.5">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5">
+        <section className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3.5">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div>
-              <h2 className="text-xs sm:text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-slate-900">
                 Available Courses ({exploreCoursesCatalog.length})
               </h2>
-              <p className="hidden sm:block text-[11px] text-slate-400 font-medium mt-0.5">
+              <p className="hidden sm:block text-xs text-slate-600 font-medium mt-0.5">
                 Explore additional institute courses, syllabus & certifications to expand your skills.
               </p>
             </div>
@@ -474,85 +463,60 @@ export function CoursesClient({
             {/* Filter pills and mini search */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
               {/* Search box */}
-              <div className="relative w-full sm:w-44">
-                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <div className="relative w-full sm:w-52">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   type="text"
-                  placeholder="Search courses..."
+                  placeholder="Search courses, modules..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 sm:py-1 text-xs sm:text-[11px] bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-blue-500 font-medium placeholder:text-slate-400 min-h-[36px] sm:min-h-0"
+                  className="w-full min-h-[44px] pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 font-medium placeholder:text-slate-500"
                 />
               </div>
 
               {/* Filter pills */}
-              <div className="flex items-center gap-1.5 text-xs sm:text-[10px] font-bold">
-                <button
-                  onClick={() => setExploreFilter("all")}
-                  className={`flex-1 sm:flex-initial px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg sm:rounded-md transition-all cursor-pointer text-center whitespace-nowrap min-h-[32px] sm:min-h-0 ${
-                    exploreFilter === "all" ? "bg-blue-600 text-white shadow-2xs" : "bg-slate-50 text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  All
-                </button>
-                <button
-                  onClick={() => setExploreFilter("free")}
-                  className={`flex-1 sm:flex-initial px-3 sm:px-2 py-1.5 sm:py-1 rounded-lg sm:rounded-md transition-all cursor-pointer text-center whitespace-nowrap min-h-[32px] sm:min-h-0 ${
-                    exploreFilter === "free" ? "bg-blue-600 text-white shadow-2xs" : "bg-slate-50 text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  Free
-                </button>
-                <button
-                  onClick={() => setExploreFilter("paid")}
-                  className={`flex-1 sm:flex-initial px-3 sm:px-2 py-1.5 sm:py-1 rounded-lg sm:rounded-md transition-all cursor-pointer text-center whitespace-nowrap min-h-[32px] sm:min-h-0 ${
-                    exploreFilter === "paid" ? "bg-blue-600 text-white shadow-2xs" : "bg-slate-50 text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  Paid
-                </button>
-                <button
-                  onClick={() => setExploreFilter("popular")}
-                  className={`flex-1 sm:flex-initial px-3 sm:px-2 py-1.5 sm:py-1 rounded-lg sm:rounded-md transition-all cursor-pointer text-center whitespace-nowrap min-h-[32px] sm:min-h-0 ${
-                    exploreFilter === "popular" ? "bg-blue-600 text-white shadow-2xs" : "bg-slate-50 text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  Popular
-                </button>
+              <div className="flex items-center gap-1.5 text-xs font-bold">
+                {(["all", "free", "paid", "popular"] as const).map((filterKey) => (
+                  <button
+                    key={filterKey}
+                    type="button"
+                    onClick={() => setExploreFilter(filterKey)}
+                    className={`flex-1 sm:flex-initial min-h-[44px] px-3 py-1.5 rounded-xl transition-all duration-150 cursor-pointer text-center whitespace-nowrap capitalize touch-manipulation ${
+                      exploreFilter === filterKey ? "bg-blue-600 text-white shadow-2xs" : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200/80"
+                    }`}
+                  >
+                    {filterKey}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
 
           {/* Explore Courses Cards Grid */}
           {filteredExploreCourses.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {filteredExploreCourses.map((course: any) => (
                 <div
                   key={course.id}
-                  className="bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 p-3 sm:p-3.5 space-y-2.5 sm:space-y-3 shadow-2xs transition-all hover:shadow-xs flex flex-col justify-between"
+                  className="bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 p-4 space-y-3 shadow-2xs transition-all duration-150 hover:shadow-xs flex flex-col justify-between"
                 >
-                  <div className="space-y-2 sm:space-y-2.5">
+                  <div className="space-y-2.5">
                     {/* Top: Icon + Badges */}
                     <div className="flex items-start justify-between gap-2">
-                      <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${course.iconBg}`}>
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${course.iconBg}`}>
                         {course.iconType === "cap" && <GraduationCap size={18} />}
                         {course.iconType === "html" && <Code2 size={18} />}
                         {course.iconType === "python" && <Code2 size={18} />}
                         {course.iconType === "shield" && <ShieldCheck size={18} />}
                       </div>
 
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 flex-wrap justify-end">
                         {course.isPopular && (
-                          <span className="text-[9px] font-bold text-amber-700 bg-amber-50 border border-amber-200/70 px-1.5 py-0.5 rounded">
+                          <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-md">
                             Popular
                           </span>
                         )}
-                        {course.isNew && (
-                          <span className="text-[9px] font-bold text-sky-700 bg-sky-50 border border-sky-200/70 px-1.5 py-0.5 rounded">
-                            New
-                          </span>
-                        )}
-                        <span className="text-[9px] font-bold text-rose-600 bg-rose-50 border border-rose-100 px-1.5 py-0.5 rounded">
+                        <span className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200/70 px-2 py-0.5 rounded-md">
                           {course.isPaid ? "Paid" : "Free"}
                         </span>
                       </div>
@@ -560,85 +524,76 @@ export function CoursesClient({
 
                     {/* Title & Subtitle */}
                     <div>
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
-                        {course.title}
+                      <h3 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">
+                        {formatTitleCase(course.title)}
                       </h3>
-                      <p className="hidden sm:block text-[10px] text-slate-400 font-medium mt-0.5 line-clamp-2">
+                      <p className="text-xs text-slate-600 font-normal mt-0.5 line-clamp-2">
                         {course.subtitle}
                       </p>
                     </div>
 
                     {/* Meta: Duration, Modules, Lessons */}
-                    <div className="flex items-center justify-between text-[10px] font-medium text-slate-500 pt-1 border-t border-slate-100/80">
-                      <span className="flex items-center gap-0.5 shrink-0">
-                        <Clock size={10} className="text-blue-600 shrink-0" />
+                    <div className="flex items-center justify-between text-xs font-medium text-slate-600 pt-2 border-t border-slate-100">
+                      <span className="flex items-center gap-1 shrink-0">
+                        <Clock size={12} className="text-blue-600 shrink-0" />
                         <span>{course.duration}</span>
                       </span>
-                      <span className="flex items-center gap-0.5 shrink-0">
-                        <BookOpen size={10} className="text-blue-600 shrink-0" />
-                        <span>{course.modules} Modules</span>
+                      <span className="flex items-center gap-1 shrink-0">
+                        <BookOpen size={12} className="text-blue-600 shrink-0" />
+                        <span>{pluralize(course.modules, "module")}</span>
                       </span>
-                      <span className="flex items-center gap-0.5 shrink-0">
-                        <FileText size={10} className="text-blue-600 shrink-0" />
-                        <span>{course.lessons}+ Lessons</span>
+                      <span className="flex items-center gap-1 shrink-0">
+                        <FileText size={12} className="text-blue-600 shrink-0" />
+                        <span>{pluralize(course.lessons, "lesson")}</span>
                       </span>
-                    </div>
-
-                    {/* Key Features List */}
-                    <div className="hidden sm:block space-y-1 pt-1">
-                      {course.features.map((feat: string, fIdx: number) => (
-                        <div key={fIdx} className="flex items-center gap-1.5 text-[10px] text-slate-600 font-medium">
-                          <Check size={11} className="text-emerald-500 shrink-0" />
-                          <span className="truncate">{feat}</span>
-                        </div>
-                      ))}
                     </div>
 
                     {/* Pricing row */}
-                    <div className="flex items-baseline gap-1.5 pt-1">
-                      <span className="text-sm font-black text-slate-900">{course.price}</span>
+                    <div className="flex items-baseline gap-2 pt-1">
+                      <span className="text-base font-black text-slate-900">{course.price}</span>
                       {course.originalPrice && (
-                        <span className="text-[10px] text-slate-400 line-through font-medium">{course.originalPrice}</span>
+                        <span className="text-xs text-slate-500 line-through font-medium">{course.originalPrice}</span>
                       )}
                       {course.discount && (
-                        <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">
+                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
                           {course.discount}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Bottom Action Buttons: Buy Now & View Details */}
-                  <div className="grid grid-cols-2 gap-1.5 pt-2 border-t border-slate-100/80">
+                  {/* Bottom Action Buttons: Enroll Now & View Details */}
+                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
                     <button 
+                      type="button"
                       onClick={() => setInquiryCourse(course)}
-                      className="w-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold py-2 sm:py-1.5 px-2 rounded-lg text-xs transition-all flex items-center justify-center gap-1 shadow-2xs cursor-pointer min-h-[36px] sm:min-h-0"
+                      className="btn-app-primary text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <ShoppingBag size={11} />
-                      <span>Buy Now</span>
+                      <ShoppingBag size={13} />
+                      <span>Enroll now</span>
                     </button>
 
                     <Link
                       href={`/curriculum?course=${course.id}&tab=syllabus`}
-                      className="w-full bg-slate-50 hover:bg-slate-100 active:scale-95 text-slate-700 border border-slate-200/80 font-bold py-2 sm:py-1.5 px-2 rounded-lg text-xs transition-all flex items-center justify-center text-center min-h-[36px] sm:min-h-0"
+                      className="btn-app-secondary text-xs flex items-center justify-center text-center"
                     >
-                      <span className="sm:hidden">Details</span>
-                      <span className="hidden sm:inline">View Details</span>
+                      <span>View details</span>
                     </Link>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="py-8 text-center space-y-1.5">
-              <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-300 mx-auto">
-                <BookOpen size={20} />
-              </div>
-              <p className="text-xs font-semibold text-slate-700">No courses available</p>
-              <p className="text-[11px] text-slate-400">
-                <span className="hidden sm:inline">You are enrolled in all available courses or none match </span>No courses match your filter or search.
-              </p>
-            </div>
+            <EmptyState
+              icon={<BookOpen size={24} />}
+              title="No matching courses"
+              description="No courses matched your current search or filter."
+              actionLabel="Reset filters"
+              onAction={() => {
+                setSearchQuery("");
+                setExploreFilter("all");
+              }}
+            />
           )}
         </section>
       )}
@@ -646,34 +601,35 @@ export function CoursesClient({
       {/* 5. Course Admission & Inquiry Modal */}
       {inquiryCourse && (
         <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
           onClick={() => setInquiryCourse(null)}
         >
           <div 
-            className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-4 sm:p-6 space-y-4 border border-slate-100 relative animate-in zoom-in-95 duration-200"
+            className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4 border border-slate-100 relative animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close Button */}
             <button
+              type="button"
               onClick={() => setInquiryCourse(null)}
-              className="absolute top-3.5 right-3.5 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
-              aria-label="Close"
+              className="absolute top-2.5 right-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              aria-label="Close course admission modal"
             >
-              <X size={18} />
+              <X size={20} />
             </button>
 
             {/* Modal Header */}
-            <div className="flex items-start gap-3 pr-6">
+            <div className="flex items-start gap-3 pr-10">
               <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0 font-bold">
                 <GraduationCap size={22} />
               </div>
               <div className="min-w-0">
-                <div className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full mb-1">
-                  <ShieldCheck size={11} />
+                <div className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full mb-1">
+                  <ShieldCheck size={12} />
                   <span>Verified Institute Admission</span>
                 </div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
-                  {inquiryCourse.title}
+                <h3 className="text-base font-bold text-slate-900 leading-snug line-clamp-2">
+                  {formatTitleCase(inquiryCourse.title)}
                 </h3>
               </div>
             </div>
@@ -681,26 +637,26 @@ export function CoursesClient({
             {/* Quick Specs Badges */}
             <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 grid grid-cols-3 gap-2 text-center">
               <div>
-                <span className="block text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Duration</span>
-                <span className="text-xs font-bold text-slate-800">{inquiryCourse.duration}</span>
+                <span className="block text-xs text-slate-500 font-semibold">Duration</span>
+                <span className="text-xs font-bold text-slate-900">{inquiryCourse.duration}</span>
               </div>
               <div>
-                <span className="block text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Curriculum</span>
-                <span className="text-xs font-bold text-slate-800">{inquiryCourse.modules} Modules</span>
+                <span className="block text-xs text-slate-500 font-semibold">Modules</span>
+                <span className="text-xs font-bold text-slate-900">{pluralize(inquiryCourse.modules, "module")}</span>
               </div>
               <div>
-                <span className="block text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Fee</span>
+                <span className="block text-xs text-slate-500 font-semibold">Fee</span>
                 <span className="text-xs font-black text-blue-600">{inquiryCourse.price}</span>
               </div>
             </div>
 
             {/* Admission Guidance Notice */}
-            <div className="text-xs text-slate-600 bg-amber-50/70 border border-amber-200/60 rounded-xl p-3 space-y-1">
-              <p className="font-bold text-amber-900 flex items-center gap-1.5 text-xs">
-                <span>Direct Institute Admission Notice</span>
+            <div className="text-xs text-slate-700 bg-amber-50/70 border border-amber-200/70 rounded-xl p-3 space-y-1">
+              <p className="font-bold text-amber-900 text-xs">
+                Direct Institute Admission Notice
               </p>
-              <p className="text-[11px] text-amber-800/90 leading-relaxed">
-                Offline aur online dono admission options available hain. Faculty se direct batch timing, installment payment aur admission procedure confirm karne ke liye WhatsApp ya call karein.
+              <p className="text-xs text-amber-900/90 leading-relaxed">
+                Offline and online admission options are available. Connect with faculty on WhatsApp or phone for batch timings and fee details.
               </p>
             </div>
 
@@ -712,28 +668,28 @@ export function CoursesClient({
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                className="btn-app-primary w-full bg-emerald-600 hover:bg-emerald-700 flex items-center justify-center gap-2"
               >
                 <MessageCircle size={16} />
-                <span>Chat on WhatsApp (+91 81031 70595)</span>
+                <span>Chat on WhatsApp</span>
               </a>
 
               <div className="grid grid-cols-2 gap-2">
                 <a
                   href="tel:+918103170595"
-                  className="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2 px-3 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="btn-app-secondary w-full flex items-center justify-center gap-1.5 text-xs"
                 >
-                  <Phone size={13} className="text-slate-600" />
-                  <span>Direct Call</span>
+                  <Phone size={14} className="text-slate-600" />
+                  <span>Call institute</span>
                 </a>
 
                 <Link
                   href={`/curriculum?course=${inquiryCourse.id}&tab=syllabus`}
                   onClick={() => setInquiryCourse(null)}
-                  className="w-full bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold py-2 px-3 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="btn-app-secondary w-full bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700 flex items-center justify-center gap-1.5 text-xs"
                 >
-                  <BookOpen size={13} className="text-blue-600" />
-                  <span>View Syllabus</span>
+                  <BookOpen size={14} className="text-blue-600" />
+                  <span>View syllabus</span>
                 </Link>
               </div>
             </div>

@@ -3,6 +3,8 @@
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { getOfflineData, saveOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
+import { ScreenHeader, ProgressBar, EmptyState, InlineFeedback } from "@/components/ui/MobilePrimitives";
+import { formatTitleCase, formatRelativeDate, pluralize } from "@/lib/ui-helpers";
 import { 
   Home,
   ChevronRight,
@@ -29,6 +31,7 @@ import {
 export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterMode, setFilterMode] = useState("all");
+  const [receiptFeedback, setReceiptFeedback] = useState<{ type: "error" | "success"; message: string } | null>(null);
 
   // Safe offline hydration inside useEffect to prevent React 19 hydration mismatch
   const [fee, setFee] = useState<any>(initialFee || null);
@@ -86,7 +89,10 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
   const handleDownloadReceipt = (pay: any) => {
     const printWindow = window.open("", "_blank", "width=800,height=700");
     if (!printWindow) {
-      alert("Please allow popups to download/print receipts.");
+      setReceiptFeedback({
+        type: "error",
+        message: "Pop-ups are blocked by your browser. Please allow pop-ups to view or print your receipt.",
+      });
       return;
     }
 
@@ -329,14 +335,18 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
 
   if (!fee) {
     return (
-      <div className="max-w-xl mx-auto my-8 sm:my-12 p-6 sm:p-12 text-center bg-white rounded-3xl border border-slate-200/80 shadow-2xs">
-        <div className="w-12 h-12 sm:w-14 sm:h-14 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-3 sm:mb-4 border border-indigo-100">
-          <Wallet size={24} className="sm:w-7 sm:h-7" />
-        </div>
-        <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Financial Records Pending</h3>
-        <p className="text-xs text-slate-500 font-medium mt-1">
-          <span className="hidden sm:inline">Your course fee structure hasn't been configured by the institute admin yet. </span>Please check back later or contact the accounts office.
-        </p>
+      <div className="space-y-4">
+        <ScreenHeader
+          title="Fees & Billing Ledger"
+          backHref="/dashboard"
+        />
+        <EmptyState
+          icon={<Wallet size={26} className="text-indigo-600" />}
+          title="Financial records pending"
+          description="Your course fee structure hasn't been configured yet. Please check back later or contact the accounts office."
+          actionLabel="Back to dashboard"
+          actionHref="/dashboard"
+        />
       </div>
     );
   }
@@ -344,53 +354,69 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
   const statusLabel = (fee.status || "partial").toUpperCase();
   const isPaid = statusLabel === "PAID" || balance <= 0;
   const isPartial = statusLabel === "PARTIAL" || (balance > 0 && totalPaid > 0);
+  const paymentCount = fee.payments?.length || 0;
 
   return (
-    <div className="space-y-3.5 sm:space-y-4 animate-in fade-in duration-300 pb-20 md:pb-12">
-      {/* 1. Breadcrumb navigation */}
-      <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+    <div className="space-y-4 animate-in fade-in duration-200">
+      <ScreenHeader
+        title="Fees & Billing"
+        subtitle={formatTitleCase(fee.courses?.title) || "My Course"}
+        backHref="/dashboard"
+      />
+
+      {receiptFeedback && (
+        <InlineFeedback
+          type={receiptFeedback.type}
+          message={receiptFeedback.message}
+          onDismiss={() => setReceiptFeedback(null)}
+        />
+      )}
+
+      {/* 1. Breadcrumb navigation (desktop) */}
+      <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-600 font-medium">
         <Link href="/dashboard" className="hover:text-slate-800 flex items-center gap-1">
-          <Home size={13} className="text-slate-400" />
+          <Home size={13} className="text-slate-500" />
           <span>Dashboard</span>
         </Link>
         <ChevronRight size={12} className="text-slate-400" />
-        <Link href="/curriculum" className="hover:text-slate-800 truncate max-w-[140px] sm:max-w-none">
-          <span>{fee.courses?.title || "My Course"}</span>
+        <Link href="/curriculum" className="hover:text-slate-800 truncate max-w-[160px] sm:max-w-none">
+          <span>{formatTitleCase(fee.courses?.title) || "My Course"}</span>
         </Link>
         <ChevronRight size={12} className="text-slate-400" />
         <span className="text-slate-800 font-semibold">Fees & Billing</span>
       </div>
 
       {/* Main Two-Column Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         
-        {/* Left Column (8 of 12 cols): Banner + 4 Metric Cards + Fee Details + Roadmap + Transactions */}
-        <div className="lg:col-span-8 space-y-3.5 sm:space-y-4">
+        {/* Left Column */}
+        <div className="lg:col-span-8 space-y-4">
           
           {/* 2. Hero Banner */}
           <div className="bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-slate-50/40 rounded-2xl border border-indigo-100/70 p-4 sm:p-5 flex items-center justify-between gap-4 relative overflow-hidden shadow-2xs">
-            <div className="flex items-center gap-3 sm:gap-3.5 z-10 min-w-0">
+            <div className="flex items-center gap-3.5 z-10 min-w-0">
               <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-indigo-100/90 border border-indigo-200/80 text-indigo-600 flex items-center justify-center shrink-0 shadow-2xs">
                 <CreditCard size={22} className="stroke-[1.9]" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-base sm:text-xl font-bold text-slate-900 leading-tight">
+                <h2 className="hidden sm:block text-xl font-bold text-slate-900 leading-tight">
                   Fees & Billing Ledger
-                </h1>
-                <p className="hidden sm:block text-xs text-slate-500 mt-0.5 font-normal truncate">
-                  Course: <span className="font-semibold text-slate-700">{fee.courses?.title || "Course"}</span> • Student: <span className="font-semibold text-slate-700">{fee.students?.name || "Student"}</span>
+                </h2>
+                <p className="text-xs text-slate-600 font-medium truncate">
+                  {formatTitleCase(fee.courses?.title) || "Course"} • {fee.students?.name || "Student"}
                 </p>
-                <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] text-slate-600 font-medium">
-                  <span className="hidden sm:inline-flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-md border border-indigo-100">
-                    <ShieldCheck size={11} className="text-emerald-600" />
-                    Encrypted Ledger
+                <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-slate-600 font-medium">
+                  <span className="hidden sm:inline-flex items-center gap-1 bg-white/70 px-2.5 py-0.5 rounded-md border border-indigo-100">
+                    <ShieldCheck size={12} className="text-emerald-600" />
+                    Verified ledger
                   </span>
-                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-semibold text-[10px] ${
+                  <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border font-semibold text-xs ${
                     isPaid ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                    isPartial ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                    isPartial ? 'bg-amber-50 text-amber-800 border-amber-200' :
                     'bg-rose-50 text-rose-700 border-rose-200'
                   }`}>
-                    ● {statusLabel}
+                    {isPaid ? <CheckCircle2 size={12} /> : isPartial ? <Clock size={12} /> : <AlertCircle size={12} />}
+                    <span>{statusLabel}</span>
                   </span>
                 </div>
               </div>
@@ -406,57 +432,50 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
 
           {/* Overdue Installment Warning Alert */}
           {overdueInstallment && (
-            <div className="p-3.5 sm:p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-center gap-3 animate-in fade-in shadow-2xs">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 bg-rose-500 text-white rounded-xl flex items-center justify-center shrink-0 shadow-sm">
+            <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-center gap-3 shadow-2xs">
+              <div className="w-10 h-10 bg-rose-500 text-white rounded-xl flex items-center justify-center shrink-0 shadow-sm">
                 <AlertTriangle size={18} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs sm:text-sm font-bold text-rose-900 leading-tight">Payment Overdue</p>
-                <p className="text-[11px] sm:text-xs text-rose-700 mt-0.5 font-medium leading-relaxed">
-                  <span className="hidden sm:inline">An installment of </span><span className="font-bold">₹{Number(overdueInstallment.amount).toLocaleString('en-IN')}</span> was due on {new Date(overdueInstallment.due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}. Please settle at the accounts office.
+                <p className="text-sm font-bold text-rose-900 leading-tight">Payment overdue</p>
+                <p className="text-xs text-rose-800 mt-0.5 font-medium leading-relaxed">
+                  Installment of <span className="font-bold">₹{Number(overdueInstallment.amount).toLocaleString('en-IN')}</span> was due {formatRelativeDate(overdueInstallment.due_date, { includeYear: true })}. Please settle at the accounts office.
                 </p>
               </div>
             </div>
           )}
 
-          {/* 3. Top 4 Metric Cards (2x2 on mobile, 4 in row on tablet/desktop) */}
+          {/* 3. Top 4 Metric Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
             
-            {/* Card 1: Final Total Fee */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
                 <Receipt size={17} className="stroke-[1.9]" />
               </div>
               <div className="min-w-0">
                 <div className="text-base sm:text-lg font-bold text-slate-900 leading-none">
                   ₹{finalFee.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">Total Course Fee</div>
-                <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">
-                  {discountAmount > 0 ? `Save ₹${discountAmount.toLocaleString('en-IN')}` : 'Payable'}
-                </div>
+                <div className="text-xs font-semibold text-slate-700 mt-1 truncate">Total fee</div>
               </div>
             </div>
 
-            {/* Card 2: Total Paid */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
                 <CheckCircle2 size={17} className="stroke-[1.9]" />
               </div>
               <div className="min-w-0">
                 <div className="text-base sm:text-lg font-bold text-slate-900 leading-none">
                   ₹{totalPaid.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">Total Paid</div>
-                <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">
-                  {fee.payments?.length || 0} payment{fee.payments?.length === 1 ? '' : 's'} logged
+                <div className="text-xs font-semibold text-slate-700 mt-1 truncate">
+                  {paymentCount} {pluralize(paymentCount, "payment")} paid
                 </div>
               </div>
             </div>
 
-            {/* Card 3: Remaining Balance */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
-              <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs flex items-center gap-3">
+              <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
                 balance === 0 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'
               }`}>
                 <Clock size={17} className="stroke-[1.9]" />
@@ -465,16 +484,12 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
                 <div className="text-base sm:text-lg font-bold text-slate-900 leading-none">
                   ₹{balance.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">Current Balance</div>
-                <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">
-                  {balance === 0 ? 'No dues pending' : 'Pending payment'}
-                </div>
+                <div className="text-xs font-semibold text-slate-700 mt-1 truncate">Balance due</div>
               </div>
             </div>
 
-            {/* Card 4: Settlement Rate Gauge */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
-              <div className="relative w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center shrink-0">
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs flex items-center gap-3">
+              <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
                 <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
                   <path
                     className="text-slate-100"
@@ -493,7 +508,7 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
                     d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                   />
                 </svg>
-                <span className="absolute text-[10px] font-bold text-slate-800">
+                <span className="absolute text-xs font-bold text-slate-800">
                   {progress.toFixed(0)}%
                 </span>
               </div>
@@ -501,63 +516,54 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
                 <div className="text-base sm:text-lg font-bold text-slate-900 leading-none">
                   {progress.toFixed(0)}%
                 </div>
-                <div className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">Paid Rate</div>
-                <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">
-                  {isPaid ? 'Fully cleared' : 'In installments'}
-                </div>
+                <div className="text-xs font-semibold text-slate-700 mt-1 truncate">Paid rate</div>
               </div>
             </div>
 
           </div>
 
           {/* 4. Payment Progress Bar & Fee Breakdown Card */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-3.5">
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <IndianRupee size={16} className="text-indigo-600" />
-                  <span>Fee Settlement Progress</span>
+                  <span>Fee settlement progress</span>
                 </h3>
-                <p className="hidden sm:block text-[11px] text-slate-500 mt-0.5">
-                  Track your total cleared vs remaining course payments
+                <p className="hidden sm:block text-xs text-slate-600 mt-0.5">
+                  Track cleared vs remaining course payments
                 </p>
               </div>
-              <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100">
-                {progress.toFixed(0)}% Paid
+              <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100">
+                {progress.toFixed(0)}% paid
               </span>
             </div>
 
-            {/* Linear Progress Bar */}
-            <div className="space-y-1.5">
-              <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden p-0.5">
-                <div 
-                  className="h-full bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full transition-all duration-700" 
-                  style={{ width: `${progress}%` }} 
-                />
-              </div>
-              <div className="flex justify-between items-center text-[11px] text-slate-500 font-medium">
-                <span>Paid: ₹{totalPaid.toLocaleString('en-IN')}</span>
-                <span>Balance: ₹{balance.toLocaleString('en-IN')}</span>
-              </div>
-            </div>
+            {/* 8px ProgressBar with label below */}
+            <ProgressBar
+              value={progress}
+              label={`Paid: ₹${totalPaid.toLocaleString('en-IN')}`}
+              rightLabel={`Balance: ₹${balance.toLocaleString('en-IN')}`}
+              barClassName={isPaid ? "bg-emerald-600" : "bg-indigo-600"}
+            />
 
             {/* Quick Breakdown Badges */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 text-center">
-              <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Base Fee</p>
-                <p className="text-xs font-bold text-slate-700 mt-0.5">₹{baseFee.toLocaleString('en-IN')}</p>
+              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                <p className="text-xs text-slate-600 font-semibold">Base fee</p>
+                <p className="text-sm font-bold text-slate-800 mt-0.5">₹{baseFee.toLocaleString('en-IN')}</p>
               </div>
-              <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Discount</p>
-                <p className="text-xs font-bold text-emerald-600 mt-0.5">-₹{discountAmount.toLocaleString('en-IN')}</p>
+              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                <p className="text-xs text-slate-600 font-semibold">Discount</p>
+                <p className="text-sm font-bold text-emerald-700 mt-0.5">-₹{discountAmount.toLocaleString('en-IN')}</p>
               </div>
-              <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Net Payable</p>
-                <p className="text-xs font-bold text-slate-900 mt-0.5">₹{finalFee.toLocaleString('en-IN')}</p>
+              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                <p className="text-xs text-slate-600 font-semibold">Net payable</p>
+                <p className="text-sm font-bold text-slate-900 mt-0.5">₹{finalFee.toLocaleString('en-IN')}</p>
               </div>
-              <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
-                <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Paid Total</p>
-                <p className="text-xs font-bold text-indigo-600 mt-0.5">₹{totalPaid.toLocaleString('en-IN')}</p>
+              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                <p className="text-xs text-slate-600 font-semibold">Paid total</p>
+                <p className="text-sm font-bold text-indigo-700 mt-0.5">₹{totalPaid.toLocaleString('en-IN')}</p>
               </div>
             </div>
           </div>
@@ -648,17 +654,17 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
             </div>
 
             {/* Filter and Search Bar */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                  <Search size={14} />
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+                  <Search size={15} />
                 </div>
                 <input 
                   type="text" 
                   placeholder="Search amount, mode, txn ID..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full min-h-[38px] pl-8 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-xs text-slate-800 placeholder-slate-400"
+                  className="w-full min-h-[44px] pl-9.5 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 text-sm text-slate-800 placeholder-slate-500"
                 />
               </div>
               
@@ -666,13 +672,14 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
                 <select
                   value={filterMode}
                   onChange={(e) => setFilterMode(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 focus:bg-white focus:outline-none text-xs font-semibold text-slate-700 cursor-pointer"
+                  aria-label="Filter by payment mode"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 focus:bg-white focus:outline-none text-xs font-semibold text-slate-700 cursor-pointer"
                 >
-                  <option value="all">All Payment Modes</option>
+                  <option value="all">All payment modes</option>
                   <option value="upi">UPI / Online</option>
                   <option value="cash">Cash</option>
                   <option value="card">Card</option>
-                  <option value="transfer">Bank Transfer</option>
+                  <option value="transfer">Bank transfer</option>
                 </select>
               </div>
             </div>
@@ -680,37 +687,38 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
             {/* Transaction Items */}
             <div className="space-y-2.5 sm:space-y-3">
               {filteredPayments.length === 0 ? (
-                <div className="py-8 text-center text-slate-400 text-xs font-medium bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                <div className="py-8 text-center text-slate-600 text-xs font-medium bg-slate-50 rounded-xl border border-dashed border-slate-200">
                   No transaction records found matching your filter.
                 </div>
               ) : (
                 filteredPayments.map((pay: any) => (
                   <div 
                     key={pay.id} 
-                    className="p-3 sm:p-4 rounded-xl bg-slate-50/60 hover:bg-white border border-slate-200/70 hover:border-slate-300 transition-all shadow-2xs hover:shadow-xs space-y-2 sm:space-y-2.5"
+                    className="p-3.5 sm:p-4 rounded-xl bg-slate-50/60 hover:bg-white border border-slate-200/70 hover:border-slate-300 transition-colors shadow-2xs space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
                           <IndianRupee size={16} />
                         </div>
                         <div className="min-w-0">
                           <div className="text-base sm:text-lg font-bold text-slate-900 leading-tight">
                             ₹{Number(pay.amount).toLocaleString('en-IN')}
                           </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5 truncate">
-                            {pay.payment_date ? new Date(pay.payment_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : "Payment Date N/A"}
+                          <div className="text-xs text-slate-600 mt-0.5 truncate">
+                            {pay.payment_date ? formatRelativeDate(pay.payment_date, { includeYear: true }) : "Payment date N/A"}
                           </div>
                         </div>
                       </div>
 
                       <button 
+                        type="button"
                         onClick={() => handleDownloadReceipt(pay)}
-                        className="min-h-[36px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-700 text-xs font-semibold border border-indigo-200/70 transition-all cursor-pointer shadow-2xs shrink-0 touch-manipulation" 
-                        title="Download / Print Receipt"
+                        className="min-h-[44px] flex items-center gap-1.5 px-3.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold border border-indigo-200/70 transition-colors cursor-pointer shadow-2xs shrink-0 touch-manipulation" 
+                        title="Download or print receipt"
                       >
-                        <Download size={13} />
-                        <span className="hidden sm:inline">Download Receipt</span>
+                        <Download size={14} />
+                        <span className="hidden sm:inline">Get receipt</span>
                         <span className="sm:hidden">Receipt</span>
                       </button>
                     </div>
@@ -718,27 +726,27 @@ export function StudentFeesClient({ fee: initialFee }: { fee: any }) {
                     {/* Breakdown Chips */}
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       {Number(pay.registration_fee) > 0 && (
-                        <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
-                          <span className="sm:hidden">Reg: </span><span className="hidden sm:inline">Registration: </span>₹{Number(pay.registration_fee).toLocaleString('en-IN')}
+                        <span className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
+                          Reg: ₹{Number(pay.registration_fee).toLocaleString('en-IN')}
                         </span>
                       )}
                       {Number(pay.course_fee) > 0 && (
-                        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md">
-                          <span className="sm:hidden">Course: </span><span className="hidden sm:inline">Course Fee: </span>₹{Number(pay.course_fee).toLocaleString('en-IN')}
+                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md">
+                          Course: ₹{Number(pay.course_fee).toLocaleString('en-IN')}
                         </span>
                       )}
                       {Number(pay.exam_fee) > 0 && (
-                        <span className="text-[10px] font-bold text-purple-700 bg-purple-50 border border-purple-100 px-2 py-0.5 rounded-md">
-                          <span className="sm:hidden">Exam: </span><span className="hidden sm:inline">Exam Fee: </span>₹{Number(pay.exam_fee).toLocaleString('en-IN')}
+                        <span className="text-xs font-bold text-purple-700 bg-purple-50 border border-purple-100 px-2 py-0.5 rounded-md">
+                          Exam: ₹{Number(pay.exam_fee).toLocaleString('en-IN')}
                         </span>
                       )}
-                      <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md uppercase">
+                      <span className="text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md uppercase">
                         {pay.payment_mode || 'Cash'}
                       </span>
                     </div>
 
                     {pay.transaction_id && (
-                      <p className="text-[10px] font-mono text-slate-400 pt-1.5 border-t border-slate-100 truncate">
+                      <p className="text-xs font-mono text-slate-600 pt-1.5 border-t border-slate-100 truncate">
                         TXN: {pay.transaction_id}
                       </p>
                     )}

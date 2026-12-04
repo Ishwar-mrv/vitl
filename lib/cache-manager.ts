@@ -137,9 +137,12 @@ export class CacheManager {
             const id = `${item.data.user_id}_${item.data.lesson_id}`;
             await db.progress.update(id, { is_synced: true });
           }
+        } else if (error.code === 'NETWORK_UNAVAILABLE') {
+          console.warn('[CacheManager] Offline: pausing background sync until connection returns.');
+          break;
         }
       } catch (err) {
-        console.error('[CacheManager] Sync failed for item:', item, err);
+        console.warn('[CacheManager] Sync deferred for item:', item, err);
         break; // Stop syncing if we hit a network error
       }
     }

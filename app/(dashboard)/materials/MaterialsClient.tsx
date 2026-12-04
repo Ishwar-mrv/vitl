@@ -14,6 +14,8 @@ import {
   Filter
 } from "lucide-react";
 import dynamic from "next/dynamic";
+import { EmptyState } from "@/components/ui/MobilePrimitives";
+import { formatTitleCase, formatRelativeDate } from "@/lib/ui-helpers";
 
 const NoteViewer = dynamic(() => import("./NoteViewer"), {
   loading: () => (
@@ -185,50 +187,53 @@ export default function MaterialsClient({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {/* Search & Filter Bar */}
       <div className="space-y-2">
         <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search notes..."
-            className="w-full pl-8.5 pr-8 py-2 text-xs bg-white rounded-xl border border-slate-200/80 focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-100 text-slate-800 placeholder-slate-400 transition-all shadow-2xs"
+            placeholder="Search notes, study materials..."
+            className="w-full pl-10 pr-11 py-2.5 min-h-[44px] text-sm bg-white rounded-xl border border-slate-200/80 focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-100 text-slate-800 placeholder-slate-500 transition-colors shadow-2xs"
           />
           {searchQuery && (
             <button 
+              type="button"
               onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+              className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
               aria-label="Clear search"
             >
-              <X size={13} />
+              <X size={16} />
             </button>
           )}
         </div>
 
         {/* Filter Pills */}
         {availableTypes.length > 1 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5 -mx-1 px-1 sm:mx-0 sm:px-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
             <button
+              type="button"
               onClick={() => setSelectedType("all")}
-              className={`shrink-0 px-3 py-1.5 min-h-[34px] rounded-lg text-[11px] sm:text-xs font-bold transition-all flex items-center cursor-pointer ${
+              className={`shrink-0 px-3.5 min-h-[44px] rounded-xl text-xs font-bold transition-colors flex items-center cursor-pointer ${
                 selectedType === "all"
                   ? "bg-slate-900 text-white shadow-2xs"
-                  : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/70"
+                  : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80"
               }`}
             >
               All ({currentlyAvailableMaterials.length})
             </button>
             {availableTypes.map(([label, count]) => (
               <button
+                type="button"
                 key={label}
                 onClick={() => setSelectedType(label)}
-                className={`shrink-0 px-3 py-1.5 min-h-[34px] rounded-lg text-[11px] sm:text-xs font-bold transition-all flex items-center cursor-pointer ${
+                className={`shrink-0 px-3.5 min-h-[44px] rounded-xl text-xs font-bold transition-colors flex items-center cursor-pointer ${
                   selectedType === label
                     ? "bg-indigo-600 text-white shadow-2xs"
-                    : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/70"
+                    : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80"
                 }`}
               >
                 {label} ({count})
@@ -240,51 +245,49 @@ export default function MaterialsClient({
 
       {/* Materials List */}
       {filteredMaterials.length === 0 ? (
-        <div className="p-10 text-center bg-white rounded-2xl border border-slate-200/70 shadow-2xs">
-          <div className="w-11 h-11 bg-slate-50 rounded-xl flex items-center justify-center text-slate-400 mx-auto mb-2.5 border border-slate-100">
-            <BookOpen size={20} />
-          </div>
-          <p className="text-xs font-bold text-slate-700">No materials found</p>
-          <p className="text-[11px] text-slate-400 mt-0.5">
-            {searchQuery ? "Try searching with different keywords" : "No materials available for your current modules."}
-          </p>
-          {searchQuery && (
-            <button
-              onClick={() => { setSearchQuery(""); setSelectedType("all"); }}
-              className="mt-3 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
+        <EmptyState
+          icon={<BookOpen size={24} className="text-indigo-600" />}
+          title="No materials found"
+          description={searchQuery || selectedType !== "all"
+            ? "Try searching with different keywords or clearing your filter."
+            : "No study materials have been uploaded for your current modules yet."}
+          actionLabel={searchQuery || selectedType !== "all" ? "Clear filters" : "Open curriculum"}
+          actionHref={searchQuery || selectedType !== "all" ? undefined : "/curriculum"}
+          onAction={searchQuery || selectedType !== "all"
+            ? () => { setSearchQuery(""); setSelectedType("all"); }
+            : undefined}
+        />
       ) : (
-        <div className="space-y-1.5 sm:space-y-2">
+        <div className="space-y-2.5">
           {filteredMaterials.map((item: any) => {
             const config = getTypeConfig(item.type);
             const { Icon } = config;
             const isCodeNote = (item.type === 'note' || item.type === 'notes' || item.type === 'code') && item.code_content;
-            const dateStr = item.created_at
-              ? new Date(item.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-              : "";
+            const dateStr = item.created_at ? formatRelativeDate(item.created_at) : "";
 
             return (
               <div 
                 key={item.id}
                 onClick={() => handleCardClick(item)}
-                className="w-full min-w-0 bg-white rounded-xl border border-slate-200/75 hover:border-indigo-300 hover:shadow-2xs active:scale-[0.99] transition-all p-2.5 sm:p-3 flex items-center justify-between gap-2.5 cursor-pointer group"
+                className="w-full min-w-0 bg-white rounded-xl border border-slate-200/80 hover:border-indigo-300 hover:shadow-2xs transition-colors p-3.5 flex items-center justify-between gap-3 cursor-pointer group"
               >
-                {/* Left: Compact Icon */}
-                <div className={`w-8 h-8 rounded-lg shrink-0 flex items-center justify-center border transition-transform group-hover:scale-105 ${config.iconCls}`}>
-                  <Icon size={16} />
+                {/* Left: Icon */}
+                <div className={`w-10 h-10 rounded-xl shrink-0 flex items-center justify-center border ${config.iconCls}`}>
+                  <Icon size={18} />
                 </div>
 
                 {/* Middle: Title & Metadata */}
-                <div className="min-w-0 flex-1">
-                  <h4 className="text-xs sm:text-[13px] font-bold text-slate-800 truncate leading-snug group-hover:text-indigo-600 transition-colors">
-                    {item.title}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <h4 className="text-sm font-bold text-slate-900 line-clamp-2 leading-snug group-hover:text-indigo-600 transition-colors">
+                    {formatTitleCase(item.title)}
                   </h4>
-                  <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-400 font-medium leading-none">
-                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide border leading-none ${config.badgeCls}`}>
+                  {item.courses?.title && (
+                    <p className="text-xs text-slate-600 font-medium truncate">
+                      {formatTitleCase(item.courses.title)}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 font-medium">
+                    <span className={`px-2 py-0.5 rounded text-xs font-semibold border leading-none ${config.badgeCls}`}>
                       {config.label}
                     </span>
                     {dateStr && (
@@ -293,18 +296,10 @@ export default function MaterialsClient({
                         <span>{dateStr}</span>
                       </>
                     )}
-                    {item.courses?.title && (
-                      <>
-                        <span className="text-slate-300 hidden sm:inline">•</span>
-                        <span className="hidden sm:inline truncate max-w-[140px] text-slate-500">
-                          {item.courses.title}
-                        </span>
-                      </>
-                    )}
                     {item.file_size && (
                       <>
                         <span className="text-slate-300 hidden sm:inline">•</span>
-                        <span className="hidden sm:inline text-slate-400">
+                        <span className="hidden sm:inline text-slate-600">
                           {item.file_size}
                         </span>
                       </>
@@ -312,34 +307,35 @@ export default function MaterialsClient({
                   </div>
                 </div>
 
-                {/* Right: Straight Vertical Aligned Button */}
+                {/* Right: Action Button (>= 44px tap target) */}
                 <div 
-                  className="w-[58px] sm:w-[64px] shrink-0 flex justify-end items-center" 
+                  className="shrink-0 flex justify-end items-center" 
                   onClick={(e) => e.stopPropagation()}
                 >
                   {isCodeNote ? (
                     <button
+                      type="button"
                       onClick={() => setViewingCode(item)}
-                      className="h-8 sm:h-7 w-full rounded-lg text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white flex items-center justify-center gap-1 active:scale-95 transition-all shadow-2xs cursor-pointer"
+                      className="min-h-[44px] px-3.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white flex items-center justify-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
                       aria-label={`Read note: ${item.title}`}
                     >
-                      <BookOpen size={11} />
-                      <span>Read</span>
+                      <BookOpen size={14} />
+                      <span>Read note</span>
                     </button>
                   ) : (
                     <a
                       href={item.content_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className={`h-8 sm:h-7 w-full rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95 transition-all shadow-2xs cursor-pointer ${
+                      className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-2xs cursor-pointer ${
                         item.type === 'pdf'
                           ? 'bg-slate-800 hover:bg-slate-900 text-white'
                           : 'bg-indigo-600 hover:bg-indigo-700 text-white'
                       }`}
                       aria-label={`${item.type === 'pdf' ? 'Download' : 'Open'} ${item.title}`}
                     >
-                      {item.type === 'pdf' ? <Download size={11} /> : <ExternalLink size={11} />}
-                      <span>{item.type === 'pdf' ? 'Get' : 'Open'}</span>
+                      {item.type === 'pdf' ? <Download size={14} /> : <ExternalLink size={14} />}
+                      <span>{item.type === 'pdf' ? 'Get file' : 'Open link'}</span>
                     </a>
                   )}
                 </div>

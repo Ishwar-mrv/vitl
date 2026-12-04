@@ -4,6 +4,8 @@ import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getOfflineData, saveOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
+import { ScreenHeader, ProgressBar } from "@/components/ui/MobilePrimitives";
+import { getAttendanceStatus, formatTitleCase, pluralize } from "@/lib/ui-helpers";
 import { 
   Home, 
   ChevronRight, 
@@ -90,8 +92,14 @@ export default function StudentAttendanceClient({
 }) {
   const router = useRouter();
   const now = new Date();
-  const [currentMonth, setCurrentMonth] = useState(now.getMonth());
-  const [currentYear, setCurrentYear] = useState(now.getFullYear());
+  const latestInitialDate = useMemo(() => {
+    const raw = propRecords?.[0]?.date;
+    if (!raw) return null;
+    const parsed = new Date(String(raw).split("T")[0] + "T00:00:00");
+    return isNaN(parsed.getTime()) ? null : parsed;
+  }, [propRecords]);
+  const [currentMonth, setCurrentMonth] = useState(() => (latestInitialDate ? latestInitialDate.getMonth() : now.getMonth()));
+  const [currentYear, setCurrentYear] = useState(() => (latestInitialDate ? latestInitialDate.getFullYear() : now.getFullYear()));
 
   // Safe offline hydration inside useEffect to prevent React 19 hydration mismatch
   const [cachedData, setCachedData] = useState<any>(null);
@@ -101,6 +109,16 @@ export default function StudentAttendanceClient({
       const cached = getOfflineData<any>(OFFLINE_KEYS.ATTENDANCE);
       if (cached) {
         setCachedData(cached);
+        const firstDate = cached?.records?.[0]?.date;
+        if (firstDate) {
+          const dStr = String(firstDate).split("T")[0];
+          setSelectedDate(dStr);
+          const parsed = new Date(dStr + "T00:00:00");
+          if (!isNaN(parsed.getTime())) {
+            setCurrentMonth(parsed.getMonth());
+            setCurrentYear(parsed.getFullYear());
+          }
+        }
       }
     }
   }, [propRecords]);
@@ -410,199 +428,214 @@ export default function StudentAttendanceClient({
     }));
   }, [initialRecords, courseTitle]);
 
+  const overallStatus = getAttendanceStatus(stats.allTimePct);
+  const monthStatus = getAttendanceStatus(stats.presentPct);
+
   return (
-    <div className="space-y-3.5 sm:space-y-4 animate-in fade-in duration-300 pb-12">
-      {/* 1. Breadcrumb navigation */}
-      <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+    <div className="space-y-4 animate-in fade-in duration-200">
+      <ScreenHeader
+        title="Attendance Tracker"
+        subtitle={formatTitleCase(courseTitle)}
+        backHref="/dashboard"
+      />
+
+      {/* 1. Breadcrumb navigation (desktop) */}
+      <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-600 font-medium">
         <Link href="/dashboard" className="hover:text-slate-800 flex items-center gap-1 shrink-0">
-          <Home size={13} className="text-slate-400" />
+          <Home size={13} className="text-slate-500" />
           <span>Dashboard</span>
         </Link>
         <ChevronRight size={12} className="text-slate-400 shrink-0" />
-        <Link href="/curriculum" className="hover:text-slate-800 truncate max-w-[100px] sm:max-w-none">
-          <span>{courseTitle}</span>
+        <Link href="/curriculum" className="hover:text-slate-800 truncate max-w-[160px] sm:max-w-none">
+          <span>{formatTitleCase(courseTitle)}</span>
         </Link>
         <ChevronRight size={12} className="text-slate-400 shrink-0" />
         <span className="text-slate-800 font-semibold shrink-0">Attendance</span>
       </div>
 
       {/* Main Two-Column Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Column (8 of 12 cols): Banner + 4 Metric Cards + Calendar & Day Details + Recent Attendance */}
-        <div className="lg:col-span-8 space-y-3.5 sm:space-y-4">
+        <div className="lg:col-span-8 space-y-4">
           {/* 2. Hero Banner */}
-          <div className="bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-blue-50/40 rounded-2xl border border-emerald-100/70 p-3.5 sm:p-5 flex items-center justify-between gap-3 sm:gap-4 relative overflow-hidden shadow-2xs">
-            <div className="flex items-center gap-3 sm:gap-3.5 z-10 min-w-0">
-              <div className="w-10 h-10 sm:w-13 sm:h-13 rounded-xl sm:rounded-2xl bg-emerald-100/90 border border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0 shadow-2xs">
-                <CalendarCheck size={20} className="sm:w-[22px] sm:h-[22px] stroke-[1.9]" />
+          <div className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-4 sm:p-5 flex items-center justify-between gap-4 relative overflow-hidden">
+            <div className="flex items-center gap-3.5 z-10 min-w-0">
+              <div className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 border ${overallStatus.iconBoxClass}`}>
+                <CalendarCheck size={22} className="stroke-[1.9]" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-base sm:text-xl font-bold text-slate-900 leading-tight">
+                <h2 className="hidden sm:block text-lg font-bold text-[var(--text)] leading-tight">
                   Attendance Tracker
-                </h1>
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-1.5 sm:mt-2 text-[11px] text-slate-600 font-medium">
-                  <span className="inline-flex items-center gap-1 bg-white/80 px-2 py-0.5 rounded-md border border-emerald-100 text-slate-700">
-                    <span className="text-slate-400 font-normal">Batch:</span>
-                    <span className="font-semibold text-slate-800">{batchName}</span>
+                </h2>
+                <div className="flex flex-wrap items-center gap-2 sm:mt-1.5 text-xs font-medium">
+                  <span className="inline-flex items-center gap-1.5 bg-[var(--surface-2)] px-2.5 py-1 rounded-lg border border-[var(--border)] text-[var(--text)]">
+                    <span className="text-[var(--text-muted)] font-normal">Batch:</span>
+                    <span className="font-semibold">{batchName}</span>
                   </span>
-                  <span className="hidden sm:inline-flex items-center gap-1 bg-white/80 px-2 py-0.5 rounded-md border border-emerald-100 text-slate-600">
-                    <Clock size={11} className="text-emerald-600" />
+                  <span className="hidden sm:inline-flex items-center gap-1.5 bg-[var(--surface-2)] px-2.5 py-1 rounded-lg border border-[var(--border)] text-[var(--text-muted)]">
+                    <Clock size={12} className="text-blue-600 dark:text-[#60A5FA]" />
                     <span>{batchTiming}</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 bg-white/80 px-2 py-0.5 rounded-md border border-emerald-100 text-emerald-700 font-semibold">
-                    <ShieldCheck size={11} className="text-emerald-600" />
-                    <span>{stats.allTimePct}% Overall</span>
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-semibold ${overallStatus.badgeClass}`}>
+                    <ShieldCheck size={13} />
+                    <span>Overall: {stats.allTimePct}% ({overallStatus.label})</span>
                   </span>
                 </div>
               </div>
             </div>
 
             {/* Right Graphic */}
-            <div className="hidden sm:flex items-center pr-2 shrink-0 opacity-90">
-              <div className="w-12 h-12 rounded-2xl bg-white/80 border border-emerald-100 flex items-center justify-center text-emerald-600 shadow-2xs">
-                <CalendarIcon size={24} />
+            <div className="hidden sm:flex items-center pr-1 shrink-0">
+              <div className="w-11 h-11 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                <CalendarIcon size={22} />
               </div>
             </div>
           </div>
 
           {/* 3. Top 4 Metric Cards (2x2 grid on mobile) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {/* Card 1: Present */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
-              <div className="relative w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center shrink-0">
-                <svg className="w-9 h-9 sm:w-11 sm:h-11 -rotate-90" viewBox="0 0 36 36">
-                  <path className="text-slate-100" strokeWidth="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                  <path className="text-emerald-500 transition-all duration-500" strokeDasharray={`${stats.presentPct}, 100`} strokeWidth="3.5" strokeLinecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+            <div className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-3.5 flex items-center gap-3">
+              <div className="relative w-11 h-11 flex items-center justify-center shrink-0">
+                <svg className="w-11 h-11 -rotate-90" viewBox="0 0 36 36">
+                  <path stroke="var(--border)" strokeWidth="3.5" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                  <path className="text-emerald-500 transition-all duration-300" strokeDasharray={`${stats.presentPct}, 100`} strokeWidth="3.5" strokeLinecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
                 </svg>
-                <span className="absolute text-[10px] sm:text-[11px] font-bold text-slate-800">{stats.presentPct}%</span>
+                <span className="absolute text-xs font-bold text-[var(--text)]">{stats.presentPct}%</span>
               </div>
               <div className="min-w-0">
-                <div className="text-base sm:text-xl font-bold text-slate-900 leading-none">
+                <div className="text-lg sm:text-xl font-bold text-[var(--text)] leading-none">
                   {stats.present}
                 </div>
-                <div className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">Present</div>
-                <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">of {stats.total} this month</div>
+                <div className="text-xs font-semibold text-[var(--text)] mt-1 truncate">Present</div>
+                <div className="text-xs text-[var(--text-muted)] mt-0.5 truncate">of {stats.total} in {monthNames[currentMonth].slice(0, 3)}</div>
               </div>
             </div>
 
             {/* Card 2: Absent */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
-              <div className="relative w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center shrink-0">
-                <svg className="w-9 h-9 sm:w-11 sm:h-11 -rotate-90" viewBox="0 0 36 36">
-                  <path className="text-slate-100" strokeWidth="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                  <path className="text-rose-500 transition-all duration-500" strokeDasharray={`${stats.absentPct}, 100`} strokeWidth="3.5" strokeLinecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+            <div className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-3.5 flex items-center gap-3">
+              <div className="relative w-11 h-11 flex items-center justify-center shrink-0">
+                <svg className="w-11 h-11 -rotate-90" viewBox="0 0 36 36">
+                  <path stroke="var(--border)" strokeWidth="3.5" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                  <path className="text-rose-500 transition-all duration-300" strokeDasharray={`${stats.absentPct}, 100`} strokeWidth="3.5" strokeLinecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
                 </svg>
-                <span className="absolute text-[10px] sm:text-[11px] font-bold text-slate-800">{stats.absentPct}%</span>
+                <span className="absolute text-xs font-bold text-[var(--text)]">{stats.absentPct}%</span>
               </div>
               <div className="min-w-0">
-                <div className="text-base sm:text-xl font-bold text-slate-900 leading-none">
+                <div className="text-lg sm:text-xl font-bold text-[var(--text)] leading-none">
                   {stats.absent}
                 </div>
-                <div className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">Absent</div>
-                <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">missed classes</div>
+                <div className="text-xs font-semibold text-[var(--text)] mt-1 truncate">Absent</div>
+                <div className="text-xs text-[var(--text-muted)] mt-0.5 truncate">missed in {monthNames[currentMonth].slice(0, 3)}</div>
               </div>
             </div>
 
             {/* Card 3: Leave / Late */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
-              <div className="relative w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center shrink-0">
-                <svg className="w-9 h-9 sm:w-11 sm:h-11 -rotate-90" viewBox="0 0 36 36">
-                  <path className="text-slate-100" strokeWidth="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                  <path className="text-amber-500 transition-all duration-500" strokeDasharray={`${stats.leavePct}, 100`} strokeWidth="3.5" strokeLinecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+            <div className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-3.5 flex items-center gap-3">
+              <div className="relative w-11 h-11 flex items-center justify-center shrink-0">
+                <svg className="w-11 h-11 -rotate-90" viewBox="0 0 36 36">
+                  <path stroke="var(--border)" strokeWidth="3.5" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                  <path className="text-amber-500 transition-all duration-300" strokeDasharray={`${stats.leavePct}, 100`} strokeWidth="3.5" strokeLinecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
                 </svg>
-                <span className="absolute text-[10px] sm:text-[11px] font-bold text-slate-800">{stats.leavePct}%</span>
+                <span className="absolute text-xs font-bold text-[var(--text)]">{stats.leavePct}%</span>
               </div>
               <div className="min-w-0">
-                <div className="text-base sm:text-xl font-bold text-slate-900 leading-none">
+                <div className="text-lg sm:text-xl font-bold text-[var(--text)] leading-none">
                   {stats.leave}
                 </div>
-                <div className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">Leave</div>
-                <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">approved leaves</div>
+                <div className="text-xs font-semibold text-[var(--text)] mt-1 truncate">Leave</div>
+                <div className="text-xs text-[var(--text-muted)] mt-0.5 truncate">approved in {monthNames[currentMonth].slice(0, 3)}</div>
               </div>
             </div>
 
             {/* Card 4: Total Classes */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
-              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
-                <FileText size={16} className="sm:w-[17px] sm:h-[17px] stroke-[1.9]" />
+            <div className="bg-[var(--surface)] rounded-[14px] border border-[var(--border)] p-3.5 flex items-center gap-3">
+              <div
+                className="w-11 h-11 rounded-xl border border-[var(--border)] flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)",
+                  color: "#60A5FA",
+                }}
+              >
+                <FileText size={18} className="stroke-[1.9]" />
               </div>
               <div className="min-w-0">
-                <div className="text-base sm:text-xl font-bold text-slate-900 leading-none">
+                <div className="text-lg sm:text-xl font-bold text-[var(--text)] leading-none">
                   {stats.total}
                 </div>
-                <div className="text-[11px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">Classes Held</div>
-                <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">{monthNames[currentMonth]} {currentYear}</div>
+                <div className="text-xs font-semibold text-[var(--text)] mt-1 truncate">Classes held</div>
+                <div className="text-xs text-[var(--text-muted)] mt-0.5 truncate">{monthNames[currentMonth]} {currentYear}</div>
               </div>
             </div>
           </div>
 
           {/* Monthly Attendance Grid (left) + Day Detail Card (right) */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 sm:gap-4">
-            {/* Card A: Monthly Attendance Calendar (7 cols on desktop) */}
-            <div className="md:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+            {/* Card A: Monthly Attendance Calendar */}
+            <div className="md:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs flex flex-col justify-between">
               <div>
                 {/* Header: Monthly Attendance + Month Navigator */}
-                <div className="flex items-center justify-between pb-2 sm:pb-2.5 border-b border-slate-100">
-                  <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs">
-                    <BarChart3 size={14} className="text-blue-600" />
-                    <span>Monthly Attendance</span>
+                <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                  <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs sm:text-sm">
+                    <BarChart3 size={15} className="text-blue-600" />
+                    <span>Monthly attendance</span>
                   </div>
 
-                  <div className="flex items-center gap-0.5 sm:gap-1">
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={handlePrevMonth}
-                      className="p-1 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
-                      title="Previous Month"
-                      aria-label="Previous Month"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-100 rounded-xl text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                      title="Previous month"
+                      aria-label="Previous month"
                     >
-                      <ChevronLeft size={16} />
+                      <ChevronLeft size={18} />
                     </button>
-                    <span className="text-xs font-bold text-slate-800 px-1">
+                    <span className="text-xs font-bold text-slate-800 px-1 whitespace-nowrap">
                       {monthNames[currentMonth]} {currentYear}
                     </span>
                     <button
                       type="button"
                       onClick={handleNextMonth}
-                      className="p-1 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
-                      title="Next Month"
-                      aria-label="Next Month"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-100 rounded-xl text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                      title="Next month"
+                      aria-label="Next month"
                     >
-                      <ChevronRight size={16} />
+                      <ChevronRight size={18} />
                     </button>
                   </div>
                 </div>
 
                 {/* Status Indicator Legend */}
-                <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2.5 py-1.5 sm:py-2 text-[10px] text-slate-500 font-medium">
+                <div className="flex items-center justify-between sm:justify-end gap-2 py-2 text-xs text-slate-600 font-medium">
                   <div className="flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500" />
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
                     <span>Present</span>
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-amber-500" />
+                    <span className="w-2 h-2 rounded-full bg-amber-500" />
                     <span>Late</span>
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-rose-500" />
+                    <span className="w-2 h-2 rounded-full bg-rose-500" />
                     <span>Absent</span>
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-blue-500" />
+                    <span className="w-2 h-2 rounded-full bg-blue-500" />
                     <span>Leave</span>
                   </div>
                 </div>
 
                 {/* Weekday headers */}
-                <div className="grid grid-cols-7 text-center text-[10px] sm:text-[11px] font-semibold py-1 sm:py-1.5 border-b border-slate-100">
+                <div className="grid grid-cols-7 text-center text-xs font-semibold py-1.5 border-b border-slate-100">
                   {dayNames.map((d, index) => (
-                    <div key={d} className={index === 0 ? "text-rose-500 font-bold" : "text-slate-400"}>
+                    <div key={d} className={index === 0 ? "text-rose-600 font-bold" : "text-slate-600"}>
                       {d}
                     </div>
                   ))}
                 </div>
 
-                {/* Calendar Days Matrix (Round circles / Gol bubble) */}
+                {/* Calendar Days Matrix */}
                 <div className="grid grid-cols-7 text-center pt-1.5 gap-y-1">
                   {calendarDays.map((cell, idx) => {
                     const isSunday = idx % 7 === 0;
@@ -618,20 +651,19 @@ export default function StudentAttendanceClient({
                               setSelectedDate(cell.dateStr);
                             }
                           }}
-                          className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex flex-col items-center justify-center transition-all cursor-pointer relative ${
+                          className={`w-full max-w-[44px] min-h-[44px] rounded-full flex flex-col items-center justify-center transition-colors relative ${
                             cell.isCurrentMonth
                               ? isSelected
-                                ? "bg-blue-50 border-2 border-blue-500 font-bold shadow-2xs " + (isSunday ? "text-rose-600" : "text-blue-700")
+                                ? "bg-blue-500/15 border-2 border-[var(--primary)] font-bold cursor-pointer " + (isSunday ? "text-rose-500 dark:text-rose-400" : "text-blue-600 dark:text-[#60A5FA]")
                                 : isSunday
-                                  ? "hover:bg-rose-50/70 text-rose-500 font-bold"
-                                  : "hover:bg-slate-50 text-slate-700 font-medium"
-                              : "text-slate-300 pointer-events-none cursor-default"
+                                  ? "hover:bg-rose-500/10 text-rose-500 dark:text-rose-400 font-bold cursor-pointer"
+                                  : "hover:bg-[var(--surface-2)] text-[var(--text)] font-medium cursor-pointer"
+                              : "text-[var(--text-muted)] opacity-30 pointer-events-none cursor-default"
                           }`}
                         >
-                          <span className="text-[11px] sm:text-xs leading-none">{cell.dayNumber}</span>
-                          {/* Dot Indicator */}
+                          <span className="text-xs leading-none">{cell.dayNumber}</span>
                           {cell.isCurrentMonth && (
-                            <div className="h-1.5 flex items-center justify-center mt-0.5">
+                            <div className="h-1.5 flex items-center justify-center mt-1">
                               {cell.status === "present" && (
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                               )}
@@ -654,16 +686,15 @@ export default function StudentAttendanceClient({
               </div>
             </div>
 
-            {/* Card B: Selected Day Details Card (5 cols on desktop) */}
-            <div className="md:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
+            {/* Card B: Selected Day Details Card */}
+            <div className="md:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs flex flex-col justify-between">
               <div>
-                {/* Header: Date + Status Badge */}
-                <div className="flex items-start justify-between pb-2 sm:pb-2.5 border-b border-slate-100 gap-2">
+                <div className="flex items-start justify-between pb-2.5 border-b border-slate-100 gap-2">
                   <div className="min-w-0">
-                    <div className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
-                      Selected Date
+                    <div className="text-xs text-slate-600 font-semibold">
+                      Selected date
                     </div>
-                    <div className="text-xs sm:text-sm font-bold text-slate-900 mt-0.5 truncate">
+                    <div className="text-sm font-bold text-slate-900 mt-0.5 truncate">
                       {formattedSelectedDateHeader}
                     </div>
                   </div>
@@ -744,45 +775,45 @@ export default function StudentAttendanceClient({
               </div>
 
               {/* Class Notes Button at bottom */}
-              <div className="mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
                   <FileText size={14} className="text-blue-600" />
-                  <span>Module Notes</span>
+                  <span>Module notes</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => router.push("/materials")}
-                  className="px-2.5 sm:px-3 py-1 rounded-lg border border-blue-500 text-blue-600 hover:bg-blue-50 text-xs font-medium transition-all shadow-2xs active:scale-95 cursor-pointer"
+                  className="btn-app-secondary px-3.5 text-xs border-blue-500 text-blue-600 hover:bg-blue-50"
                 >
-                  View Notes
+                  View notes
                 </button>
               </div>
             </div>
           </div>
 
           {/* Card C: Recent Attendance Logs */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-2xs space-y-3">
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-3">
             {/* Header with Title and Filter Chips */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 font-bold text-slate-900 text-xs sm:text-sm">
+                <div className="flex items-center gap-2 font-bold text-slate-900 text-sm">
                   <CalendarIcon size={15} className="text-blue-600" />
-                  <span>Recent Attendance Logs</span>
+                  <span>Recent attendance logs</span>
                 </div>
-                <span className="sm:hidden text-[11px] font-semibold text-slate-400">
+                <span className="sm:hidden text-xs font-semibold text-slate-600">
                   {filteredAttendanceRows.length} shown
                 </span>
               </div>
 
               {/* Filter Tabs */}
-              <div className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:pb-0 scrollbar-none">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0 scrollbar-none">
                 <button
                   type="button"
                   onClick={() => setStatusFilter("all")}
-                  className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors shrink-0 cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold transition-colors shrink-0 cursor-pointer ${
                     statusFilter === "all"
-                      ? "bg-slate-900 text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                      ? "bg-[var(--primary)] text-white"
+                      : "bg-[var(--surface-2)] text-[var(--text)] border border-[var(--border)] hover:border-[var(--primary)]"
                   }`}
                 >
                   All ({filterCounts.all})
@@ -790,7 +821,7 @@ export default function StudentAttendanceClient({
                 <button
                   type="button"
                   onClick={() => setStatusFilter("present")}
-                  className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors shrink-0 cursor-pointer ${
+                  className={`min-h-[44px] px-3 rounded-xl text-xs font-medium transition-colors shrink-0 cursor-pointer ${
                     statusFilter === "present"
                       ? "bg-emerald-600 text-white"
                       : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
@@ -801,7 +832,7 @@ export default function StudentAttendanceClient({
                 <button
                   type="button"
                   onClick={() => setStatusFilter("absent")}
-                  className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors shrink-0 cursor-pointer ${
+                  className={`min-h-[44px] px-3 rounded-xl text-xs font-medium transition-colors shrink-0 cursor-pointer ${
                     statusFilter === "absent"
                       ? "bg-rose-600 text-white"
                       : "bg-rose-50 text-rose-700 hover:bg-rose-100"
@@ -813,7 +844,7 @@ export default function StudentAttendanceClient({
                   <button
                     type="button"
                     onClick={() => setStatusFilter("late_leave")}
-                    className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors shrink-0 cursor-pointer ${
+                    className={`min-h-[44px] px-3 rounded-xl text-xs font-medium transition-colors shrink-0 cursor-pointer ${
                       statusFilter === "late_leave"
                         ? "bg-amber-600 text-white"
                         : "bg-amber-50 text-amber-700 hover:bg-amber-100"
@@ -923,20 +954,25 @@ export default function StudentAttendanceClient({
 
         {/* Right Column (4 of 12 cols): Summary, Subject-wise, Tip Card */}
         <div className="lg:col-span-4 space-y-3.5 sm:space-y-4">
-          {/* Card 1: Attendance Summary (100% Real) */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-2xs space-y-4">
-            <div className="flex items-center gap-2 font-bold text-slate-900 text-xs sm:text-sm">
-              <BarChart3 size={15} className="text-blue-600" />
-              <span>Attendance Summary</span>
+          {/* Card 1: Attendance Summary */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-slate-900 text-sm">
+                <BarChart3 size={15} className="text-blue-600" />
+                <span>Attendance summary</span>
+              </div>
+              <span className={`px-2 py-0.5 rounded-md text-xs font-bold border ${monthStatus.badgeClass}`}>
+                {monthStatus.label}
+              </span>
             </div>
 
             {/* Large Gauge & Main Count */}
-            <div className="flex items-center gap-3.5 sm:gap-4 py-1">
-              <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center shrink-0">
-                <svg className="w-14 h-14 sm:w-16 sm:h-16 -rotate-90" viewBox="0 0 36 36">
-                  <path className="text-slate-100" strokeWidth="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+            <div className="flex items-center gap-4 py-1">
+              <div className="relative w-16 h-16 flex items-center justify-center shrink-0">
+                <svg className="w-16 h-16 -rotate-90" viewBox="0 0 36 36">
+                  <path stroke="var(--border)" strokeWidth="3.5" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
                   <path 
-                    className="text-emerald-500 transition-all duration-500" 
+                    className={`${monthStatus.textClass} transition-all duration-300`} 
                     strokeDasharray={`${stats.presentPct}, 100`} 
                     strokeWidth="3.5" 
                     strokeLinecap="round" 
@@ -945,15 +981,14 @@ export default function StudentAttendanceClient({
                     d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                   />
                 </svg>
-                <span className="absolute text-xs sm:text-sm font-bold text-slate-900">{stats.presentPct}%</span>
+                <span className="absolute text-sm font-bold text-[var(--text)]">{stats.presentPct}%</span>
               </div>
               <div className="min-w-0">
-                <div className="text-xl sm:text-2xl font-bold text-slate-900 leading-none">
-                  {stats.present} / {stats.total}
+                <div className="text-xl sm:text-2xl font-bold text-[var(--text)] leading-none">
+                  {stats.present} / {stats.total} {pluralize(stats.total, "class")}
                 </div>
-                <div className="text-xs text-slate-400 mt-1">
-                  <span className="hidden sm:inline">Classes Attended this Month</span>
-                  <span className="sm:hidden">Attended this Month</span>
+                <div className="text-xs text-[var(--text-muted)] mt-1">
+                  Attended in {monthNames[currentMonth]}
                 </div>
               </div>
             </div>
@@ -1018,25 +1053,23 @@ export default function StudentAttendanceClient({
             </div>
 
             {subjectAttendance.length > 0 ? (
-              <div className="space-y-3">
-                {subjectAttendance.map((subj, idx) => (
-                  <div key={idx} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-800 truncate pr-2">{subj.name}</span>
-                      <div className="flex items-center gap-2 font-medium shrink-0">
-                        <span className="text-blue-600 font-bold">{subj.percentage}%</span>
-                        <span className="text-slate-400 text-[11px]">{subj.count}</span>
+              <div className="space-y-4">
+                {subjectAttendance.map((subj, idx) => {
+                  const sStatus = getAttendanceStatus(subj.percentage);
+                  return (
+                    <div key={idx} className="space-y-1.5">
+                      <div className="text-xs font-semibold text-slate-800 line-clamp-2">
+                        {formatTitleCase(subj.name)}
                       </div>
-                    </div>
-                    {/* Progress bar */}
-                    <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div 
-                        className="h-full bg-blue-600 rounded-full transition-all duration-500"
-                        style={{ width: `${subj.percentage}%` }}
+                      <ProgressBar
+                        value={subj.percentage}
+                        label={`${subj.count} classes`}
+                        rightLabel={`${subj.percentage}%`}
+                        barClassName={sStatus.barClass}
                       />
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <p className="text-xs text-slate-400 py-2 text-center">
@@ -1046,15 +1079,21 @@ export default function StudentAttendanceClient({
           </div>
 
           {/* Card 3: Attendance Guidance Tip */}
-          <div className="hidden md:flex bg-amber-50/70 border border-amber-200/70 rounded-2xl p-4 shadow-2xs items-start gap-3">
-            <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+          <div className="hidden md:flex bg-[var(--surface)] border border-amber-500/30 rounded-[14px] p-4 items-start gap-3">
+            <div
+              className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
+              style={{
+                backgroundColor: "color-mix(in srgb, var(--warning) 16%, transparent)",
+                color: "var(--warning)",
+              }}
+            >
               <Lightbulb size={16} className="stroke-[2.2]" />
             </div>
             <div>
-              <h4 className="text-xs font-bold text-amber-950">
+              <h4 className="text-xs font-bold text-[var(--text)]">
                 Attendance Requirement
               </h4>
-              <p className="text-[11px] text-amber-900/80 mt-0.5 leading-relaxed">
+              <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed">
                 Maintain at least 75% attendance to remain eligible for practical certificates and final module examinations.
               </p>
             </div>

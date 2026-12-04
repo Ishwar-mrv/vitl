@@ -5,6 +5,8 @@ import Link from "next/link";
 import { getOfflineData, saveOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
 import { supabase } from "@/lib/supabase";
 import { notifyAdminOnTestComplete } from "@/app/actions/tests";
+import { ScreenHeader, ProgressBar, EmptyState } from "@/components/ui/MobilePrimitives";
+import { pluralize, formatTitleCase, formatTime12h, formatRelativeDate, getAttendanceStatus } from "@/lib/ui-helpers";
 import { 
   Home, 
   ChevronRight, 
@@ -409,6 +411,7 @@ export default function TestsClient({
 
   // Toast notification state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [confirmExit, setConfirmExit] = useState(false);
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -1135,38 +1138,38 @@ export default function TestsClient({
     const answeredCount = Object.keys(answers).length;
 
     return (
-      <div className="max-w-2xl mx-auto space-y-3 sm:space-y-4 px-2 sm:px-0 animate-in slide-in-from-right-3 duration-300 pb-16">
+      <div className="max-w-2xl mx-auto space-y-4 animate-in slide-in-from-right-3 duration-200 pb-6">
         {/* Sticky Mobile Header bar with Timer & Progress */}
-        <div className="sticky top-2 z-20 bg-white/95 backdrop-blur-md px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl border border-slate-200/80 shadow-xs space-y-2">
+        <div className="sticky top-2 z-20 bg-white/95 backdrop-blur-md px-4 py-3 rounded-2xl border border-slate-200/80 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                <span className="text-xs font-bold text-blue-600 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full">
                   Question {currentQuestion + 1} of {questions.length}
                 </span>
-                <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">
-                  • {answeredCount}/{questions.length} Answered
+                <span className="text-xs text-slate-500 font-medium hidden sm:inline">
+                  • {answeredCount}/{questions.length} answered
                 </span>
               </div>
-              <h3 className="text-xs sm:text-sm font-bold text-slate-900 mt-1 truncate">{activeTest.title}</h3>
+              <h3 className="text-sm font-bold text-slate-900 mt-1 line-clamp-2">{formatTitleCase(activeTest.title)}</h3>
             </div>
 
             {/* Timer and Exit Controls */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               {/* Dynamic Live Countdown Timer */}
               <div 
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl font-mono text-xs font-bold transition-all ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-mono text-xs font-bold transition-colors ${
                   timeLeft <= 60
-                    ? "bg-rose-50 text-rose-600 border border-rose-200 shadow-2xs animate-pulse ring-2 ring-rose-500/20"
+                    ? "bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs ring-2 ring-rose-500/20"
                     : timeLeft <= 120
-                    ? "bg-amber-50 text-amber-700 border border-amber-200 shadow-2xs"
+                    ? "bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs"
                     : "bg-slate-50 text-slate-700 border border-slate-200/90 shadow-2xs"
                 }`}
                 title="Time Remaining"
               >
                 <Clock 
                   size={13} 
-                  className={timeLeft <= 60 ? "text-rose-600 animate-spin" : timeLeft <= 120 ? "text-amber-600" : "text-slate-500"} 
+                  className={timeLeft <= 60 ? "text-rose-600" : timeLeft <= 120 ? "text-amber-600" : "text-slate-500"} 
                 />
                 <span>{formatTime(timeLeft)}</span>
               </div>
@@ -1174,37 +1177,64 @@ export default function TestsClient({
               <button 
                 type="button"
                 onClick={() => {
-                  if (answeredCount > 0 && !confirm("Are you sure you want to exit? Your answers for this test attempt will not be submitted.")) {
+                  if (answeredCount > 0 && !confirmExit) {
+                    setConfirmExit(true);
                     return;
                   }
+                  setConfirmExit(false);
                   setActiveTest(null);
                 }}
-                className="p-1.5 min-h-[34px] min-w-[34px] flex items-center justify-center hover:bg-slate-100 text-slate-400 hover:text-slate-700 rounded-xl transition-colors cursor-pointer shrink-0"
-                title="Exit Test"
-                aria-label="Exit Test"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-100 text-slate-600 hover:text-slate-800 rounded-xl transition-colors cursor-pointer shrink-0"
+                title="Exit test"
+                aria-label="Exit test"
               >
                 <X size={18} />
               </button>
             </div>
           </div>
 
-          {/* Animated Gradient Progress Bar */}
-          <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
-            <div 
-              className="bg-gradient-to-r from-blue-500 via-indigo-500 to-blue-600 h-full rounded-full transition-all duration-300 ease-out"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
+          {confirmExit && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
+              <span className="text-amber-900 font-medium">Exit test? Your unsaved answers will be cleared.</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setConfirmExit(false)}
+                  className="min-h-[36px] px-2.5 rounded-lg bg-white border border-amber-200 text-slate-700 font-semibold cursor-pointer"
+                >
+                  Stay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmExit(false);
+                    setActiveTest(null);
+                  }}
+                  className="min-h-[36px] px-2.5 rounded-lg bg-rose-600 text-white font-semibold cursor-pointer"
+                >
+                  Exit
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Progress Bar (8px height + label below) */}
+          <ProgressBar
+            value={progressPercent}
+            label={`${answeredCount}/${questions.length} ${pluralize(questions.length, "question")} answered`}
+            rightLabel={`${progressPercent}% done`}
+            barClassName="bg-blue-600"
+          />
         </div>
 
-        {/* Question card with smooth entrance animation */}
+        {/* Question card */}
         {questions.length > 0 && (
           <div 
             key={currentQuestion}
-            className="bg-white p-3.5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-2xs space-y-3.5 sm:space-y-5 animate-in fade-in slide-in-from-right-2 duration-200"
+            className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/80 shadow-2xs space-y-4 animate-in fade-in duration-150"
           >
             <div className="flex items-start gap-2.5">
-              <span className="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+              <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                 {currentQuestion + 1}
               </span>
               <h2 className="text-sm sm:text-base font-bold text-slate-900 leading-snug flex-1">
@@ -1212,8 +1242,8 @@ export default function TestsClient({
               </h2>
             </div>
 
-            {/* Options list with interactive UX animations */}
-            <div className="space-y-2 sm:space-y-2.5">
+            {/* Options list */}
+            <div className="space-y-2.5">
               {(questions[currentQuestion].options || []).map((opt: string, idx: number) => {
                 const isSelected = answers[currentQuestion] === idx;
                 return (
@@ -1221,19 +1251,19 @@ export default function TestsClient({
                     key={idx}
                     type="button"
                     onClick={() => handleSelectOption(idx)}
-                    className={`group w-full min-h-[48px] flex items-center gap-2.5 sm:gap-3 p-3 sm:p-3.5 rounded-xl border text-left text-xs transition-all duration-150 cursor-pointer active:scale-[0.98] touch-manipulation ${
+                    className={`group w-full min-h-[48px] flex items-center gap-3 p-3.5 rounded-xl border text-left text-sm transition-colors duration-150 cursor-pointer touch-manipulation ${
                       isSelected 
-                        ? "border-blue-600 bg-blue-50/80 text-blue-950 font-semibold shadow-xs ring-2 ring-blue-500/20 translate-x-0.5 sm:translate-x-1" 
+                        ? "border-blue-600 bg-blue-50/80 text-blue-950 font-semibold shadow-xs ring-2 ring-blue-500/20" 
                         : "border-slate-200/90 hover:border-blue-200 bg-white text-slate-700 hover:bg-slate-50/70"
                     }`}
                   >
-                    <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[11px] font-bold shrink-0 transition-all duration-200 ${
+                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 transition-colors duration-150 ${
                       isSelected 
-                        ? "bg-blue-600 text-white shadow-2xs scale-105" 
+                        ? "bg-blue-600 text-white shadow-2xs" 
                         : "bg-slate-100 text-slate-600 group-hover:bg-blue-50 group-hover:text-blue-600"
                     }`}>
                       {isSelected ? (
-                        <Check size={13} className="stroke-[2.5] animate-in zoom-in-75 duration-150" />
+                        <Check size={14} className="stroke-[2.5]" />
                       ) : (
                         String.fromCharCode(65 + idx)
                       )}
@@ -1244,32 +1274,33 @@ export default function TestsClient({
               })}
             </div>
 
-            {/* Navigation Buttons (Thumb-friendly on mobile) */}
+            {/* Navigation Buttons */}
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2">
               <button 
                 type="button"
                 disabled={currentQuestion === 0}
                 onClick={() => setCurrentQuestion(prev => prev - 1)}
-                className="min-h-[44px] px-3.5 sm:px-4 py-2 flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-800 disabled:opacity-30 disabled:pointer-events-none transition-all cursor-pointer rounded-xl bg-slate-50 hover:bg-slate-100 active:scale-95 touch-manipulation"
+                className="btn-app-secondary px-4 text-xs"
               >
                 <ArrowLeft size={14} /> Previous
               </button>
 
-              {/* Quick Dots Navigator (Visible on sm+ screens) */}
+              {/* Quick Dots Navigator (sm+) */}
               <div className="hidden sm:flex items-center gap-1 max-w-[220px] overflow-x-auto py-1 scrollbar-none">
                 {questions.map((_, qIdx) => (
                   <button
                     key={qIdx}
                     type="button"
                     onClick={() => setCurrentQuestion(qIdx)}
-                    className={`w-6 h-6 rounded-md text-[10px] font-bold flex items-center justify-center transition-all cursor-pointer ${
+                    className={`w-7 h-7 rounded-md text-xs font-bold flex items-center justify-center transition-colors cursor-pointer ${
                       qIdx === currentQuestion
-                        ? "bg-blue-600 text-white shadow-2xs scale-105"
+                        ? "bg-blue-600 text-white shadow-2xs"
                         : answers[qIdx] !== undefined
                         ? "bg-blue-100 text-blue-700"
-                        : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                     title={`Question ${qIdx + 1}`}
+                    aria-label={`Jump to question ${qIdx + 1}`}
                   >
                     {qIdx + 1}
                   </button>
@@ -1279,13 +1310,13 @@ export default function TestsClient({
               <button 
                 type="button"
                 onClick={handleNextQuestion}
-                className={`min-h-[44px] px-5 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 touch-manipulation ${
+                className={`min-h-[44px] px-5 py-2.5 rounded-xl font-bold text-xs transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer touch-manipulation ${
                   currentQuestion === questions.length - 1
-                    ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-200"
-                    : "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-200"
+                    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                    : "bg-blue-600 hover:bg-blue-700 text-white"
                 }`}
               >
-                <span>{currentQuestion === questions.length - 1 ? "Submit Test" : "Next Question"}</span>
+                <span>{currentQuestion === questions.length - 1 ? "Submit test" : "Next question"}</span>
                 {currentQuestion === questions.length - 1 ? (
                   <CheckCircle2 size={14} />
                 ) : (
@@ -1299,50 +1330,44 @@ export default function TestsClient({
     );
   }
 
+  const scoreStatus = getAttendanceStatus(stats.avgScore);
+
   return (
-    <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-300 pb-12">
-      {/* 1. Breadcrumbs Navigation */}
-      <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium overflow-hidden whitespace-nowrap">
-        <Link href="/dashboard" className="hover:text-slate-800 flex items-center gap-1 shrink-0">
-          <Home size={13} className="text-slate-400" />
-          <span className="hidden sm:inline">Dashboard</span>
-        </Link>
-        <ChevronRight size={12} className="text-slate-400 shrink-0" />
-        <Link href="/curriculum" className="hover:text-slate-800 truncate max-w-[120px] sm:max-w-none">
-          <span>{courseTitle}</span>
-        </Link>
-        <ChevronRight size={12} className="text-slate-400 shrink-0" />
-        <span className="text-slate-800 font-semibold truncate">Tests & Quizzes</span>
-      </div>
+    <div className="space-y-4 animate-in fade-in duration-200">
+      <ScreenHeader
+        title="Tests & Quizzes"
+        subtitle={formatTitleCase(courseTitle)}
+        backHref="/dashboard"
+      />
 
       {/* Main 2-Column Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left Column (8 of 12 cols): Banner + Metrics + Tabs + Filters + Tests */}
-        <div className="lg:col-span-8 space-y-3 sm:space-y-4">
-          {/* 2. Hero Banner Card (Desktop only, hidden on mobile to avoid redundant header) */}
+        <div className="lg:col-span-8 space-y-4">
+          {/* Hero Banner Card (Desktop only) */}
           <div className="hidden sm:flex bg-gradient-to-r from-purple-50/70 via-indigo-50/50 to-blue-50/40 rounded-2xl border border-purple-100/70 p-4 sm:p-5 items-center justify-between gap-4 relative overflow-hidden shadow-2xs">
             <div className="flex items-center gap-3.5 z-10 min-w-0">
               <div className="w-12 h-12 rounded-2xl bg-purple-100/90 border border-purple-200/80 text-purple-600 flex items-center justify-center shrink-0 shadow-2xs">
                 <CheckSquare size={22} className="stroke-[1.9]" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-xl font-bold text-slate-900 leading-tight">
+                <h2 className="text-xl font-bold text-slate-900 leading-tight">
                   Tests & Quizzes
-                </h1>
-                <p className="text-xs text-slate-500 mt-0.5 font-normal truncate">
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5 font-normal truncate">
                   Real assessments, chapter quizzes & live score tracking
                 </p>
                 {/* Auto Evaluation badge */}
-                <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] text-slate-600 font-medium">
+                <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-slate-600 font-medium">
                   <span className="inline-flex items-center gap-1 bg-white/70 px-2 py-0.5 rounded-md border border-purple-100">
-                    <CheckSquare size={11} className="text-purple-600" />
+                    <CheckSquare size={12} className="text-purple-600" />
                     Auto Evaluation
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Right Graphic: illustrated badge */}
+            {/* Right Graphic */}
             <div className="flex items-center pr-2 shrink-0 opacity-90">
               <div className="w-12 h-12 rounded-2xl bg-white/80 border border-purple-100 flex items-center justify-center text-purple-600 shadow-2xs">
                 <Award size={26} />
@@ -1352,63 +1377,63 @@ export default function TestsClient({
 
           {/* Mobile Quick Scheduled Spotlight Card */}
           {nextScheduledTest && (
-            <div className="sm:hidden bg-gradient-to-r from-amber-500/10 via-amber-50/80 to-orange-50/50 border border-amber-200/90 rounded-2xl p-3 shadow-2xs space-y-2 animate-in fade-in duration-200">
+            <div className="sm:hidden bg-gradient-to-r from-amber-500/10 via-amber-50/80 to-orange-50/50 border border-amber-200/90 rounded-2xl p-4 shadow-2xs space-y-2.5 animate-in fade-in duration-150">
               <div className="flex items-center justify-between gap-2">
-                <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                <span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full ${
                   nextScheduledTest.status === "Live" 
                     ? "bg-rose-100 text-rose-700" 
                     : "text-amber-800 bg-amber-100/90"
                 }`}>
                   {nextScheduledTest.status === "Live" ? (
-                    <Radio size={10} className="text-rose-600 animate-pulse" />
+                    <Radio size={12} className="text-rose-600" />
                   ) : (
-                    <Calendar size={10} className="text-amber-700" />
+                    <Calendar size={12} className="text-amber-700" />
                   )}
                   {nextScheduledTest.status === "Live" ? "Live Examination" : "Next Scheduled Test"}
                 </span>
                 {nextScheduledTest.scheduleChipText && (
-                  <span className="text-[11px] font-bold text-amber-900 truncate">
+                  <span className="text-xs font-bold text-amber-900 truncate">
                     {nextScheduledTest.scheduleChipText}
                   </span>
                 )}
               </div>
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <h4 className="text-xs font-bold text-slate-900 truncate">
-                    {nextScheduledTest.title}
+                  <h4 className="text-sm font-bold text-slate-900 line-clamp-2">
+                    {formatTitleCase(nextScheduledTest.title)}
                   </h4>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    {nextScheduledTest.module} • {nextScheduledTest.durationMinutes} min
+                  <p className="text-xs text-slate-600 truncate">
+                    {formatTitleCase(nextScheduledTest.module)} • {nextScheduledTest.durationMinutes} min
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   {nextScheduledTest.scheduleDate && (
                     <button
                       type="button"
                       onClick={() => exportTestToIcs(nextScheduledTest, (msg) => triggerToast(msg))}
-                      className="p-2 min-h-[38px] min-w-[38px] flex items-center justify-center bg-white border border-amber-200 rounded-xl text-amber-700 shadow-2xs active:scale-95 touch-manipulation cursor-pointer"
-                      title="Add to Calendar (.ics)"
-                      aria-label="Add to Calendar"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-white border border-amber-200 rounded-xl text-amber-700 shadow-2xs touch-manipulation cursor-pointer"
+                      title="Add to calendar"
+                      aria-label="Add test to calendar"
                     >
-                      <CalendarDays size={14} />
+                      <CalendarDays size={16} />
                     </button>
                   )}
                   {nextScheduledTest.status === "Live" ? (
                     <button
                       type="button"
                       onClick={() => handleStartTest(nextScheduledTest)}
-                      className="px-3.5 py-1.5 min-h-[38px] bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-2xs active:scale-95 flex items-center gap-1 touch-manipulation cursor-pointer animate-pulse"
+                      className="min-h-[44px] px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-2xs flex items-center gap-1.5 touch-manipulation cursor-pointer"
                     >
-                      <Play size={11} className="fill-white" /> Start
+                      <Play size={12} className="fill-white" /> Start test
                     </button>
                   ) : (
                     <button
                       type="button"
-                      onClick={() => triggerToast(nextScheduledTest.lockReason || `Opens at ${nextScheduledTest.startTime || "scheduled time"}`)}
-                      className="px-2.5 py-1.5 min-h-[38px] bg-white border border-slate-200 text-slate-600 font-semibold text-[11px] rounded-xl shadow-2xs flex items-center gap-1 touch-manipulation cursor-pointer"
+                      onClick={() => triggerToast(nextScheduledTest.lockReason || `Opens at ${formatTime12h(nextScheduledTest.startTime) || "scheduled time"}`)}
+                      className="min-h-[44px] px-3 bg-white border border-slate-200 text-slate-700 font-semibold text-xs rounded-xl shadow-2xs flex items-center gap-1.5 touch-manipulation cursor-pointer"
                     >
-                      <Lock size={11} className="text-slate-400" />
-                      <span>{nextScheduledTest.startTime || "Locked"}</span>
+                      <Lock size={12} className="text-slate-500" />
+                      <span>{formatTime12h(nextScheduledTest.startTime) || "Locked"}</span>
                     </button>
                   )}
                 </div>
@@ -1416,103 +1441,93 @@ export default function TestsClient({
             </div>
           )}
 
-          {/* 3. Top 4 Metric Summary Cards (Compact 4-column row on mobile) */}
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
-            {/* Card 1: Total Tests */}
-            <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 p-2 sm:p-3.5 shadow-2xs flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-1 sm:gap-3">
-              <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
-                <FileText size={14} className="sm:size-[17px] stroke-[1.9]" />
+          {/* Metric Summary Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+            {/* Card 1 */}
+            <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                <FileText size={16} className="stroke-[1.9]" />
               </div>
-              <div className="min-w-0 w-full sm:w-auto">
-                <div className="text-sm sm:text-xl font-bold text-slate-900 leading-none">
+              <div className="min-w-0">
+                <div className="text-lg sm:text-xl font-bold text-slate-900 leading-none">
                   {stats.total}
                 </div>
-                <div className="text-[10px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">
-                  <span className="sm:hidden">Total</span>
-                  <span className="hidden sm:inline">Total Tests</span>
+                <div className="text-xs font-semibold text-slate-700 mt-1 truncate">
+                  {pluralize(stats.total, "Test available", "Tests available")}
                 </div>
-                <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">All modules</div>
               </div>
             </div>
 
-            {/* Card 2: Completed */}
-            <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 p-2 sm:p-3.5 shadow-2xs flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-1 sm:gap-3">
-              <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
-                <CheckCircle2 size={14} className="sm:size-[17px] stroke-[1.9]" />
+            {/* Card 2 */}
+            <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+                <CheckCircle2 size={16} className="stroke-[1.9]" />
               </div>
-              <div className="min-w-0 w-full sm:w-auto">
-                <div className="text-sm sm:text-xl font-bold text-slate-900 leading-none">
+              <div className="min-w-0">
+                <div className="text-lg sm:text-xl font-bold text-slate-900 leading-none">
                   {stats.completed}
                 </div>
-                <div className="text-[10px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">
-                  <span className="sm:hidden">Done</span>
-                  <span className="hidden sm:inline">Completed</span>
+                <div className="text-xs font-semibold text-slate-700 mt-1 truncate">
+                  Tests given
                 </div>
-                <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">{stats.completionRate}% completion</div>
               </div>
             </div>
 
-            {/* Card 3: Pending */}
-            <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 p-2 sm:p-3.5 shadow-2xs flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-1 sm:gap-3">
-              <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
-                <Clock size={14} className="sm:size-[17px] stroke-[1.9]" />
+            {/* Card 3 */}
+            <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+                <Clock size={16} className="stroke-[1.9]" />
               </div>
-              <div className="min-w-0 w-full sm:w-auto">
-                <div className="text-sm sm:text-xl font-bold text-slate-900 leading-none">
+              <div className="min-w-0">
+                <div className="text-lg sm:text-xl font-bold text-slate-900 leading-none">
                   {stats.pending}
                 </div>
-                <div className="text-[10px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">Pending</div>
-                <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">To be taken</div>
+                <div className="text-xs font-semibold text-slate-700 mt-1 truncate">
+                  Tests pending
+                </div>
               </div>
             </div>
 
-            {/* Card 4: Average Score */}
-            <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 p-2 sm:p-3.5 shadow-2xs flex flex-col sm:flex-row items-center sm:items-center text-center sm:text-left gap-1 sm:gap-3">
-              <div className={`w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 border ${
+            {/* Card 4 */}
+            <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 p-3 sm:p-3.5 shadow-2xs flex items-center gap-2.5 sm:gap-3">
+              <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 border ${
                 stats.completed === 0
-                  ? "bg-slate-50 text-slate-500 border-slate-200"
-                  : stats.avgScore >= 60
-                  ? "bg-emerald-50 text-emerald-600 border-emerald-100"
-                  : "bg-rose-50 text-rose-600 border-rose-100"
+                  ? "bg-slate-50 text-slate-600 border-slate-200"
+                  : scoreStatus.iconBoxClass
               }`}>
-                <BarChart3 size={14} className="sm:size-[17px] stroke-[1.9]" />
+                <BarChart3 size={16} className="stroke-[1.9]" />
               </div>
-              <div className="min-w-0 w-full sm:w-auto">
-                <div className="text-sm sm:text-xl font-bold text-slate-900 leading-none">
+              <div className="min-w-0">
+                <div className="text-lg sm:text-xl font-bold text-slate-900 leading-none">
                   {stats.completed === 0 ? "—" : `${stats.avgScore}%`}
                 </div>
-                <div className="text-[10px] sm:text-xs font-semibold text-slate-700 mt-1 truncate">
-                  <span className="sm:hidden">Avg Score</span>
-                  <span className="hidden sm:inline">Average Score</span>
-                </div>
-                <div className="hidden sm:block text-[10px] text-slate-400 mt-0.5 truncate">
-                  {stats.completed > 0 ? `${stats.completed} attempts` : "No attempts"}
+                <div className="text-xs font-semibold text-slate-700 mt-1 truncate">
+                  Average score
                 </div>
               </div>
             </div>
           </div>
 
-          {/* 4. Filter Tabs Bar with Dynamic Real Counts */}
+          {/* Filter Tabs Bar */}
           <div className="flex items-center gap-1 sm:gap-2 border-b border-slate-200/80 pb-1 overflow-x-auto text-xs font-semibold scrollbar-none">
             <button
               type="button"
               onClick={() => setActiveTab("all")}
-              className={`pb-2 px-2.5 sm:px-3 whitespace-nowrap transition-all border-b-2 cursor-pointer min-h-[38px] flex items-center touch-manipulation ${
+              className={`min-h-[44px] px-3 whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center touch-manipulation ${
                 activeTab === "all"
                   ? "border-blue-600 text-blue-600 font-bold"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
+                  : "border-transparent text-slate-600 hover:text-slate-800"
               }`}
             >
-              <span className="sm:hidden">All ({stats.total})</span>
-              <span className="hidden sm:inline">All Tests ({stats.total})</span>
+              All ({stats.total})
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("scheduled")}
-              className={`pb-2 px-2.5 sm:px-3 whitespace-nowrap transition-all border-b-2 cursor-pointer min-h-[38px] flex items-center touch-manipulation ${
+              className={`min-h-[44px] px-3 whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center touch-manipulation ${
                 activeTab === "scheduled"
                   ? "border-amber-600 text-amber-700 font-bold"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
+                  : "border-transparent text-slate-600 hover:text-slate-800"
               }`}
             >
               Scheduled ({stats.scheduledCount})
@@ -1520,22 +1535,21 @@ export default function TestsClient({
             <button
               type="button"
               onClick={() => setActiveTab("pending")}
-              className={`pb-2 px-2.5 sm:px-3 whitespace-nowrap transition-all border-b-2 cursor-pointer min-h-[38px] flex items-center touch-manipulation ${
+              className={`min-h-[44px] px-3 whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center touch-manipulation ${
                 activeTab === "pending" || activeTab === "upcoming"
                   ? "border-blue-600 text-blue-600 font-bold"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
+                  : "border-transparent text-slate-600 hover:text-slate-800"
               }`}
             >
-              <span className="sm:hidden">Pending ({stats.pending})</span>
-              <span className="hidden sm:inline">Pending Tests ({stats.pending})</span>
+              Pending ({stats.pending})
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("completed")}
-              className={`pb-2 px-2.5 sm:px-3 whitespace-nowrap transition-all border-b-2 cursor-pointer min-h-[38px] flex items-center touch-manipulation ${
+              className={`min-h-[44px] px-3 whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center touch-manipulation ${
                 activeTab === "completed"
                   ? "border-blue-600 text-blue-600 font-bold"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
+                  : "border-transparent text-slate-600 hover:text-slate-800"
               }`}
             >
               Completed ({stats.completed})
@@ -1543,141 +1557,108 @@ export default function TestsClient({
             <button
               type="button"
               onClick={() => setActiveTab("practice")}
-              className={`pb-2 px-2.5 sm:px-3 whitespace-nowrap transition-all border-b-2 cursor-pointer min-h-[38px] flex items-center touch-manipulation ${
+              className={`min-h-[44px] px-3 whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center touch-manipulation ${
                 activeTab === "practice"
                   ? "border-blue-600 text-blue-600 font-bold"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
+                  : "border-transparent text-slate-600 hover:text-slate-800"
               }`}
             >
-              <span className="sm:hidden">Practice ({stats.practiceCount})</span>
-              <span className="hidden sm:inline">Practice Quizzes ({stats.practiceCount})</span>
+              Practice ({stats.practiceCount})
             </button>
             {stats.mockCount > 0 && (
               <button
                 type="button"
                 onClick={() => setActiveTab("mock")}
-                className={`pb-2 px-2.5 sm:px-3 whitespace-nowrap transition-all border-b-2 cursor-pointer min-h-[38px] flex items-center touch-manipulation ${
+                className={`min-h-[44px] px-3 whitespace-nowrap transition-colors border-b-2 cursor-pointer flex items-center touch-manipulation ${
                   activeTab === "mock"
                     ? "border-blue-600 text-blue-600 font-bold"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
+                    : "border-transparent text-slate-600 hover:text-slate-800"
                 }`}
               >
-                <span className="sm:hidden">Mocks ({stats.mockCount})</span>
-                <span className="hidden sm:inline">Mock Tests ({stats.mockCount})</span>
+                Mocks ({stats.mockCount})
               </button>
             )}
           </div>
 
           {/* Search and Filters Bar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            {/* Search Input */}
             <div className="relative flex-1 min-w-0">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search tests..."
-                className="w-full pl-8.5 pr-8 py-2 min-h-[38px] text-xs bg-white rounded-xl border border-slate-200/80 focus:outline-none focus:border-blue-500 text-slate-800 placeholder-slate-400 shadow-2xs"
+                placeholder="Search tests, quizzes..."
+                className="w-full pl-10 pr-11 py-2.5 min-h-[44px] text-sm bg-white rounded-xl border border-slate-200/80 focus:outline-none focus:border-blue-500 text-slate-800 placeholder-slate-500 shadow-2xs"
               />
               {searchQuery && (
                 <button 
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer min-h-[28px] min-w-[28px] flex items-center justify-center"
+                  aria-label="Clear search"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
                 >
-                  <X size={13} />
+                  <X size={16} />
                 </button>
               )}
             </div>
 
-            {/* Filter Dropdowns Row */}
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              {/* Dynamic Module Filter */}
+            <div className="flex items-center gap-2">
               {availableModules.length > 0 && (
                 <div className="relative flex-1 sm:flex-initial">
                   <select
                     value={selectedModule}
                     onChange={(e) => setSelectedModule(e.target.value)}
-                    className="w-full sm:w-auto appearance-none bg-white text-xs font-medium text-slate-700 py-2 min-h-[38px] pl-2.5 sm:pl-3 pr-7 rounded-xl border border-slate-200/80 focus:outline-none focus:border-blue-500 shadow-2xs cursor-pointer max-w-full sm:max-w-[140px] truncate"
+                    aria-label="Filter by module"
+                    className="w-full sm:w-auto appearance-none bg-white text-xs font-medium text-slate-700 py-2.5 min-h-[44px] pl-3 pr-8 rounded-xl border border-slate-200/80 focus:outline-none focus:border-blue-500 shadow-2xs cursor-pointer max-w-full sm:max-w-[160px] truncate"
                   >
-                    <option value="all">All Modules</option>
+                    <option value="all">All modules</option>
                     {availableModules.map((m, idx) => (
-                      <option key={idx} value={m}>{m}</option>
+                      <option key={idx} value={m}>{formatTitleCase(m)}</option>
                     ))}
                   </select>
-                  <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                  <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
                 </div>
               )}
 
-              {/* Filter: Sort */}
               <div className="relative flex-1 sm:flex-initial">
                 <select
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value)}
-                  className="w-full sm:w-auto appearance-none bg-white text-xs font-medium text-slate-700 py-2 min-h-[38px] pl-2.5 sm:pl-3 pr-6 sm:pr-7 rounded-xl border border-slate-200/80 focus:outline-none focus:border-blue-500 shadow-2xs cursor-pointer truncate"
+                  aria-label="Sort tests"
+                  className="w-full sm:w-auto appearance-none bg-white text-xs font-medium text-slate-700 py-2.5 min-h-[44px] pl-3 pr-8 rounded-xl border border-slate-200/80 focus:outline-none focus:border-blue-500 shadow-2xs cursor-pointer truncate"
                 >
                   <option value="newest">Newest</option>
-                  <option value="marks">Top Marks</option>
+                  <option value="marks">Top marks</option>
                   <option value="oldest">Name (A-Z)</option>
                 </select>
-                <ChevronDown size={13} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
               </div>
             </div>
           </div>
 
           {/* Test Cards List */}
-          <div className="space-y-2.5 sm:space-y-3">
+          <div className="space-y-3">
             {filteredTests.length === 0 ? (
               activeTab === "scheduled" ? (
-                /* Clean Empty State for Scheduled Tab */
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-8 sm:p-12 text-center shadow-2xs space-y-3">
-                  <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-100 shadow-2xs">
-                    <Calendar size={26} />
-                  </div>
-                  <div className="space-y-1 max-w-sm mx-auto">
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                      No Scheduled Tests
-                    </h3>
-                    <p className="text-xs text-slate-500 leading-relaxed font-normal">
-                      Upcoming tests, online exams, and date-locked evaluations scheduled by your teacher will appear here.
-                    </p>
-                  </div>
-                  <div className="pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("all")}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[38px] bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer touch-manipulation"
-                    >
-                      View All Available Tests
-                    </button>
-                  </div>
-                </div>
+                <EmptyState
+                  icon={<Calendar size={24} className="text-amber-600" />}
+                  title="No scheduled tests"
+                  description="Upcoming tests, online exams, and date-locked evaluations scheduled by your teacher will appear here."
+                  actionLabel="View all tests"
+                  onAction={() => setActiveTab("all")}
+                />
               ) : (
-                /* Clean Empty State */
-                <div className="bg-white rounded-2xl border border-slate-200/80 p-8 sm:p-12 text-center shadow-2xs space-y-3">
-                  <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto border border-indigo-100">
-                    <PenTool size={26} />
-                  </div>
-                  <div className="space-y-1 max-w-sm mx-auto">
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                      {activeTab === "all" ? "No Tests or Quizzes Available" : `No ${activeTab} tests found`}
-                    </h3>
-                    <p className="text-xs text-slate-500 leading-relaxed font-normal">
-                      {searchQuery 
-                        ? "No test matching your search criteria. Try clearing filters."
-                        : "There are currently no assessments scheduled for your batch. Check back soon or continue your course modules."}
-                    </p>
-                  </div>
-                  <div className="pt-2">
-                    <Link
-                      href="/curriculum"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[38px] bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-2xs"
-                    >
-                      Go to Curriculum <ArrowRight size={13} />
-                    </Link>
-                  </div>
-                </div>
+                <EmptyState
+                  icon={<PenTool size={24} className="text-indigo-600" />}
+                  title={activeTab === "all" ? "No tests or quizzes available" : `No ${activeTab} tests found`}
+                  description={searchQuery
+                    ? "No test matching your search criteria. Try clearing your filters."
+                    : "There are currently no assessments scheduled for your batch. Continue your course modules in the meantime."}
+                  actionLabel={searchQuery ? "Clear search" : "Explore curriculum"}
+                  actionHref={searchQuery ? undefined : "/curriculum"}
+                  onAction={searchQuery ? () => { setSearchQuery(""); setSelectedModule("all"); } : undefined}
+                />
               )
             ) : (
               filteredTests.map((test) => {
@@ -1699,41 +1680,40 @@ export default function TestsClient({
 
                 const isCompleted = test.status === "Completed";
                 const { cleanTitle, subtitleMod } = formatCleanTitle(test.title);
-                const displayModule = subtitleMod || test.module;
+                const displayModule = formatTitleCase(subtitleMod || test.module);
 
                 return (
                   <div
                     key={test.id}
-                    className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 p-2.5 sm:p-4 shadow-2xs hover:shadow-xs transition-all space-y-2 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-4"
+                    className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 shadow-2xs hover:shadow-xs transition-shadow space-y-3 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-4"
                   >
                     {/* Top / Left: Icon + Title & Module */}
-                    <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
-                      <div className={`w-8 h-8 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 border ${iconBg}`}>
-                        <IconComp size={15} className="sm:size-[18px] stroke-[1.9]" />
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 border ${iconBg}`}>
+                        <IconComp size={18} className="stroke-[1.9]" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                          <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
-                            {cleanTitle}
+                        <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                          <h3 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">
+                            {formatTitleCase(cleanTitle)}
                           </h3>
-                          {/* Clear Scheduled / Upcoming / Live Status Chip */}
                           {test.status === "Live" ? (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs">
-                              <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-ping shrink-0" />
-                              <span>Live Now</span>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                              <Radio size={10} className="text-rose-600 shrink-0" />
+                              <span>Live now</span>
                             </span>
                           ) : test.scheduleChipText ? (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80 shadow-2xs">
-                              <Calendar size={9} className="text-amber-600 shrink-0" />
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200/80">
+                              <Calendar size={10} className="text-amber-600 shrink-0" />
                               <span>{test.scheduleChipText}</span>
                             </span>
                           ) : test.isScheduled && test.isLocked ? (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200/80 shadow-2xs">
-                              <Calendar size={9} className="text-amber-600 shrink-0" />
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200/80">
+                              <Calendar size={10} className="text-amber-600 shrink-0" />
                               <span>Upcoming</span>
                             </span>
                           ) : (
-                            <span className={`px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-semibold border ${
+                            <span className={`px-2 py-0.5 rounded-md text-xs font-semibold border ${
                               test.type === "Mock Test" 
                                 ? "bg-purple-50 text-purple-700 border-purple-100"
                                 : test.type === "MCQ Practice"
@@ -1744,24 +1724,23 @@ export default function TestsClient({
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-500 font-medium truncate">
-                          <span className="text-slate-600 font-semibold">{displayModule}</span>
-                          <span className="hidden sm:inline text-slate-400"> • {test.description}</span>
+                        <p className="text-xs text-slate-600 font-medium truncate">
+                          <span>{displayModule}</span>
+                          <span className="hidden sm:inline text-slate-500"> • {test.description}</span>
                         </p>
                       </div>
                     </div>
 
                     {/* Bottom on mobile, Right on desktop: Metadata + Action */}
-                    <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100/90 w-full sm:w-auto">
-                      {/* Left side on mobile: Questions & Duration */}
-                      <div className="flex items-center gap-1.5 sm:gap-2.5 text-[10px] sm:text-[11px] text-slate-500 font-medium flex-wrap">
-                        <span className="flex items-center gap-1 bg-slate-50 sm:bg-transparent px-1.5 py-0.5 sm:p-0 rounded">
-                          <FileText size={11} className="text-slate-400" />
-                          <span>{test.questionsCount} Qs</span>
+                    <div className="flex items-center justify-between sm:justify-end gap-2 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-100/90 w-full sm:w-auto">
+                      <div className="flex items-center gap-2 text-xs text-slate-600 font-medium flex-wrap">
+                        <span className="flex items-center gap-1">
+                          <FileText size={12} className="text-slate-500" />
+                          <span>{test.questionsCount} {pluralize(test.questionsCount, "question")}</span>
                         </span>
                         <span className="text-slate-300">•</span>
-                        <span className="flex items-center gap-1 bg-slate-50 sm:bg-transparent px-1.5 py-0.5 sm:p-0 rounded">
-                          <Clock size={11} className="text-slate-400" />
+                        <span className="flex items-center gap-1">
+                          <Clock size={12} className="text-slate-500" />
                           <span>{test.durationMinutes} min</span>
                         </span>
                         {test.dueText && (
@@ -1769,7 +1748,7 @@ export default function TestsClient({
                             <span className="text-slate-300">•</span>
                             <span className={`flex items-center gap-1 ${
                               test.status === "Live"
-                                ? "text-rose-600 font-bold"
+                                ? "text-rose-700 font-bold"
                                 : "text-amber-700 font-semibold"
                             }`}>
                               {test.dueText}
@@ -1777,24 +1756,24 @@ export default function TestsClient({
                           </>
                         )}
                         {isCompleted && test.scoreText && (
-                          <span className="font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded text-[10px] border border-emerald-100">
+                          <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded text-xs border border-emerald-100">
                             {test.scoreText}
                           </span>
                         )}
                       </div>
 
-                      {/* Right side: Action Button */}
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      {/* Action Buttons (>= 44px tap targets) */}
+                      <div className="flex items-center gap-2 shrink-0">
                         {test.isScheduled && !isCompleted && test.scheduleDate && (test.isLocked || test.isLive) && (
                           <button
                             type="button"
                             onClick={() => exportTestToIcs(test, (msg) => triggerToast(msg))}
-                            className="h-8 px-2 border border-amber-200 hover:border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer shadow-2xs"
-                            title="Add to Calendar (.ics)"
-                            aria-label="Add to Calendar"
+                            className="min-h-[44px] min-w-[44px] px-2.5 border border-amber-200 hover:border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer shadow-2xs"
+                            title="Add to calendar"
+                            aria-label="Add test to calendar"
                           >
-                            <CalendarDays size={12} className="text-amber-600" />
-                            <span className="hidden md:inline">Calendar</span>
+                            <CalendarDays size={15} className="text-amber-700" />
+                            <span className="hidden md:inline">Save</span>
                           </button>
                         )}
 
@@ -1802,46 +1781,46 @@ export default function TestsClient({
                           <button
                             type="button"
                             onClick={() => setViewingResult(test)}
-                            className="h-8 px-3 border border-slate-200 hover:border-blue-400 bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all"
+                            className="btn-app-secondary px-3.5 text-xs"
                           >
-                            <BarChart2 size={12} />
-                            <span>Result</span>
+                            <BarChart2 size={14} />
+                            <span>View result</span>
                           </button>
                         ) : test.isLocked ? (
                           <button
                             type="button"
-                            onClick={() => triggerToast(test.lockReason || `🔒 Opens on ${test.scheduleDate || "scheduled date"} at ${test.startTime || "scheduled time"}.`)}
-                            className="h-8 px-2.5 bg-slate-100 hover:bg-slate-200/80 text-slate-600 border border-slate-200/90 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                            onClick={() => triggerToast(test.lockReason || `Opens on ${formatRelativeDate(test.scheduleDate)} at ${formatTime12h(test.startTime) || "scheduled time"}.`)}
+                            className="min-h-[44px] px-3 bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200/90 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                             title={test.lockReason || "Locked until scheduled time"}
                           >
-                            <Lock size={11} className="text-slate-500 shrink-0" />
-                            <span>Opens {test.startTime || "Soon"}</span>
+                            <Lock size={13} className="text-slate-500 shrink-0" />
+                            <span>Opens {formatTime12h(test.startTime) || "soon"}</span>
                           </button>
                         ) : test.questionsCount === 0 ? (
                           <div
-                            className="h-8 px-2.5 bg-slate-100 text-slate-400 border border-slate-200/80 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-not-allowed select-none"
+                            className="min-h-[44px] px-3 bg-slate-100 text-slate-600 border border-slate-200/80 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-not-allowed select-none"
                             title="Questions for this test have not been uploaded yet."
                           >
-                            <HelpCircle size={12} />
+                            <HelpCircle size={13} />
                             <span>Pending</span>
                           </div>
                         ) : test.isLive ? (
                           <button
                             type="button"
                             onClick={() => handleStartTest(test)}
-                            className="h-8 px-3.5 bg-gradient-to-r from-rose-600 to-red-600 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-sm shadow-rose-200/70 animate-pulse cursor-pointer"
+                            className="min-h-[44px] px-4 bg-gradient-to-r from-rose-600 to-red-600 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm shadow-rose-200/70 cursor-pointer"
                           >
-                            <Radio size={11} className="text-white" />
-                            <span>Start</span>
+                            <Radio size={13} className="text-white" />
+                            <span>Start test</span>
                           </button>
                         ) : (
                           <button
                             type="button"
                             onClick={() => handleStartTest(test)}
-                            className="h-8 px-3.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all"
+                            className="btn-app-primary px-4 text-xs"
                           >
-                            <Play size={11} className="fill-white" />
-                            <span>Start Test</span>
+                            <Play size={13} className="fill-white" />
+                            <span>Start test</span>
                           </button>
                         )}
                       </div>
@@ -1854,21 +1833,28 @@ export default function TestsClient({
         </div>
 
         {/* Right Column (4 of 12 cols): Real Performance + Upcoming Test + Recent Activity */}
-        <div className="lg:col-span-4 space-y-3 sm:space-y-4">
-          {/* Card 1: Your Performance (100% Real DB stats) */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-2xs space-y-3.5 sm:space-y-4">
-            <div className="flex items-center gap-2 font-bold text-slate-900 text-xs sm:text-sm">
-              <BarChart3 size={15} className="text-blue-600" />
-              <span>Your Performance</span>
+        <div className="lg:col-span-4 space-y-4">
+          {/* Card 1: Your Performance */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-slate-900 text-sm">
+                <BarChart3 size={16} className="text-blue-600" />
+                <span>Your performance</span>
+              </div>
+              {stats.completed > 0 && (
+                <span className={`px-2 py-0.5 rounded-md text-xs font-bold border ${scoreStatus.badgeClass}`}>
+                  {scoreStatus.label}
+                </span>
+              )}
             </div>
 
             {/* Circular Donut Gauge & Average Score */}
             <div className="flex items-center gap-4 py-1">
-              <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center shrink-0">
-                <svg className="w-14 h-14 sm:w-16 sm:h-16 -rotate-90" viewBox="0 0 36 36">
+              <div className="relative w-16 h-16 flex items-center justify-center shrink-0">
+                <svg className="w-16 h-16 -rotate-90" viewBox="0 0 36 36">
                   <path className="text-slate-100" strokeWidth="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
                   <path 
-                    className="text-emerald-500 transition-all duration-500" 
+                    className={`${stats.completed > 0 ? scoreStatus.textClass : "text-slate-300"} transition-all duration-300`} 
                     strokeDasharray={`${stats.avgScore}, 100`} 
                     strokeWidth="3.5" 
                     strokeLinecap="round" 
@@ -1877,24 +1863,24 @@ export default function TestsClient({
                     d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                   />
                 </svg>
-                <span className="absolute text-xs sm:text-sm font-bold text-slate-900">{stats.avgScore}%</span>
+                <span className="absolute text-sm font-bold text-slate-900">{stats.avgScore}%</span>
               </div>
               <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
-                  Average Score
+                <div className="text-sm font-bold text-slate-900 leading-tight">
+                  Average score
                 </div>
-                <div className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
-                  {stats.completed > 0 ? `Based on ${stats.completed} tests` : "No completed tests"}
+                <div className="text-xs text-slate-600 mt-0.5">
+                  {stats.completed > 0 ? `Based on ${stats.completed} ${pluralize(stats.completed, "test")}` : "No completed tests yet"}
                 </div>
               </div>
             </div>
 
             {/* Performance Stats List */}
-            <div className="space-y-2 sm:space-y-2.5 pt-2 border-t border-slate-100 text-xs">
+            <div className="space-y-2.5 pt-2.5 border-t border-slate-100 text-xs">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-slate-600">
                   <ShieldCheck size={14} className="text-blue-600" />
-                  <span>Highest Score</span>
+                  <span>Highest score</span>
                 </div>
                 <span className="font-bold text-slate-900">
                   {stats.highestScore !== null ? `${stats.highestScore}%` : "—"}
@@ -1904,7 +1890,7 @@ export default function TestsClient({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-slate-600">
                   <Target size={14} className="text-blue-600" />
-                  <span>Lowest Score</span>
+                  <span>Lowest score</span>
                 </div>
                 <span className="font-bold text-slate-900">
                   {stats.lowestScore !== null ? `${stats.lowestScore}%` : "—"}
@@ -1914,20 +1900,20 @@ export default function TestsClient({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-slate-600">
                   <CheckCircle2 size={14} className="text-blue-600" />
-                  <span>Tests Passed (≥50%)</span>
+                  <span>Tests passed (≥50%)</span>
                 </div>
                 <span className="font-bold text-slate-900">
-                  {stats.passedCount} / {stats.total}
+                  {stats.passedCount} / {stats.total} {pluralize(stats.total, "test")}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Card 2: Active or Scheduled Test (Real) */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-2xs space-y-3">
-            <div className="flex items-center gap-2 font-bold text-slate-900 text-xs sm:text-sm">
-              <Calendar size={15} className="text-blue-600" />
-              <span>{upcomingTest?.isLocked ? "Next Upcoming Exam" : "Active Assessment"}</span>
+          {/* Card 2: Active or Scheduled Test */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-3">
+            <div className="flex items-center gap-2 font-bold text-slate-900 text-sm">
+              <Calendar size={16} className="text-blue-600" />
+              <span>{upcomingTest?.isLocked ? "Next upcoming exam" : "Active assessment"}</span>
             </div>
 
             {upcomingTest ? (
@@ -1938,22 +1924,22 @@ export default function TestsClient({
                       <Clock size={15} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-xs font-bold text-slate-900 truncate">
-                        {formatCleanTitle(upcomingTest.title).cleanTitle}
+                      <h4 className="text-sm font-bold text-slate-900 line-clamp-2">
+                        {formatTitleCase(formatCleanTitle(upcomingTest.title).cleanTitle)}
                       </h4>
-                      <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                        {formatCleanTitle(upcomingTest.title).subtitleMod || upcomingTest.module}
+                      <p className="text-xs text-slate-600 mt-0.5 truncate">
+                        {formatTitleCase(formatCleanTitle(upcomingTest.title).subtitleMod || upcomingTest.module)}
                       </p>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5 text-[11px] text-slate-600 pt-1">
+                  <div className="grid grid-cols-2 gap-1.5 text-xs text-slate-600 pt-1">
                     <div className="flex items-center gap-1">
-                      <FileText size={11} className="text-slate-400" />
-                      <span>{upcomingTest.questionsCount} Qs</span>
+                      <FileText size={12} className="text-slate-500" />
+                      <span>{upcomingTest.questionsCount} {pluralize(upcomingTest.questionsCount, "question")}</span>
                     </div>
                     <div className="flex items-center gap-1">
-                      <Clock size={11} className="text-slate-400" />
+                      <Clock size={12} className="text-slate-500" />
                       <span>{upcomingTest.durationMinutes} min</span>
                     </div>
                   </div>
@@ -1961,35 +1947,35 @@ export default function TestsClient({
 
                 {upcomingTest.questionsCount === 0 ? (
                   <div
-                    className="w-full min-h-[42px] bg-slate-100 text-slate-400 border border-slate-200/80 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 cursor-not-allowed select-none"
+                    className="w-full min-h-[44px] bg-slate-100 text-slate-600 border border-slate-200/80 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 cursor-not-allowed select-none"
                     title="Questions for this test have not been uploaded yet."
                   >
                     <HelpCircle size={14} />
-                    <span>Questions Pending</span>
+                    <span>Questions pending</span>
                   </div>
                 ) : (
                   <button
                     type="button"
                     onClick={() => handleStartTest(upcomingTest)}
-                    className="w-full min-h-[42px] bg-blue-600 hover:bg-blue-700 active:scale-98 text-white rounded-xl font-bold text-xs transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+                    className="btn-app-primary w-full text-xs"
                   >
-                    <Play size={14} fill="currentColor" /> Start Test Now
+                    <Play size={14} fill="currentColor" /> Start test now
                   </button>
                 )}
               </div>
             ) : (
-              <div className="py-4 text-center text-xs text-slate-500 font-medium bg-slate-50/70 rounded-xl border border-slate-100">
-                <CheckCircle2 size={20} className="mx-auto mb-1.5 text-emerald-500" />
+              <div className="py-4 text-center text-xs text-slate-600 font-medium bg-slate-50/70 rounded-xl border border-slate-100">
+                <CheckCircle2 size={20} className="mx-auto mb-1.5 text-emerald-600" />
                 All caught up! No pending tests.
               </div>
             )}
           </div>
 
-          {/* Card 3: Recent Activity (Real) */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-5 shadow-2xs space-y-3">
-            <div className="flex items-center gap-2 font-bold text-slate-900 text-xs sm:text-sm">
-              <Clock size={15} className="text-blue-600" />
-              <span>Recent Activity</span>
+          {/* Card 3: Recent Activity */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-3">
+            <div className="flex items-center gap-2 font-bold text-slate-900 text-sm">
+              <Clock size={16} className="text-blue-600" />
+              <span>Recent activity</span>
             </div>
 
             {recentActivities.length > 0 ? (
@@ -1998,15 +1984,15 @@ export default function TestsClient({
                   <div key={act.id} className="flex items-start gap-2.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
                     <div className="flex-1 min-w-0">
-                      <div className="font-semibold text-slate-800 truncate">
-                        {act.title}
+                      <div className="font-semibold text-slate-800 line-clamp-2">
+                        {formatTitleCase(act.title)}
                       </div>
-                      <div className="text-[11px] text-emerald-600 font-medium">
+                      <div className="text-xs text-emerald-700 font-medium">
                         {act.scoreText || `Score: ${act.scoreValue}/${act.totalQuestions}`}
                       </div>
                       {act.completedAt && (
-                        <div className="text-[10px] text-slate-400 mt-0.5">
-                          {new Date(act.completedAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          {formatRelativeDate(act.completedAt)}
                         </div>
                       )}
                     </div>
@@ -2014,7 +2000,7 @@ export default function TestsClient({
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-slate-400 py-3 text-center">
+              <p className="text-xs text-slate-600 py-3 text-center">
                 No recent test attempts yet.
               </p>
             )}
@@ -2022,50 +2008,49 @@ export default function TestsClient({
         </div>
       </div>
 
-      {/* 6. View Result Modal (Responsive bottom sheet on mobile) */}
+      {/* View Result Modal (Responsive bottom sheet on mobile) */}
       {viewingResult && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in duration-200">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 p-4 sm:p-7 max-w-md w-full shadow-xl space-y-3.5 sm:space-y-4 animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
-            {/* Modal Header */}
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in duration-150">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 p-4 sm:p-6 max-w-md w-full shadow-xl space-y-4 max-h-[90vh] overflow-y-auto pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  Completed
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1">
+                  <CheckCircle2 size={12} /> Completed
                 </span>
-                <h3 className="text-base sm:text-lg font-bold text-slate-900 mt-1 truncate">
-                  {viewingResult.title}
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 mt-1.5 line-clamp-2">
+                  {formatTitleCase(viewingResult.title)}
                 </h3>
-                <p className="text-xs text-slate-500 truncate">{viewingResult.module}</p>
+                <p className="text-xs text-slate-600 truncate">{formatTitleCase(viewingResult.module)}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setViewingResult(null)}
-                className="p-1.5 min-h-[32px] min-w-[32px] flex items-center justify-center text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
-                aria-label="Close"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                aria-label="Close result modal"
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Score & Gauge Display */}
-            <div className="bg-emerald-50/70 border border-emerald-100 rounded-2xl p-3 sm:p-4 flex items-center justify-around">
+            <div className="bg-emerald-50/70 border border-emerald-100 rounded-2xl p-3.5 sm:p-4 flex items-center justify-around">
               <div className="text-center">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Score</span>
+                <span className="text-xs font-bold text-slate-600 block">Score</span>
                 <span className="text-xl sm:text-2xl font-black text-slate-900">
                   {viewingResult.scoreValue ?? 0} / {viewingResult.totalQuestions}
                 </span>
               </div>
               <div className="h-10 w-[1px] bg-emerald-200/60" />
               <div className="text-center">
-                <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">Percentage</span>
+                <span className="text-xs font-bold text-emerald-700 block">Percentage</span>
                 <span className="text-xl sm:text-2xl font-black text-emerald-700">
                   {viewingResult.totalQuestions > 0 ? Math.round(((viewingResult.scoreValue || 0) / viewingResult.totalQuestions) * 100) : 0}%
                 </span>
               </div>
               <div className="h-10 w-[1px] bg-emerald-200/60" />
               <div className="text-center">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Status</span>
-                <span className="text-xs sm:text-sm font-bold text-emerald-600 flex items-center justify-center gap-1 mt-1">
+                <span className="text-xs font-bold text-slate-600 block">Status</span>
+                <span className="text-xs sm:text-sm font-bold text-emerald-700 flex items-center justify-center gap-1 mt-1">
                   <Check size={14} /> Passed
                 </span>
               </div>
@@ -2074,19 +2059,16 @@ export default function TestsClient({
             {/* Performance Details List */}
             <div className="space-y-2 text-xs border-t border-slate-100 pt-3 text-slate-600">
               <div className="flex justify-between py-1">
-                <span className="text-slate-500">Total Questions</span>
-                <span className="font-semibold text-slate-900">{viewingResult.totalQuestions} Questions</span>
+                <span className="text-slate-600">Total questions</span>
+                <span className="font-semibold text-slate-900">{viewingResult.totalQuestions} {pluralize(viewingResult.totalQuestions, "question")}</span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-slate-500">Duration</span>
-                <span className="font-semibold text-slate-900">{viewingResult.durationMinutes} Minutes</span>
+                <span className="text-slate-600">Duration</span>
+                <span className="font-semibold text-slate-900">{viewingResult.durationMinutes} {pluralize(viewingResult.durationMinutes, "minute")}</span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-slate-500">Evaluation Mode</span>
-                <span className="font-semibold text-blue-600">
-                  <span className="hidden sm:inline">Instant Automated Scoring</span>
-                  <span className="sm:hidden">Automated</span>
-                </span>
+                <span className="text-slate-600">Evaluation mode</span>
+                <span className="font-semibold text-blue-600">Automated scoring</span>
               </div>
             </div>
 
@@ -2098,25 +2080,25 @@ export default function TestsClient({
                   setViewingResult(null);
                   handleStartTest(viewingResult);
                 }}
-                className="flex-1 min-h-[44px] py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                className="btn-app-secondary flex-1 text-xs"
               >
-                <RotateCcw size={14} /> Retake Test
+                <RotateCcw size={14} /> Retake test
               </button>
               <button
                 type="button"
                 onClick={() => setViewingResult(null)}
-                className="flex-1 min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
+                className="btn-app-primary flex-1 text-xs"
               >
-                Close
+                Close result
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* 7. Toast Notification */}
+      {/* Toast Notification (above bottom nav on mobile) */}
       {toastMessage && (
-        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 bg-slate-900/95 text-white px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 border border-slate-800">
+        <div className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-50 bg-slate-900/95 text-white px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold flex items-center justify-between gap-3 animate-in fade-in duration-150 border border-slate-800">
           <div className="flex items-center gap-2 min-w-0">
             <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
             <span className="truncate">{toastMessage}</span>
@@ -2124,10 +2106,10 @@ export default function TestsClient({
           <button
             type="button"
             onClick={() => setToastMessage(null)}
-            className="p-1 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white shrink-0 cursor-pointer"
-            aria-label="Dismiss Notification"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-800 rounded-xl text-slate-300 hover:text-white shrink-0 cursor-pointer"
+            aria-label="Dismiss notification"
           >
-            <X size={14} />
+            <X size={15} />
           </button>
         </div>
       )}

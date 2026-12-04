@@ -203,12 +203,12 @@ export default async function DashboardPage() {
     completedAssignments = assignmentLessons.filter(l => completedLessonIds.has(l.id));
     completedProjects = projectLessons.filter(l => completedLessonIds.has(l.id));
 
-    // Dynamic, verified progress calculation for active course
-    const activeCourseLessonList = classLessons.length > 0 ? classLessons : mainCourseLessons;
-    const activeCompletedList = classLessons.length > 0 ? completedClasses : mainCourseLessons.filter(l => completedLessonIds.has(l.id));
+    // Single progress formula used everywhere: Math.round((completedLessons / totalLessons) * 100)
+    const overallCompleted = enrolledCourses.reduce((sum: number, c: any) => sum + (c.completedLessons || 0), 0);
+    const overallTotal = enrolledCourses.reduce((sum: number, c: any) => sum + (c.totalLessons || 0), 0);
 
-    completedCount = activeCompletedList.length;
-    totalLessonsCount = activeCourseLessonList.length;
+    completedCount = overallTotal > 0 ? overallCompleted : mainCourseLessons.filter(l => completedLessonIds.has(l.id)).length;
+    totalLessonsCount = overallTotal > 0 ? overallTotal : mainCourseLessons.length;
     progressPercentage = totalLessonsCount > 0
       ? Math.round((completedCount / totalLessonsCount) * 100)
       : 0;

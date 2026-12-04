@@ -32,6 +32,7 @@ import {
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { SyncStatus } from "@/components/SyncStatus";
 import { GlobalSearch } from "@/components/GlobalSearch";
+import { ThemeToggle, applyThemePreference, ThemePreference } from "@/components/ui/ThemeToggle";
 import { getOfflineData, saveOfflineData, OFFLINE_KEYS, handleStudentLogout } from "@/lib/offline-store";
 
 const sidebarLinks = [
@@ -57,22 +58,41 @@ const NavLink = memo(({
   onToggleSubmenu
 }: any) => (
   <div
-    className={`flex items-center justify-between px-3 py-2.5 rounded-xl transition-all duration-200 group ${isActive
-        ? "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 font-bold shadow-2xs"
-        : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100"
-      }`}
+    className={`flex items-center justify-between px-3 min-h-[44px] py-2 rounded-xl transition-colors duration-150 group border-l-[3px] ${
+      isActive
+        ? "font-bold border-[var(--primary)]"
+        : "border-transparent hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+    }`}
+    style={
+      isActive
+        ? {
+            backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)",
+            color: "var(--text)",
+          }
+        : {
+            color: "var(--text-muted)",
+          }
+    }
   >
     <Link
       href={href}
       prefetch={true}
       onClick={onClick}
-      className="flex items-center gap-3 flex-1 min-w-0"
+      aria-current={isActive ? "page" : undefined}
+      className="flex items-center gap-3 flex-1 min-w-0 min-h-[40px]"
     >
-      <Icon size={18} className={isActive ? "text-blue-600" : "text-slate-400 group-hover:text-slate-600"} />
+      <Icon
+        size={18}
+        className="shrink-0 transition-colors"
+        style={{ color: isActive ? "var(--primary)" : "currentColor" }}
+      />
       <span className="text-sm truncate">{name}</span>
     </Link>
     {name === "Notifications" && unreadCount > 0 && (
-      <span className="bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0">
+      <span
+        className="text-white text-xs font-bold px-1.5 py-0.5 rounded-full shrink-0"
+        style={{ backgroundColor: "var(--danger)" }}
+      >
         {unreadCount}
       </span>
     )}
@@ -86,10 +106,10 @@ const NavLink = memo(({
         }}
         title={isSubmenuOpen ? "Close list" : "Open Series and Syllabus"}
         aria-label={isSubmenuOpen ? "Close list" : "Open Series and Syllabus"}
-        className={`p-1 -mr-1 rounded-lg transition-transform duration-200 hover:bg-indigo-100/70 shrink-0 cursor-pointer ${isActive
-            ? "text-indigo-600 hover:text-indigo-800"
-            : "text-slate-400 hover:text-slate-700"
-          } ${isSubmenuOpen ? "rotate-45" : ""}`}
+        className={`min-w-[36px] min-h-[36px] flex items-center justify-center -mr-1 rounded-lg transition-transform duration-150 shrink-0 cursor-pointer ${
+          isSubmenuOpen ? "rotate-45" : ""
+        }`}
+        style={{ color: isActive ? "var(--primary)" : "var(--text-muted)" }}
       >
         <Plus size={16} className="stroke-[2.5]" />
       </button>
@@ -107,29 +127,29 @@ function ClassesSubmenuContent({ onSubLinkClick }: { onSubLinkClick?: () => void
   const isSyllabusActive = isOnCurriculum && currentTab === "syllabus";
 
   return (
-    <div className="pl-4 pr-1 py-1 space-y-1 border-l-2 border-indigo-100 ml-4 my-1 animate-in fade-in slide-in-from-top-1 duration-150">
+    <div className="pl-4 pr-1 py-1 space-y-1 border-l-2 border-[var(--border)] ml-4 my-1 animate-in fade-in slide-in-from-top-1 duration-150">
       <Link
         href="/curriculum?tab=series"
         prefetch={true}
         onClick={onSubLinkClick}
-        className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all group ${isSeriesActive
-            ? "bg-indigo-50 text-indigo-700 font-bold shadow-2xs"
-            : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+        className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors group ${isSeriesActive
+            ? "bg-blue-500/15 text-blue-600 dark:text-[#60A5FA] font-bold"
+            : "text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
           }`}
       >
-        <ListOrdered size={14} className={isSeriesActive ? "text-indigo-600" : "text-slate-400 group-hover:text-slate-600"} />
+        <ListOrdered size={14} className={isSeriesActive ? "text-blue-600 dark:text-[#60A5FA]" : "text-[var(--text-muted)] group-hover:text-[var(--text)]"} />
         <span className="flex-1">Series</span>
       </Link>
       <Link
         href="/curriculum?tab=syllabus"
         prefetch={true}
         onClick={onSubLinkClick}
-        className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all group ${isSyllabusActive
-            ? "bg-indigo-50 text-indigo-700 font-bold shadow-2xs"
-            : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+        className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors group ${isSyllabusActive
+            ? "bg-blue-500/15 text-blue-600 dark:text-[#60A5FA] font-bold"
+            : "text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
           }`}
       >
-        <LayoutList size={14} className={isSyllabusActive ? "text-indigo-600" : "text-slate-400 group-hover:text-slate-600"} />
+        <LayoutList size={14} className={isSyllabusActive ? "text-blue-600 dark:text-[#60A5FA]" : "text-[var(--text-muted)] group-hover:text-[var(--text)]"} />
         <span className="flex-1">Syllabus</span>
       </Link>
     </div>
@@ -146,14 +166,21 @@ const MobileBottomLink = memo(({ href, icon: Icon, name, isActive }: any) => (
   <Link
     href={href}
     prefetch={true}
-    className={`flex flex-col items-center justify-center gap-1 py-1 px-1.5 min-w-[56px] rounded-xl transition-all active:scale-95 ${
-      isActive 
-        ? 'text-blue-600 dark:text-blue-400 font-bold bg-blue-50/70 dark:bg-blue-900/30' 
-        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+    aria-current={isActive ? "page" : undefined}
+    className={`relative flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 min-h-[48px] rounded-xl transition-colors duration-150 touch-manipulation ${
+      isActive
+        ? "text-blue-600 dark:text-[#60A5FA] font-semibold"
+        : "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] font-medium"
     }`}
   >
-    <Icon size={18} className={isActive ? 'text-blue-600' : 'text-slate-400'} />
-    <span className="text-[10px] tracking-tight">{name}</span>
+    <span
+      className={`flex items-center justify-center w-11 h-7 rounded-full transition-colors duration-150 ${
+        isActive ? "bg-blue-500/18 dark:bg-blue-400/16" : ""
+      }`}
+    >
+      <Icon size={18} strokeWidth={isActive ? 2.25 : 1.85} />
+    </span>
+    <span className="text-xs leading-none tracking-tight truncate max-w-full">{name}</span>
   </Link>
 ));
 
@@ -165,6 +192,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [unreadCount, setUnreadCount] = useState(0);
   const [student, setStudent] = useState<any>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const supabase = createClient();
   const { permission, requestPermission } = usePushNotifications(student?.id);
 
@@ -177,31 +205,40 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     (student?.enrollments_count !== undefined && student?.enrollments_count === 0)
   );
 
-  // Sync and apply theme preference
+  // Sync and apply theme preference (Light / Dark / System, default = System)
   useEffect(() => {
     const applySavedTheme = () => {
       if (typeof window === "undefined") return;
-      const savedTheme = localStorage.getItem("vision_pref_theme");
-      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      if (savedTheme === "Dark" || (savedTheme === "System" && prefersDark) || (!savedTheme && prefersDark)) {
-        document.documentElement.classList.add("dark");
-        document.documentElement.style.colorScheme = "dark";
-      } else {
-        document.documentElement.classList.remove("dark");
-        document.documentElement.style.colorScheme = "light";
-      }
+      const saved = (localStorage.getItem("vision_pref_theme") as ThemePreference | null) || "System";
+      const validPref: ThemePreference =
+        saved === "Light" || saved === "Dark" || saved === "System" ? saved : "System";
+      applyThemePreference(validPref);
     };
 
     applySavedTheme();
 
-    const handleThemeEvent = () => applySavedTheme();
-    window.addEventListener("vision_theme_change", handleThemeEvent);
-    window.addEventListener("storage", handleThemeEvent);
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    window.addEventListener("vision_theme_change", applySavedTheme);
+    window.addEventListener("storage", applySavedTheme);
+    mediaQuery.addEventListener("change", applySavedTheme);
     return () => {
-      window.removeEventListener("vision_theme_change", handleThemeEvent);
-      window.removeEventListener("storage", handleThemeEvent);
+      window.removeEventListener("vision_theme_change", applySavedTheme);
+      window.removeEventListener("storage", applySavedTheme);
+      mediaQuery.removeEventListener("change", applySavedTheme);
     };
   }, []);
+
+  // Close logout modal on Escape
+  useEffect(() => {
+    if (!isLogoutConfirmOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isLoggingOut) {
+        setIsLogoutConfirmOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isLogoutConfirmOpen, isLoggingOut]);
 
   const displayedLinks = isUnadmitted
     ? [
@@ -221,8 +258,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [isUnadmitted, pathname, router]);
 
-  const onLogoutClick = async (e: React.MouseEvent | React.FormEvent) => {
+  const requestLogoutConfirm = (e: React.MouseEvent | React.FormEvent) => {
     e.preventDefault();
+    if (isLoggingOut) return;
+    setIsLogoutConfirmOpen(true);
+  };
+
+  const confirmLogout = async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
     await handleStudentLogout();
@@ -484,12 +526,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [student?.id]);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 flex transition-colors duration-200">
+    <div
+      className="min-h-screen flex transition-colors duration-150"
+      style={{ backgroundColor: "var(--bg)", color: "var(--text)" }}
+    >
       {/* Sidebar - Desktop */}
-      <aside className="hidden lg:flex w-64 bg-white dark:bg-[#0f172a] border-r border-slate-100 dark:border-slate-800 flex-col sticky top-0 h-screen transition-colors duration-200">
+      <aside
+        className="hidden lg:flex w-64 border-r flex-col sticky top-0 h-screen transition-colors duration-150"
+        style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
+      >
         <div className="p-6">
-          <Link href="/dashboard" className="flex items-center gap-2">
-            <div className="w-9 h-9 relative flex items-center justify-center">
+          <Link href="/dashboard" className="flex items-center gap-2.5 rounded-xl">
+            <div className="w-9 h-9 relative flex items-center justify-center shrink-0">
               <Image
                 src="https://res.cloudinary.com/ddiooxxks/image/upload/f_auto,q_auto/logo_unnut8.png"
                 alt="Vision IT Logo"
@@ -500,13 +548,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               />
             </div>
             <div className="flex flex-col">
-              <span className="text-lg font-black text-slate-900 tracking-tight leading-none">Vision Learn</span>
-              <span className="text-[10px] font-extrabold text-slate-400 mt-0.5">v{packageJson.version}</span>
+              <span className="text-lg font-bold tracking-tight leading-none" style={{ color: "var(--text)" }}>Vision Learn</span>
+              <span className="text-xs font-medium mt-0.5" style={{ color: "var(--text-muted)" }}>v{packageJson.version}</span>
             </div>
           </Link>
         </div>
 
-        <nav className="flex-1 px-3 py-2 space-y-1">
+        <nav className="flex-1 px-3 py-2 space-y-1" aria-label="Main navigation">
           {displayedLinks.map((link) => {
             const isClasses = link.name === "My Classes";
             return (
@@ -528,15 +576,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           })}
         </nav>
 
-        <div className="p-3 border-t border-slate-50">
-          <form action="/api/logout" method="POST" onSubmit={onLogoutClick}>
+        <div className="p-3 border-t" style={{ borderColor: "var(--border)" }}>
+          <form action="/api/logout" method="POST" onSubmit={requestLogoutConfirm}>
             <button
               type="submit"
               disabled={isLoggingOut}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-500 hover:bg-red-50 transition-all font-bold group text-sm disabled:opacity-50"
+              className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors font-semibold text-sm disabled:opacity-50 cursor-pointer hover:bg-rose-500/10"
+              style={{ color: "var(--danger)" }}
             >
-              <LogOut size={18} className="text-red-400 group-hover:text-red-500" />
-              {isLoggingOut ? "Logging out..." : "Logout"}
+              <LogOut size={18} />
+              <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
             </button>
           </form>
         </div>
@@ -545,40 +594,44 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Mobile Sidebar Overlay */}
       {isMobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 lg:hidden"
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 lg:hidden"
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}
 
       {/* Sidebar - Mobile */}
-      <aside className={`fixed inset-y-0 left-0 w-72 bg-white dark:bg-[#0f172a] border-r border-slate-100 dark:border-slate-800 z-50 transform transition-transform duration-300 lg:hidden flex flex-col ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
-        }`}>
-        <div className="p-8 flex justify-between items-center shrink-0">
+      <aside
+        className={`fixed inset-y-0 left-0 w-72 border-r z-50 transform transition-transform duration-200 lg:hidden flex flex-col ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"}`}
+        style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
+      >
+        <div className="p-6 flex justify-between items-center shrink-0">
           <Link href="/dashboard" className="flex items-center gap-3">
-            <div className="w-12 h-12 relative flex items-center justify-center">
+            <div className="w-10 h-10 relative flex items-center justify-center shrink-0">
               <Image
                 src="https://res.cloudinary.com/ddiooxxks/image/upload/f_auto,q_auto/logo_unnut8.png"
                 alt="Vision IT Logo"
-                width={44}
-                height={44}
+                width={40}
+                height={40}
                 className="object-contain"
                 priority
               />
             </div>
             <div className="flex flex-col">
-              <span className="text-xl font-black text-slate-900 leading-none">Vision Learn</span>
-              <span className="text-[10px] font-extrabold text-slate-400 mt-1">v{packageJson.version}</span>
+              <span className="text-lg font-bold leading-none" style={{ color: "var(--text)" }}>Vision Learn</span>
+              <span className="text-xs font-medium mt-1" style={{ color: "var(--text-muted)" }}>v{packageJson.version}</span>
             </div>
           </Link>
           <button
+            type="button"
             onClick={() => setIsMobileMenuOpen(false)}
             aria-label="Close mobile menu"
-            className="p-2 text-slate-400 hover:text-slate-900"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl transition-colors cursor-pointer"
+            style={{ color: "var(--text-muted)" }}
           >
-            <X size={24} />
+            <X size={22} />
           </button>
         </div>
-        <nav className="px-4 space-y-2 flex-1 overflow-y-auto custom-scrollbar pb-4">
+        <nav className="px-4 space-y-1.5 flex-1 overflow-y-auto custom-scrollbar pb-4" aria-label="Mobile drawer navigation">
           {displayedLinks.map((link) => {
             const isClasses = link.name === "My Classes";
             return (
@@ -602,15 +655,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             );
           })}
         </nav>
-        <div className="p-4 border-t border-slate-50 shrink-0">
-          <form action="/api/logout" method="POST" onSubmit={onLogoutClick}>
+        <div className="p-4 border-t shrink-0" style={{ borderColor: "var(--border)" }}>
+          <form action="/api/logout" method="POST" onSubmit={requestLogoutConfirm}>
             <button
               type="submit"
               disabled={isLoggingOut}
-              className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl text-red-500 hover:bg-red-50 transition-all font-bold group text-base disabled:opacity-50"
+              className="w-full min-h-[44px] flex items-center gap-3 px-4 py-3 rounded-xl transition-colors font-semibold text-sm disabled:opacity-50 cursor-pointer hover:bg-rose-500/10"
+              style={{ color: "var(--danger)" }}
             >
-              <LogOut size={20} className="text-red-400 group-hover:text-red-500" />
-              {isLoggingOut ? "Logging out..." : "Logout"}
+              <LogOut size={18} />
+              <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
             </button>
           </form>
         </div>
@@ -618,64 +672,95 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Navbar - Compact height */}
-        <header className="h-13 bg-white dark:bg-[#0f172a] border-b border-slate-100 dark:border-slate-800 flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-30 transition-colors duration-200">
+        {/* Top Navbar - Safe area aware with 44px tap targets */}
+        <header
+          className="safe-top-bar min-h-[60px] border-b flex items-center justify-between px-3 sm:px-6 lg:px-8 sticky top-0 z-30 transition-colors duration-150 gap-2"
+          style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
+        >
           <button
+            type="button"
             onClick={() => setIsMobileMenuOpen(true)}
             aria-label="Open mobile menu"
-            className="p-1.5 -ml-1 text-slate-400 hover:text-slate-900 lg:hidden"
+            className="min-w-[44px] min-h-[44px] -ml-1 flex items-center justify-center rounded-xl lg:hidden cursor-pointer touch-manipulation"
+            style={{ color: "var(--text-muted)" }}
           >
-            <Menu size={18} />
+            <Menu size={20} />
           </button>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <GlobalSearch />
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <ThemeToggle />
+
             <Link
               href="/notifications"
-              aria-label={`View notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
-              className="p-1.5 text-slate-400 hover:text-slate-900 relative"
+              aria-label={`View notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl relative touch-manipulation hover:bg-[var(--surface-2)] transition-colors"
+              style={{ color: "var(--text-muted)" }}
             >
-              <Bell size={17} />
+              <Bell size={18} />
               {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-rose-500 rounded-full border-2 border-white" />
+                <span
+                  className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full border"
+                  style={{ backgroundColor: "var(--danger)", borderColor: "var(--surface)" }}
+                />
               )}
             </Link>
 
-            <div className="h-5 w-[1px] bg-slate-100 mx-0.5" />
+            <div className="h-5 w-[1px] mx-0.5 hidden sm:block" style={{ backgroundColor: "var(--border)" }} />
 
-            <div className="flex items-center gap-2">
-              <Link href="/settings" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-                <div className="text-right hidden sm:block">
-                  <p className="text-xs font-bold text-slate-900 leading-tight">{student?.name || "Loading..."}</p>
-                  <p className="text-[10px] text-slate-400 font-medium leading-none">Student</p>
-                </div>
-                <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs uppercase overflow-hidden shadow-2xs">
-                  {student?.photo_url ? (
-                    <img src={student.photo_url} alt="Profile" className="w-full h-full object-cover" />
-                  ) : student?.name ? (
-                    student.name.substring(0, 2)
-                  ) : (
-                    <User size={15} className="text-white" />
-                  )}
-                </div>
-              </Link>
-            </div>
+            <Link
+              href="/settings"
+              aria-label="Open student profile and settings"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-2 rounded-xl hover:opacity-90 transition-opacity touch-manipulation"
+            >
+              <div className="text-right hidden sm:block">
+                <p className="text-xs font-bold leading-tight" style={{ color: "var(--text)" }}>{student?.name || "Loading..."}</p>
+                <p className="text-xs font-medium leading-none" style={{ color: "var(--text-muted)" }}>Student</p>
+              </div>
+              <div
+                className="w-9 h-9 rounded-full text-white flex items-center justify-center font-bold text-xs uppercase overflow-hidden"
+                style={{ backgroundColor: "var(--primary)" }}
+              >
+                {student?.photo_url ? (
+                  <img
+                    src={student.photo_url}
+                    alt={student?.name || "Student avatar"}
+                    width={36}
+                    height={36}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover"
+                  />
+                ) : student?.name ? (
+                  student.name.substring(0, 2)
+                ) : (
+                  <User size={16} className="text-white" />
+                )}
+              </div>
+            </Link>
           </div>
         </header>
 
         {/* Global Offline / Sync Status Pill */}
         <SyncStatus />
 
-        <main className="p-3 sm:p-3.5 lg:p-4 max-w-7xl pb-24 lg:pb-6 overflow-x-hidden min-w-0 flex-1">
+        <main className="mobile-main-scroll w-full max-w-7xl mx-auto overflow-x-hidden min-w-0 flex-1">
           {children}
         </main>
 
         {/* Mobile Bottom Navigation */}
         {!isMobileMenuOpen && (
-          <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-50 flex items-center justify-around shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.06)] animate-in slide-in-from-bottom duration-300">
+          <nav
+            aria-label="Primary mobile navigation"
+            className="lg:hidden fixed bottom-0 left-0 right-0 backdrop-blur-md border-t px-1.5 py-1 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-50 flex items-stretch gap-0.5"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--surface) 94%, transparent)",
+              borderColor: "var(--border)",
+            }}
+          >
             {isUnadmitted ? (
               <>
                 <MobileBottomLink href="/dashboard" icon={LayoutDashboard} name="Home" isActive={pathname === '/dashboard'} />
@@ -685,7 +770,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             ) : (
               <>
                 <MobileBottomLink href="/dashboard" icon={LayoutDashboard} name="Home" isActive={pathname === '/dashboard'} />
-                <MobileBottomLink href="/courses" icon={BookOpen} name="Courses" isActive={pathname === '/courses'} />
+                <MobileBottomLink href="/courses" icon={BookOpen} name="Courses" isActive={pathname === '/courses' || pathname.startsWith('/curriculum')} />
                 <MobileBottomLink href="/calendar" icon={Calendar} name="Calendar" isActive={pathname === '/calendar'} />
                 <MobileBottomLink href="/attendance" icon={CheckCircle2} name="Attendance" isActive={pathname === '/attendance'} />
                 <MobileBottomLink href="/tests" icon={FileText} name="Tests" isActive={pathname === '/tests'} />
@@ -694,6 +779,57 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </nav>
         )}
       </div>
+
+      {/* Logout Confirmation Dialog */}
+      {isLogoutConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logout-confirm-title"
+          onClick={() => {
+            if (!isLoggingOut) setIsLogoutConfirmOpen(false);
+          }}
+        >
+          <div
+            className="w-full max-w-sm rounded-[14px] p-6 space-y-4 border"
+            style={{
+              backgroundColor: "var(--surface)",
+              borderColor: "var(--border)",
+              color: "var(--text)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1.5">
+              <h2 id="logout-confirm-title" className="text-base font-bold" style={{ color: "var(--text)" }}>
+                Log out of Vision Learn?
+              </h2>
+              <p className="text-sm leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                You will need to sign in again with your student credentials to sync new updates.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-3 pt-1">
+              <button
+                type="button"
+                disabled={isLoggingOut}
+                onClick={() => setIsLogoutConfirmOpen(false)}
+                className="btn-app-secondary px-4 text-sm cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isLoggingOut}
+                onClick={confirmLogout}
+                className="min-h-[44px] px-4 rounded-xl text-sm font-semibold text-white transition-opacity cursor-pointer disabled:opacity-60"
+                style={{ backgroundColor: "var(--danger)" }}
+              >
+                {isLoggingOut ? "Logging out..." : "Log out"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

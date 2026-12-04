@@ -8,6 +8,12 @@ export function InstallButton() {
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem("vision_install_dismissed") === "1") {
+        return;
+      }
+    } catch {}
+
     const handleBeforeInstallPrompt = (e: Event) => {
       // Prevent the mini-infobar from appearing on mobile
       e.preventDefault();
@@ -47,31 +53,39 @@ export function InstallButton() {
   if (!isVisible) return null;
 
   return (
-    <div className="fixed bottom-20 left-4 right-4 z-[100] md:bottom-8 md:left-auto md:right-8 md:w-80">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in slide-in-from-bottom-8 duration-500">
-        <div className="p-4 flex items-start gap-4">
-          <div className="bg-indigo-600 p-2.5 rounded-xl flex-shrink-0">
+    <div className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-4 right-4 z-[90] md:bottom-8 md:left-auto md:right-8 md:w-80">
+      <div className="bg-[var(--surface)] rounded-[14px] shadow-xl border border-[var(--border)] overflow-hidden animate-in fade-in duration-150">
+        <div className="p-4 flex items-start gap-3">
+          <div className="bg-[var(--primary)] p-2.5 rounded-xl flex-shrink-0">
             <Download className="w-5 h-5 text-white" />
           </div>
           <div className="flex-1 min-w-0">
-            <h3 className="text-sm font-bold text-slate-900">Install Vision Learn</h3>
-            <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
+            <h3 className="text-sm font-bold text-[var(--text)]">Install Vision Learn</h3>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5 line-clamp-2">
               Add to home screen for fast offline access.
             </p>
           </div>
           <button 
-            onClick={() => setIsVisible(false)}
-            className="p-1 hover:bg-slate-100 rounded-lg transition-colors text-slate-400"
+            type="button"
+            onClick={() => {
+              try {
+                window.sessionStorage.setItem("vision_install_dismissed", "1");
+              } catch {}
+              setIsVisible(false);
+            }}
+            aria-label="Dismiss install banner"
+            className="min-w-[44px] min-h-[44px] -mt-2 -mr-2 flex items-center justify-center hover:bg-[var(--surface-2)] rounded-xl transition-colors text-[var(--text-muted)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
         <div className="px-4 pb-4">
           <button
+            type="button"
             onClick={handleInstallClick}
-            className="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2.5 px-4 rounded-xl transition-all active:scale-95 shadow-lg shadow-indigo-100"
+            className="btn-app-primary w-full cursor-pointer"
           >
-            Install Now
+            Install app
           </button>
         </div>
       </div>

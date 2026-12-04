@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { safeCopyToClipboard, safeClearClipboard } from "@/lib/utils";
 import { enhanceCodeBlocks, renderHighlightedHtml } from "@/lib/codeHighlighter";
 import { calculateReadingStats } from "@/lib/readingTime";
+import { InlineFeedback, ProgressBar } from "@/components/ui/MobilePrimitives";
 
 interface MCQQuestion {
   id: string;
@@ -169,6 +170,7 @@ export default function LessonViewer({
   const [loadingSubmission, setLoadingSubmission] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [subUrl, setSubUrl] = useState("");
+  const [feedback, setFeedback] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
 
   useEffect(() => {
     setSelectedAnswers({});
@@ -374,6 +376,7 @@ export default function LessonViewer({
       if (!isCompleted) {
         toggleCompletion(lesson.id, false);
       }
+      setFeedback({ message: "Solution submitted successfully!", type: "success" });
     } catch (err) {
       console.warn("Network slow or offline, saving solution locally:", err);
       setSubmission(localSub);
@@ -383,6 +386,7 @@ export default function LessonViewer({
       if (!isCompleted) {
         toggleCompletion(lesson.id, false);
       }
+      setFeedback({ message: "Saved locally (offline mode). Will sync when connected.", type: "info" });
     } finally {
       setSubmitting(false);
     }
@@ -423,6 +427,7 @@ export default function LessonViewer({
       if (!isCompleted) {
         toggleCompletion(lesson.id, false);
       }
+      setFeedback({ message: "Quiz score submitted successfully!", type: "success" });
     } catch (err) {
       console.warn("Network slow or offline, saving quiz score locally:", err);
       setSubmission(localFallback);
@@ -432,6 +437,7 @@ export default function LessonViewer({
       if (!isCompleted) {
         toggleCompletion(lesson.id, false);
       }
+      setFeedback({ message: "Quiz score saved locally (offline mode).", type: "info" });
     } finally {
       setSubmitting(false);
     }
@@ -524,29 +530,29 @@ export default function LessonViewer({
           style={{ width: `${scrollProgress}%` }}
         />
 
-        <div className={`px-3.5 py-2.5 sm:px-6 sm:py-3.5 flex items-center justify-between bg-white border-b border-slate-100 shrink-0 ${isFullScreen ? 'rounded-none' : 'rounded-none sm:rounded-t-2xl sm:rounded-t-[2.5rem]'}`}>
+        <div className={`safe-top-bar px-4 py-3 sm:px-6 sm:py-3.5 flex items-center justify-between bg-white border-b border-slate-100 shrink-0 ${isFullScreen ? 'rounded-none' : 'rounded-none sm:rounded-t-2xl sm:rounded-t-[2.5rem]'}`}>
           <div className="flex flex-col min-w-0 pr-2">
-            <h3 className="text-sm sm:text-lg font-black text-slate-900 tracking-tight truncate">{lesson.title}</h3>
+            <h3 className="text-sm sm:text-lg font-bold text-slate-900 tracking-tight line-clamp-2 leading-snug">{lesson.title}</h3>
             {(() => {
               const displayDuration = (() => {
-                if (lesson.duration && lesson.duration !== '0') return `${lesson.duration} Mins`;
-                if (lesson.duration_mins && lesson.duration_mins > 0) return `${lesson.duration_mins} Mins`;
+                if (lesson.duration && lesson.duration !== '0') return `${lesson.duration} min`;
+                if (lesson.duration_mins && lesson.duration_mins > 0) return `${lesson.duration_mins} min`;
                 if (lesson.notes_content) {
                   const stats = calculateReadingStats(lesson.notes_content, {
                     lessonType,
                     questionCount: questions?.length || 0
                   });
-                  return `${stats.readingTime} Mins`;
+                  return `${stats.readingTime} min`;
                 }
-                return lessonType === 'mcq' ? `${Math.max(5, questions?.length || 5)} Mins` : '5 Mins';
+                return lessonType === 'mcq' ? `${Math.max(5, questions?.length || 5)} min` : '5 min';
               })();
 
               return (
-                <p className="text-[10px] sm:text-xs font-bold text-slate-400 mt-0.5 uppercase tracking-wider flex items-center gap-1.5">
-                  <span>{lessonType === 'mcq' ? 'Interactive Quiz' : (lesson.lesson_type || lesson.type)}</span>
+                <p className="text-xs font-semibold text-slate-600 mt-0.5 flex items-center gap-1.5">
+                  <span className="capitalize">{lessonType === 'mcq' ? 'Interactive Quiz' : (lesson.lesson_type || lesson.type)}</span>
                   <span>•</span>
-                  <span className="flex items-center gap-1 text-slate-500 font-semibold normal-case">
-                    <Clock size={11} className="text-blue-500 stroke-[2.2]" /> {displayDuration}
+                  <span className="flex items-center gap-1 text-slate-600 font-semibold">
+                    <Clock size={12} className="text-blue-600 stroke-[2.2]" /> {displayDuration}
                   </span>
                 </p>
               );
@@ -554,14 +560,21 @@ export default function LessonViewer({
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button 
+              type="button"
               onClick={handleAttemptClose} 
               aria-label="Close lesson viewer"
-              className="p-2 min-h-[38px] min-w-[38px] flex items-center justify-center hover:bg-slate-100 active:bg-slate-200 rounded-full transition-all text-slate-400 hover:text-slate-900 cursor-pointer"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-100 active:bg-slate-200 rounded-full transition-all duration-150 text-slate-600 hover:text-slate-900 cursor-pointer touch-manipulation"
             >
               <X size={20} />
             </button>
           </div>
         </div>
+
+        {feedback && (
+          <div className="px-4 pt-2 bg-white shrink-0">
+            <InlineFeedback message={feedback.message} type={feedback.type} onDismiss={() => setFeedback(null)} />
+          </div>
+        )}
 
         <div 
           ref={scrollRef}
@@ -1220,22 +1233,26 @@ export default function LessonViewer({
 
         {/* Mobile-only floating Zoom Controls for theory/notes */}
         {lessonType !== 'video' && lessonType !== 'mcq' && lessonType !== 'quiz' && (
-          <div className="absolute bottom-4 right-4 z-50 flex items-center gap-1 bg-slate-950/80 backdrop-blur-md p-1.5 rounded-2xl border border-white/10 shadow-2xl sm:hidden animate-in fade-in slide-in-from-bottom-4 duration-300">
+          <div className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-50 flex items-center gap-1 bg-slate-950/85 backdrop-blur-md p-1 rounded-2xl border border-white/10 shadow-2xl sm:hidden">
             <button 
+              type="button"
               onClick={handleZoomOut}
               disabled={zoomLevel <= 12}
-              className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center hover:bg-white/10 active:bg-white/5 disabled:opacity-40 rounded-xl text-white transition-all cursor-pointer"
+              aria-label="Zoom out text"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-white/10 active:bg-white/5 disabled:opacity-40 rounded-xl text-white transition-all cursor-pointer"
               title="Zoom Out"
             >
               <ZoomOut size={16} />
             </button>
-            <span className="text-[10px] font-black text-slate-200 px-1 select-none min-w-[32px] text-center">
+            <span className="text-xs font-bold text-slate-200 px-1 select-none min-w-[36px] text-center">
               {Math.round((zoomLevel / 16) * 100)}%
             </span>
             <button 
+              type="button"
               onClick={handleZoomIn}
               disabled={zoomLevel >= 28}
-              className="p-2 min-h-[36px] min-w-[36px] flex items-center justify-center hover:bg-white/10 active:bg-white/5 disabled:opacity-40 rounded-xl text-white transition-all cursor-pointer"
+              aria-label="Zoom in text"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-white/10 active:bg-white/5 disabled:opacity-40 rounded-xl text-white transition-all cursor-pointer"
               title="Zoom In"
             >
               <ZoomIn size={16} />

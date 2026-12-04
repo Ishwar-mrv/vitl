@@ -24,6 +24,8 @@ import {
 } from "lucide-react";
 import { createClient as createPublicSupabaseClient } from "@/lib/supabase-browser";
 import { notifyAdminOnSubmission } from "@/app/actions/submissions";
+import { ProgressBar, EmptyState, InlineFeedback } from "@/components/ui/MobilePrimitives";
+import { formatTitleCase, formatRelativeDate, pluralize } from "@/lib/ui-helpers";
 
 const getCategoryConfig = (category: string = "") => {
   const cat = category.toLowerCase().trim();
@@ -138,6 +140,8 @@ export default function AssignmentsClient({
   const [deliverables, setDeliverables] = useState<any[]>([]);
   const [linksList, setLinksList] = useState<string[]>([]);
   const [linkInput, setLinkInput] = useState("");
+  const [modalFeedback, setModalFeedback] = useState<{ message: string; type: "error" | "success" } | null>(null);
+  const [pageFeedback, setPageFeedback] = useState<{ message: string; type: "error" | "success" } | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -254,6 +258,7 @@ export default function AssignmentsClient({
     setDeliverables(parsedContent?.files || []);
     setLinksList(parsedContent?.links || []);
     setLinkInput("");
+    setModalFeedback(null);
     setIsSubmittingModal(true);
   };
 
@@ -306,7 +311,10 @@ export default function AssignmentsClient({
     }
 
     if (finalLinks.length === 0) {
-      alert("कृपया ड्राफ्ट सेव करने या सबमिट करने से पहले कम से कम एक लिंक (URL) अवश्य जोड़ें। (Please add at least one link before saving or submitting.)");
+      setModalFeedback({
+        type: "error",
+        message: "Please add at least one URL link before saving or submitting.",
+      });
       setIsUploading(false);
       return;
     }
@@ -364,10 +372,17 @@ export default function AssignmentsClient({
         console.warn("Could not dispatch admin notification:", notifyErr);
       }
 
+      setPageFeedback({
+        type: "success",
+        message: status === "draft" ? "Draft saved successfully." : "Project submitted successfully.",
+      });
       setIsSubmittingModal(false);
     } catch (err) {
       console.error("Error submitting assignment:", err);
-      alert("Failed to submit assignment");
+      setModalFeedback({
+        type: "error",
+        message: "Failed to save submission. Please check your connection and retry.",
+      });
     } finally {
       setIsUploading(false);
     }
@@ -406,36 +421,44 @@ export default function AssignmentsClient({
   const coursesList = Array.from(new Set(initialAssignments.map(a => getCourseName(a)))).filter(Boolean);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      {pageFeedback && (
+        <InlineFeedback
+          type={pageFeedback.type}
+          message={pageFeedback.message}
+          onDismiss={() => setPageFeedback(null)}
+        />
+      )}
+
       {/* 3-Column Compact Stat Bar */}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <div className="bg-white rounded-xl p-2 sm:p-3 border border-slate-200/80 shadow-2xs flex items-center gap-2 sm:gap-2.5 min-h-[50px] sm:min-h-[56px]">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100/60 flex items-center justify-center shrink-0">
-            <Target size={15} />
+        <div className="bg-white rounded-xl p-3 border border-slate-200/80 shadow-2xs flex items-center gap-2.5 min-h-[56px]">
+          <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100/60 flex items-center justify-center shrink-0">
+            <Target size={16} />
           </div>
           <div className="min-w-0">
-            <p className="text-[9px] sm:text-[10px] text-slate-400 font-semibold uppercase tracking-wider leading-none">Total</p>
-            <p className="text-sm sm:text-lg font-bold text-slate-800 leading-tight mt-0.5">{stats.total}</p>
+            <p className="text-xs text-slate-600 font-semibold leading-none truncate">Total</p>
+            <p className="text-base sm:text-lg font-bold text-slate-900 leading-tight mt-0.5">{stats.total}</p>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-2 sm:p-3 border border-slate-200/80 shadow-2xs flex items-center gap-2 sm:gap-2.5 min-h-[50px] sm:min-h-[56px]">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100/60 flex items-center justify-center shrink-0">
-            <CheckCircle2 size={15} />
+        <div className="bg-white rounded-xl p-3 border border-slate-200/80 shadow-2xs flex items-center gap-2.5 min-h-[56px]">
+          <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100/60 flex items-center justify-center shrink-0">
+            <CheckCircle2 size={16} />
           </div>
           <div className="min-w-0">
-            <p className="text-[9px] sm:text-[10px] text-slate-400 font-semibold uppercase tracking-wider leading-none">Completed</p>
-            <p className="text-sm sm:text-lg font-bold text-slate-800 leading-tight mt-0.5">{stats.completed}</p>
+            <p className="text-xs text-slate-600 font-semibold leading-none truncate">Done</p>
+            <p className="text-base sm:text-lg font-bold text-slate-900 leading-tight mt-0.5">{stats.completed}</p>
           </div>
         </div>
 
-        <div className="bg-white rounded-xl p-2 sm:p-3 border border-slate-200/80 shadow-2xs flex items-center gap-2 sm:gap-2.5 min-h-[50px] sm:min-h-[56px]">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-50 text-amber-600 border border-amber-100/60 flex items-center justify-center shrink-0">
-            <Clock size={15} />
+        <div className="bg-white rounded-xl p-3 border border-slate-200/80 shadow-2xs flex items-center gap-2.5 min-h-[56px]">
+          <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 border border-amber-100/60 flex items-center justify-center shrink-0">
+            <Clock size={16} />
           </div>
           <div className="min-w-0">
-            <p className="text-[9px] sm:text-[10px] text-slate-400 font-semibold uppercase tracking-wider leading-none">Pending</p>
-            <p className="text-sm sm:text-lg font-bold text-slate-800 leading-tight mt-0.5">{stats.pending}</p>
+            <p className="text-xs text-slate-600 font-semibold leading-none truncate">Pending</p>
+            <p className="text-base sm:text-lg font-bold text-slate-900 leading-tight mt-0.5">{stats.pending}</p>
           </div>
         </div>
       </div>
@@ -443,29 +466,29 @@ export default function AssignmentsClient({
       {/* Search & Filters */}
       <div className="space-y-2">
         <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search assignments..."
-            className="w-full pl-8.5 pr-8 py-2 min-h-[38px] text-xs bg-white rounded-xl border border-slate-200/80 focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-100 text-slate-800 placeholder-slate-400 transition-all shadow-2xs touch-manipulation"
+            placeholder="Search projects, tasks..."
+            className="w-full pl-10 pr-11 py-2.5 min-h-[44px] text-sm bg-white rounded-xl border border-slate-200/80 focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-100 text-slate-800 placeholder-slate-500 transition-colors shadow-2xs touch-manipulation"
           />
           {searchQuery && (
             <button 
+              type="button"
               onClick={() => setSearchQuery("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 w-7 h-7 flex items-center justify-center active:scale-90 transition-transform"
+              className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
               aria-label="Clear search"
             >
-              <X size={14} />
+              <X size={16} />
             </button>
           )}
         </div>
 
-        {/* Filter Pills */}
+        {/* Filter Pills (>=44px tap targets) */}
         <div className="flex flex-col gap-1.5">
-          {/* Status Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1 -mx-0.5 px-0.5 touch-manipulation">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1 touch-manipulation">
             {[
               { id: "all", label: `All (${initialAssignments.length})` },
               { id: "pending", label: "Pending" },
@@ -474,12 +497,13 @@ export default function AssignmentsClient({
               { id: "graded", label: "Graded" }
             ].map(status => (
               <button
+                type="button"
                 key={status.id}
                 onClick={() => setStatusFilter(status.id)}
-                className={`shrink-0 min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all active:scale-95 touch-manipulation ${
+                className={`shrink-0 min-h-[44px] px-3.5 rounded-xl text-xs font-bold transition-colors touch-manipulation cursor-pointer ${
                   statusFilter === status.id
                     ? "bg-slate-900 text-white shadow-2xs"
-                    : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/70"
+                    : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80"
                 }`}
               >
                 {status.label}
@@ -487,30 +511,31 @@ export default function AssignmentsClient({
             ))}
           </div>
 
-          {/* Category Pills (if categories exist) */}
           {categoriesList.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1 -mx-0.5 px-0.5 touch-manipulation">
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1 touch-manipulation">
               <button
+                type="button"
                 onClick={() => setCategoryFilter("all")}
-                className={`shrink-0 min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all active:scale-95 touch-manipulation ${
+                className={`shrink-0 min-h-[44px] px-3.5 rounded-xl text-xs font-bold transition-colors touch-manipulation cursor-pointer ${
                   categoryFilter === "all"
                     ? "bg-indigo-600 text-white shadow-2xs"
-                    : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/70"
+                    : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80"
                 }`}
               >
-                All Categories
+                All categories
               </button>
               {categoriesList.map(cat => (
                 <button
+                  type="button"
                   key={cat}
                   onClick={() => setCategoryFilter(cat)}
-                  className={`shrink-0 min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all active:scale-95 touch-manipulation ${
+                  className={`shrink-0 min-h-[44px] px-3.5 rounded-xl text-xs font-bold transition-colors touch-manipulation cursor-pointer ${
                     categoryFilter === cat
                       ? "bg-indigo-600 text-white shadow-2xs"
-                      : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/70"
+                      : "bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80"
                   }`}
                 >
-                  {cat}
+                  {formatTitleCase(cat)}
                 </button>
               ))}
             </div>
@@ -520,35 +545,26 @@ export default function AssignmentsClient({
 
       {/* Projects List */}
       {!filteredAssignments || filteredAssignments.length === 0 ? (
-        <div className="p-8 sm:p-10 text-center bg-white rounded-2xl border border-slate-200/70 shadow-2xs">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 bg-slate-50 rounded-xl flex items-center justify-center text-slate-400 mx-auto mb-2.5 border border-slate-100">
-            <BookOpen size={20} />
-          </div>
-          <p className="text-xs font-bold text-slate-700">No projects found</p>
-          <p className="text-[11px] text-slate-400 mt-0.5">
-            {searchQuery || statusFilter !== "all" || categoryFilter !== "all"
-              ? "Try changing your search or filter options"
-              : "No projects available for your enrolled courses."}
-          </p>
-          {(searchQuery || statusFilter !== "all" || categoryFilter !== "all") && (
-            <button
-              onClick={() => { setSearchQuery(""); setStatusFilter("all"); setCategoryFilter("all"); }}
-              className="mt-3 text-xs font-semibold text-indigo-600 hover:text-indigo-700 touch-manipulation"
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
+        <EmptyState
+          icon={<BookOpen size={24} className="text-indigo-600" />}
+          title="No projects found"
+          description={searchQuery || statusFilter !== "all" || categoryFilter !== "all"
+            ? "Try changing your search or filter options."
+            : "No projects available for your enrolled courses."}
+          actionLabel={searchQuery || statusFilter !== "all" || categoryFilter !== "all" ? "Clear filters" : "Explore curriculum"}
+          actionHref={searchQuery || statusFilter !== "all" || categoryFilter !== "all" ? undefined : "/curriculum"}
+          onAction={searchQuery || statusFilter !== "all" || categoryFilter !== "all"
+            ? () => { setSearchQuery(""); setStatusFilter("all"); setCategoryFilter("all"); }
+            : undefined}
+        />
       ) : (
-        <div className="space-y-1.5 sm:space-y-2">
+        <div className="space-y-2.5">
           {filteredAssignments.map((task: any) => {
             const submission = getSubmission(task);
             const dueDate = getDueDate(task);
             const isProject = (task.lesson_type || task.type || "").toLowerCase() === "project";
 
-            const dueDateStr = dueDate
-              ? dueDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-              : "No deadline";
+            const dueDateStr = dueDate ? formatRelativeDate(dueDate) : "No deadline";
 
             const progress = getProgress(task, submission);
             const atRisk = checkAtRisk(task, submission, dueDate);
@@ -565,50 +581,56 @@ export default function AssignmentsClient({
               <div 
                 key={task.id} 
                 onClick={() => handleOpenSubmission(task)}
-                className="w-full min-w-0 bg-white rounded-xl border border-slate-200/75 hover:border-indigo-300 hover:shadow-2xs active:scale-[0.99] transition-all p-2.5 sm:p-3 flex items-center justify-between gap-2.5 cursor-pointer group touch-manipulation"
+                className="w-full min-w-0 bg-white rounded-xl border border-slate-200/80 hover:border-indigo-300 hover:shadow-2xs transition-colors p-3.5 flex items-center justify-between gap-3 cursor-pointer group touch-manipulation"
               >
-                {/* Left: Compact Icon */}
-                <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg shrink-0 flex items-center justify-center border transition-transform group-hover:scale-105 ${config.iconCls}`}>
-                  <Icon size={16} />
+                {/* Left: Icon */}
+                <div className={`w-10 h-10 rounded-xl shrink-0 flex items-center justify-center border ${config.iconCls}`}>
+                  <Icon size={18} />
                 </div>
 
-                {/* Middle: Title & Metadata */}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <h4 className="text-xs sm:text-[13px] font-bold text-slate-800 truncate leading-snug group-hover:text-indigo-600 transition-colors">
-                      {task.title}
+                {/* Middle: Title, Course subtext & Progress */}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-start gap-1.5 min-w-0">
+                    <h4 className="text-sm font-bold text-slate-900 line-clamp-2 leading-snug group-hover:text-indigo-600 transition-colors">
+                      {formatTitleCase(task.title)}
                     </h4>
                     {(isSubmitted || isGraded) && (
-                      <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200/70 shrink-0">
-                        <CheckCircle2 size={9} />
+                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200/70 shrink-0 mt-0.5">
+                        <CheckCircle2 size={11} />
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-400 font-medium leading-none min-w-0">
-                    <span className={`px-1.5 py-0.5 rounded text-[8.5px] sm:text-[9px] font-bold uppercase tracking-wide border leading-none shrink-0 ${config.badgeCls}`}>
+                  <p className="text-xs text-slate-600 font-medium truncate">
+                    {formatTitleCase(getCourseName(task))}
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 font-medium">
+                    <span className={`px-2 py-0.5 rounded text-xs font-semibold border leading-none shrink-0 ${config.badgeCls}`}>
                       {config.label}
                     </span>
-                    <span className="text-slate-300">•</span>
-                    <span className={`flex items-center gap-0.5 shrink-0 ${atRisk ? 'text-rose-600 font-bold' : 'text-slate-500'}`}>
-                      <Calendar size={9} /> {dueDateStr}
+                    <span className={`flex items-center gap-1 shrink-0 ${atRisk ? 'text-rose-700 font-bold' : 'text-slate-600'}`}>
+                      <Calendar size={12} /> {dueDateStr}
                     </span>
-                    <span className="text-slate-300">•</span>
-                    <span className="font-semibold text-slate-600 shrink-0">{progress}%</span>
                     {(isGraded || isSubmitted || isDraft) && (
-                      <span className="hidden sm:inline-flex items-center gap-1.5">
-                        <span className="text-slate-300">•</span>
-                        <span className={`font-bold ${isGraded ? 'text-indigo-600' : isSubmitted ? 'text-emerald-600' : 'text-amber-600'}`}>
-                          {isGraded ? `Graded (${submission.score || 'Done'})` : isSubmitted ? 'Submitted' : 'Draft'}
-                        </span>
+                      <span className={`font-bold ${isGraded ? 'text-indigo-700' : isSubmitted ? 'text-emerald-700' : 'text-amber-700'}`}>
+                        • {isGraded ? `Graded (${submission.score || 'Done'})` : isSubmitted ? 'Submitted' : 'Draft'}
                       </span>
                     )}
+                  </div>
+
+                  <div className="pt-1 max-w-[240px]">
+                    <ProgressBar
+                      value={progress}
+                      label={`${progress}% completed`}
+                      barClassName={isGraded || isSubmitted ? "bg-emerald-600" : isDraft ? "bg-amber-500" : "bg-indigo-600"}
+                    />
                   </div>
                 </div>
 
-                {/* Right: Actions */}
+                {/* Right: Actions (>= 44px tap targets) */}
                 <div 
-                  className="shrink-0 flex items-center gap-1.5" 
+                  className="shrink-0 flex items-center gap-2" 
                   onClick={(e) => e.stopPropagation()}
                 >
                   {hasExternalLink && (
@@ -616,24 +638,26 @@ export default function AssignmentsClient({
                       href={task.description}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-h-[32px] min-w-[32px] px-2 rounded-lg border border-slate-200/80 text-slate-600 hover:bg-slate-50 flex items-center justify-center transition-all shadow-2xs active:scale-95"
-                      title="Open Resource"
+                      className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-200/80 text-slate-600 hover:bg-slate-50 flex items-center justify-center transition-colors shadow-2xs"
+                      title="Open project resource"
+                      aria-label="Open project resource"
                     >
-                      <ExternalLink size={12} />
+                      <ExternalLink size={16} />
                     </a>
                   )}
 
                   <button
+                    type="button"
                     onClick={() => handleOpenSubmission(task)}
-                    className={`min-h-[32px] px-2.5 sm:px-3 min-w-[58px] sm:min-w-[64px] rounded-lg text-[11px] font-bold flex items-center justify-center active:scale-95 transition-all shadow-2xs touch-manipulation ${
+                    className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold flex items-center justify-center transition-colors shadow-2xs touch-manipulation cursor-pointer ${
                       isGraded || isSubmitted
                         ? "bg-slate-900 hover:bg-slate-800 text-white"
                         : isDraft
-                          ? "bg-amber-500 hover:bg-amber-600 text-white"
+                          ? "bg-amber-600 hover:bg-amber-700 text-white"
                           : "bg-indigo-600 hover:bg-indigo-700 text-white"
                     }`}
                   >
-                    {isGraded ? "Graded" : isSubmitted ? "Review" : isDraft ? "Draft" : "Submit"}
+                    {isGraded ? "View grade" : isSubmitted ? "Review work" : isDraft ? "Edit draft" : "Submit task"}
                   </button>
                 </div>
               </div>
@@ -644,87 +668,94 @@ export default function AssignmentsClient({
 
       {/* Submission Modal */}
       {isSubmittingModal && activeAssignment && (() => {
-        const isActiveProject = (activeAssignment.lesson_type || activeAssignment.type || "").toLowerCase() === "project";
         const isFinalized = getSubmission(activeAssignment)?.status === "submitted" || getSubmission(activeAssignment)?.status === "graded";
 
         return (
-          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-300">
-            <div className="bg-slate-50 w-full h-[92dvh] sm:h-auto sm:max-h-[90vh] sm:max-w-xl overflow-hidden rounded-t-[1.75rem] sm:rounded-[2.5rem] border-0 sm:border border-slate-100 shadow-2xl flex flex-col animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-300">
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150">
+            <div className="bg-slate-50 w-full h-[92dvh] sm:h-auto sm:max-h-[90vh] sm:max-w-xl overflow-hidden rounded-t-[1.75rem] sm:rounded-[2rem] border-0 sm:border border-slate-100 shadow-2xl flex flex-col">
               
               {/* Header */}
-              <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
+              <div className="px-4 sm:px-6 py-3 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
                 <button 
+                  type="button"
                   onClick={() => setIsSubmittingModal(false)}
-                  className="p-2 hover:bg-slate-100 rounded-full transition-colors active:scale-90"
-                  aria-label="Back"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                  aria-label="Back to projects"
                 >
                   <ArrowLeft size={18} className="text-slate-800" />
                 </button>
-                <h3 className="font-extrabold text-slate-900 text-base sm:text-lg truncate px-2">
-                  Submit Project
+                <h3 className="font-bold text-slate-900 text-base sm:text-lg truncate px-2">
+                  Submit project
                 </h3>
                 <button
+                  type="button"
                   onClick={() => setIsSubmittingModal(false)}
-                  className="p-2 hover:bg-slate-100 rounded-full transition-colors active:scale-90 text-slate-400 hover:text-slate-600"
-                  aria-label="Close"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-100 rounded-xl transition-colors text-slate-500 hover:text-slate-700 cursor-pointer"
+                  aria-label="Close submission modal"
                 >
                   <X size={18} />
                 </button>
               </div>
 
               {/* Scrollable Content Area */}
-              <div className="p-4 sm:p-6 space-y-4 sm:space-y-6 overflow-y-auto flex-1 custom-scrollbar text-left">
-                
+              <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1 custom-scrollbar text-left">
+                {modalFeedback && (
+                  <InlineFeedback
+                    type={modalFeedback.type}
+                    message={modalFeedback.message}
+                    onDismiss={() => setModalFeedback(null)}
+                  />
+                )}
+
                 {/* Project Summary Card */}
-                <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/60 shadow-xs flex items-center gap-3 sm:gap-4">
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center shrink-0">
-                    <FolderCode size={20} className="sm:w-6 sm:h-6" />
+                <div className="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-2xs flex items-center gap-3.5">
+                  <div className="w-11 h-11 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center shrink-0">
+                    <FolderCode size={22} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-widest">Project Summary</p>
-                    <h4 className="font-extrabold text-slate-900 text-sm sm:text-base leading-tight truncate">
-                      {activeAssignment.title}
+                    <p className="text-xs font-bold text-slate-600">Project summary</p>
+                    <h4 className="font-bold text-slate-900 text-sm sm:text-base leading-snug line-clamp-2">
+                      {formatTitleCase(activeAssignment.title)}
                     </h4>
-                    <p className="text-xs font-semibold text-slate-500 mt-0.5 truncate">
-                      Due: {getDueDate(activeAssignment)?.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) || "No deadline"} • {getCourseName(activeAssignment)}
+                    <p className="text-xs font-medium text-slate-600 mt-0.5 truncate">
+                      Due: {getDueDate(activeAssignment) ? formatRelativeDate(getDueDate(activeAssignment), { includeYear: true }) : "No deadline"} • {formatTitleCase(getCourseName(activeAssignment))}
                     </p>
                   </div>
                 </div>
 
                 {/* Submission Notes */}
                 <div className="space-y-2">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">
-                    Submission Notes
+                  <label className="text-xs font-bold text-slate-700 block">
+                    Submission notes
                   </label>
                   <textarea
                     disabled={isFinalized}
                     value={submissionNotes}
                     onChange={(e) => setSubmissionNotes(e.target.value)}
-                    placeholder="Add any final comments or context for the reviewers..."
-                    className="w-full h-24 sm:h-32 p-3 sm:p-4 bg-white border border-slate-200 rounded-xl outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600/20 transition-all text-xs sm:text-sm font-semibold text-slate-800 placeholder-slate-400 disabled:bg-slate-50 disabled:text-slate-500"
+                    placeholder="Add comments or context for your teacher..."
+                    className="w-full h-24 sm:h-32 p-3.5 bg-white border border-slate-200 rounded-xl outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600/20 transition-colors text-sm font-medium text-slate-800 placeholder-slate-500 disabled:bg-slate-50 disabled:text-slate-500"
                   />
                 </div>
 
                 {/* Deliverables */}
-                <div className="space-y-2.5 sm:space-y-3">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">
+                <div className="space-y-2.5">
+                  <label className="text-xs font-bold text-slate-700 block">
                     Deliverables
                   </label>
                   
-                  {/* List of uploaded files */}
                   {deliverables.length > 0 && (
                     <div className="space-y-2">
                       {deliverables.map((file, idx) => (
-                        <div key={idx} className="bg-white px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200/60 shadow-xs flex items-center justify-between gap-3 animate-in slide-in-from-bottom-2 duration-200">
-                          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                            <div className="w-8 h-8 sm:w-9 sm:h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center shrink-0">
-                              <FileUp size={16} className="sm:w-[18px] sm:h-[18px]" />
+                        <div key={idx} className="bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/70 shadow-2xs flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center shrink-0">
+                              <FileUp size={17} />
                             </div>
                             <div className="min-w-0">
-                              <p className="font-semibold text-slate-800 text-xs sm:text-sm leading-tight truncate">
+                              <p className="font-semibold text-slate-800 text-sm leading-tight truncate">
                                 {file.name}
                               </p>
-                              <p className="text-[10px] font-medium text-slate-400">
+                              <p className="text-xs font-medium text-slate-600">
                                 {file.size}
                               </p>
                             </div>
@@ -733,9 +764,10 @@ export default function AssignmentsClient({
                             <button
                               type="button"
                               onClick={() => handleRemoveFile(idx)}
-                              className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-400 hover:text-slate-600 active:scale-90"
+                              aria-label={`Remove file ${file.name}`}
+                              className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-100 rounded-xl transition-colors text-slate-500 hover:text-slate-700 cursor-pointer"
                             >
-                              <X size={15} />
+                              <X size={16} />
                             </button>
                           )}
                         </div>
@@ -743,11 +775,10 @@ export default function AssignmentsClient({
                     </div>
                   )}
 
-                  {/* Upload Dashed Trigger */}
                   {!isFinalized && (
-                    <label htmlFor="file-upload-input" className="border-2 border-dashed border-blue-200 bg-blue-50/20 hover:bg-blue-50/50 rounded-xl p-4 sm:p-6 flex flex-col items-center justify-center gap-1.5 sm:gap-2 cursor-pointer transition-all hover:border-blue-400 select-none active:scale-[0.99] touch-manipulation">
-                      <FileUp size={22} className="text-blue-500" />
-                      <span className="text-xs font-bold text-blue-600">Tap to upload files</span>
+                    <label htmlFor="file-upload-input" className="border-2 border-dashed border-blue-200 bg-blue-50/20 hover:bg-blue-50/50 rounded-xl p-5 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-colors hover:border-blue-400 select-none touch-manipulation min-h-[88px]">
+                      <FileUp size={22} className="text-blue-600" />
+                      <span className="text-xs font-bold text-blue-700">Tap to upload files</span>
                       <input
                         type="file"
                         id="file-upload-input"
@@ -761,8 +792,8 @@ export default function AssignmentsClient({
 
                 {/* Add Link Section */}
                 <div className="space-y-2">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">
-                    Add Link
+                  <label className="text-xs font-bold text-slate-700 block">
+                    Project URL link
                   </label>
                   {!isFinalized && (
                     <div className="flex gap-2">
@@ -770,40 +801,40 @@ export default function AssignmentsClient({
                         type="text"
                         value={linkInput}
                         onChange={(e) => setLinkInput(e.target.value)}
-                        placeholder="https://..."
-                        className="flex-1 px-3 sm:px-4 py-2 sm:py-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:border-blue-600 transition-all text-xs sm:text-sm font-semibold text-slate-800 placeholder-slate-400 min-h-[38px]"
+                        placeholder="https://github.com/..."
+                        className="flex-1 px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:border-blue-600 transition-colors text-sm font-medium text-slate-800 placeholder-slate-500 min-h-[44px]"
                       />
                       <button
                         type="button"
                         onClick={handleAddLink}
-                        className="px-3.5 sm:px-4 py-2 sm:py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm rounded-xl transition-colors shrink-0 min-h-[38px] active:scale-95 touch-manipulation"
+                        className="btn-app-primary px-4 text-xs shrink-0"
                       >
-                        Add Link
+                        Add link
                       </button>
                     </div>
                   )}
 
-                  {/* List of Added Links */}
                   {linksList.length > 0 && (
                     <div className="space-y-1.5 pt-1">
                       {linksList.map((link, idx) => (
-                        <div key={idx} className="bg-slate-100/60 px-3 sm:px-3.5 py-2 rounded-lg flex items-center justify-between gap-2.5 text-xs">
+                        <div key={idx} className="bg-slate-100/80 px-3.5 py-2 rounded-xl flex items-center justify-between gap-2 text-xs">
                           <a
                             href={link}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-blue-600 hover:underline font-semibold truncate flex-1 flex items-center gap-1.5"
+                            className="text-blue-700 hover:underline font-semibold truncate flex-1 flex items-center gap-1.5 min-h-[36px]"
                           >
-                            <ExternalLink size={12} className="shrink-0" />
-                            {link}
+                            <ExternalLink size={14} className="shrink-0" />
+                            <span className="truncate">{link}</span>
                           </a>
                           {!isFinalized && (
                             <button
                               type="button"
                               onClick={() => handleRemoveLink(idx)}
-                              className="p-1 hover:bg-slate-200 rounded text-slate-400 hover:text-slate-600 transition-colors active:scale-90"
+                              aria-label="Remove link"
+                              className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:bg-slate-200 rounded-lg text-slate-500 hover:text-slate-700 transition-colors cursor-pointer"
                             >
-                              <X size={13} />
+                              <X size={15} />
                             </button>
                           )}
                         </div>
@@ -815,35 +846,35 @@ export default function AssignmentsClient({
               </div>
 
               {/* Bottom Actions Bar */}
-              <div className="px-4 sm:px-6 pt-3 pb-6 sm:pb-4 bg-white border-t border-slate-200 flex gap-3 sm:gap-4 shrink-0">
+              <div className="px-4 sm:px-6 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4 bg-white border-t border-slate-200 flex gap-3 shrink-0">
                 {!isFinalized ? (
                   <>
                     <button
                       type="button"
                       onClick={() => handleSubmitData("draft")}
                       disabled={isUploading}
-                      className="flex-1 min-h-[44px] py-2.5 sm:py-3 bg-white border border-blue-600 hover:bg-blue-50 text-blue-600 font-bold text-xs sm:text-sm rounded-xl transition-all active:scale-[0.98] disabled:opacity-50 touch-manipulation"
+                      className="btn-app-secondary flex-1 text-xs sm:text-sm border-blue-600 text-blue-600"
                     >
-                      Save Draft
+                      Save draft
                     </button>
                     <button
                       type="button"
                       onClick={() => handleSubmitData("submitted")}
                       disabled={isUploading}
-                      className="flex-1 min-h-[44px] py-2.5 sm:py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm rounded-xl transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-1.5 touch-manipulation"
+                      className="btn-app-primary flex-1 text-xs sm:text-sm"
                     >
-                      {isUploading && <Loader2 className="animate-spin" size={15} />}
-                      Finalize Submission
+                      {isUploading && <Loader2 className="animate-spin" size={16} />}
+                      {isUploading ? "Submitting..." : "Submit project"}
                     </button>
                   </>
                 ) : (
                   <button
                     type="button"
                     disabled
-                    className="w-full min-h-[44px] py-2.5 sm:py-3 bg-emerald-50 text-emerald-700 border border-emerald-250 font-bold text-xs sm:text-sm rounded-xl flex items-center justify-center gap-1.5 cursor-not-allowed"
+                    className="w-full min-h-[44px] py-2.5 bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-xs sm:text-sm rounded-xl flex items-center justify-center gap-1.5 cursor-not-allowed"
                   >
                     <CheckCircle2 size={16} />
-                    {getSubmission(activeAssignment)?.status === "graded" ? "Project Graded" : "Project Finalized & Submitted"}
+                    {getSubmission(activeAssignment)?.status === "graded" ? "Project graded" : "Project submitted"}
                   </button>
                 )}
               </div>
