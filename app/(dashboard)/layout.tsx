@@ -58,15 +58,15 @@ const NavLink = memo(({
   onToggleSubmenu
 }: any) => (
   <div
-    className={`flex items-center justify-between px-3 min-h-[44px] py-2 rounded-xl transition-colors duration-150 group border-l-[3px] ${
+    className={`relative flex items-center justify-between px-3.5 min-h-[44px] py-1.5 rounded-xl transition-all duration-150 group ${
       isActive
-        ? "font-bold border-[var(--primary)]"
-        : "border-transparent hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+        ? "font-semibold"
+        : "font-medium hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
     }`}
     style={
       isActive
         ? {
-            backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)",
+            backgroundColor: "color-mix(in srgb, var(--primary) 12%, transparent)",
             color: "var(--text)",
           }
         : {
@@ -74,6 +74,13 @@ const NavLink = memo(({
           }
     }
   >
+    {isActive && (
+      <span
+        aria-hidden="true"
+        className="absolute left-0 top-1/2 -translate-y-1/2 w-[3.5px] h-5 rounded-r-full transition-all duration-150"
+        style={{ backgroundColor: "var(--primary)" }}
+      />
+    )}
     <Link
       href={href}
       prefetch={true}
@@ -83,6 +90,7 @@ const NavLink = memo(({
     >
       <Icon
         size={18}
+        strokeWidth={isActive ? 2.2 : 1.85}
         className="shrink-0 transition-colors"
         style={{ color: isActive ? "var(--primary)" : "currentColor" }}
       />
@@ -530,12 +538,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       className="min-h-screen flex transition-colors duration-150"
       style={{ backgroundColor: "var(--bg)", color: "var(--text)" }}
     >
-      {/* Sidebar - Desktop */}
+      {/* Sidebar - Desktop (Fixed during page scroll) */}
       <aside
-        className="hidden lg:flex w-64 border-r flex-col sticky top-0 h-screen transition-colors duration-150"
+        className="hidden lg:flex w-64 border-r flex-col fixed inset-y-0 left-0 z-30 h-screen transition-colors duration-150"
         style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
       >
-        <div className="p-6">
+        <div className="px-5 pt-5 pb-4">
           <Link href="/dashboard" className="flex items-center gap-2.5 rounded-xl">
             <div className="w-9 h-9 relative flex items-center justify-center shrink-0">
               <Image
@@ -548,20 +556,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               />
             </div>
             <div className="flex flex-col">
-              <span className="text-lg font-bold tracking-tight leading-none" style={{ color: "var(--text)" }}>Vision Learn</span>
-              <span className="text-xs font-medium mt-0.5" style={{ color: "var(--text-muted)" }}>v{packageJson.version}</span>
+              <span className="text-base font-bold tracking-tight leading-none" style={{ color: "var(--text)" }}>Vision Learn</span>
+              <span className="text-[11px] font-medium mt-1 leading-none" style={{ color: "var(--text-muted)" }}>v{packageJson.version}</span>
             </div>
           </Link>
         </div>
 
-        <nav className="flex-1 px-3 py-2 space-y-1" aria-label="Main navigation">
+        <nav className="flex-1 px-3 py-1 space-y-1 overflow-y-auto scrollbar-hide" aria-label="Main navigation">
           {displayedLinks.map((link) => {
             const isClasses = link.name === "My Classes";
+            const isItemActive =
+              pathname === link.href ||
+              (link.href === "/courses" && pathname.startsWith("/curriculum"));
             return (
               <div key={link.href}>
                 <NavLink
                   {...link}
-                  isActive={pathname === link.href}
+                  isActive={isItemActive}
                   unreadCount={unreadCount}
                   hasSubmenu={isClasses}
                   isSubmenuOpen={isClassesSubmenuOpen}
@@ -638,7 +649,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <div key={link.href}>
                 <NavLink
                   {...link}
-                  isActive={pathname === link.href}
+                  isActive={pathname === link.href || (link.href === "/courses" && pathname.startsWith("/curriculum"))}
                   unreadCount={unreadCount}
                   onClick={() => {
                     setIsMobileMenuOpen(false);
@@ -671,7 +682,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
         {/* Top Navbar - Safe area aware with 44px tap targets */}
         <header
           className="safe-top-bar min-h-[60px] border-b flex items-center justify-between px-3 sm:px-6 lg:px-8 sticky top-0 z-30 transition-colors duration-150 gap-2"

@@ -16,39 +16,55 @@ export default function RootError({
   }, [error]);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-slate-200/80 shadow-xl text-center space-y-6 animate-in fade-in zoom-in-95 duration-200">
-        <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-50 border border-amber-150 flex items-center justify-center text-amber-600 shadow-sm">
-          <AlertCircle size={32} />
+    <div
+      className="min-h-screen flex items-center justify-center p-4"
+      style={{ backgroundColor: "var(--bg)", color: "var(--text)" }}
+    >
+      <div
+        className="max-w-sm w-full rounded-2xl p-6 sm:p-7 border shadow-sm text-center space-y-5 animate-in fade-in zoom-in-95 duration-200"
+        style={{
+          backgroundColor: "var(--surface)",
+          borderColor: "var(--border)",
+          color: "var(--text)",
+        }}
+      >
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
+          <AlertCircle size={24} />
         </div>
 
-        <div className="space-y-2">
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight">Something went wrong</h2>
-          <p className="text-sm text-slate-500 leading-relaxed">
-            A temporary issue prevented this view from loading. You can attempt to reload or navigate to the main dashboard.
-          </p>
+        <div className="space-y-1.5">
+          <h2 className="text-base sm:text-lg font-bold tracking-tight" style={{ color: "var(--text)" }}>
+            Something went wrong
+          </h2>
           {error?.digest && (
-            <p className="text-[11px] font-mono text-slate-400 bg-slate-50 py-1 px-2 rounded-lg border border-slate-100 inline-block">
+            <p
+              className="text-[11px] font-mono py-1 px-2.5 rounded-lg border inline-block"
+              style={{
+                backgroundColor: "var(--surface-2)",
+                borderColor: "var(--border)",
+                color: "var(--text-muted)",
+              }}
+            >
               Digest: {error.digest}
             </p>
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3 pt-2">
+        <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
           <button
             type="button"
             onClick={() => reset()}
-            className="btn-app-primary flex-1 flex items-center justify-center gap-2 cursor-pointer"
+            className="btn-app-primary flex-1 text-xs flex items-center justify-center gap-2 cursor-pointer"
           >
-            <RefreshCw size={16} />
-            Retry loading
+            <RefreshCw size={15} />
+            <span>Retry</span>
           </button>
           <Link
             href="/dashboard"
-            className="btn-app-secondary flex-1 flex items-center justify-center gap-2 cursor-pointer"
+            className="btn-app-secondary flex-1 text-xs flex items-center justify-center gap-2 cursor-pointer"
           >
-            <Home size={16} />
-            Go to Dashboard
+            <Home size={15} />
+            <span>Dashboard</span>
           </Link>
         </div>
       </div>

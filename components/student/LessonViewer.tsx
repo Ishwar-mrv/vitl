@@ -782,7 +782,7 @@ export default function LessonViewer({
         <div 
           ref={scrollRef}
           onScroll={handleScroll}
-          className={`flex-1 overflow-y-auto overflow-x-hidden w-full max-w-full min-w-0 bg-white scrollbar-hide relative min-h-0 ${isFullScreen ? 'p-3 sm:p-5' : 'p-3 sm:p-5'}`}
+          className={`flex-1 overflow-y-auto overflow-x-clip w-full max-w-full min-w-0 bg-white scrollbar-hide relative min-h-0 ${isFullScreen ? 'p-3 sm:p-5' : 'p-3 sm:p-5'}`}
         >
           <div className={`${headings.length > 0 && lessonType !== 'video' && lessonType !== 'mcq' && lessonType !== 'quiz' ? 'max-w-6xl' : 'max-w-4xl'} mx-auto w-full min-w-0`}>
              {isLoadingContent && !lesson?.notes_content && !lesson?.content_url ? (
