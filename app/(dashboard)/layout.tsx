@@ -27,7 +27,8 @@ import {
   SlidersHorizontal,
   ShieldCheck,
   Globe,
-  ChevronLeft
+  ChevronLeft,
+  Download
 } from "lucide-react";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { SyncStatus } from "@/components/SyncStatus";
@@ -170,24 +171,24 @@ const ClassesSubmenu = memo(({ onSubLinkClick }: { onSubLinkClick?: () => void }
   </Suspense>
 ));
 
-const MobileBottomLink = memo(({ href, icon: Icon, name, isActive }: any) => (
+const MobileBottomLink = memo(({ href, icon: Icon, name, isActive, onNavigate }: any) => (
   <Link
     href={href}
     prefetch={true}
+    onClick={() => onNavigate?.(href)}
     aria-current={isActive ? "page" : undefined}
-    className={`relative flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-1.5 px-0.5 min-h-[48px] rounded-xl transition-colors duration-150 touch-manipulation ${
+    className={`relative flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-1.5 px-1 min-h-[48px] rounded-xl transition-colors duration-100 touch-manipulation active:scale-95 ${
       isActive
-        ? "text-blue-600 dark:text-[#60A5FA] font-semibold"
+        ? "text-[#1F5FFF] dark:text-[#60A5FA] font-bold"
         : "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] font-medium"
     }`}
+    style={
+      isActive
+        ? { backgroundColor: "color-mix(in srgb, var(--primary) 15%, transparent)" }
+        : undefined
+    }
   >
-    <span
-      className={`flex items-center justify-center w-11 h-7 rounded-full transition-colors duration-150 ${
-        isActive ? "bg-blue-500/18 dark:bg-blue-400/16" : ""
-      }`}
-    >
-      <Icon size={18} strokeWidth={isActive ? 2.25 : 1.85} />
-    </span>
+    <Icon size={19} strokeWidth={isActive ? 2.35 : 1.85} />
     <span className="text-xs leading-none tracking-tight truncate max-w-full">{name}</span>
   </Link>
 ));
@@ -201,7 +202,73 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [student, setStudent] = useState<any>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const [isStandaloneApp, setIsStandaloneApp] = useState(false);
+  const [pendingPath, setPendingPath] = useState<string | null>(null);
   const supabase = createClient();
+
+  const startNavigation = useCallback(
+    (href: string) => {
+      const targetPath = href.split("?")[0];
+      if (targetPath && targetPath !== pathname) {
+        setPendingPath(targetPath);
+      }
+    },
+    [pathname]
+  );
+
+  // Clear optimistic pending indicator once Next.js completes route transition
+  useEffect(() => {
+    setPendingPath(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!pendingPath) return;
+    const timeout = window.setTimeout(() => setPendingPath(null), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [pendingPath]);
+
+  // Pre-warm core routes on idle so mobile & desktop transitions feel instant
+  useEffect(() => {
+    const coreRoutes = [
+      "/dashboard",
+      "/courses",
+      "/calendar",
+      "/attendance",
+      "/tests",
+      "/certificates",
+      "/fees",
+      "/settings",
+    ];
+    const prefetchAll = () => {
+      coreRoutes.forEach((route) => {
+        if (route !== pathname) {
+          router.prefetch(route);
+        }
+      });
+    };
+    const timer = window.setTimeout(prefetchAll, 300);
+    return () => window.clearTimeout(timer);
+  }, [router, pathname]);
+
+  const effectivePath = pendingPath || pathname;
+
+  useEffect(() => {
+    const checkStandalone = () => {
+      const standalone =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.matchMedia("(display-mode: window-controls-overlay)").matches ||
+        (window.navigator as { standalone?: boolean }).standalone === true;
+      setIsStandaloneApp(standalone);
+    };
+    checkStandalone();
+    const handleInstalled = () => setIsStandaloneApp(true);
+    window.addEventListener("appinstalled", handleInstalled);
+    window.addEventListener("vision:appinstalled", handleInstalled);
+    return () => {
+      window.removeEventListener("appinstalled", handleInstalled);
+      window.removeEventListener("vision:appinstalled", handleInstalled);
+    };
+  }, []);
   const { permission, requestPermission } = usePushNotifications(student?.id);
 
   const isUnadmitted = Boolean(
@@ -538,6 +605,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       className="min-h-screen flex transition-colors duration-150"
       style={{ backgroundColor: "var(--bg)", color: "var(--text)" }}
     >
+      {/* Top Instant Navigation Progress Bar */}
+      {pendingPath && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 left-0 right-0 h-[2.5px] z-[200] overflow-hidden pointer-events-none bg-blue-500/15"
+        >
+          <div className="nav-progress-bar h-full w-2/5 rounded-r-full bg-gradient-to-r from-[var(--primary)] via-sky-400 to-indigo-500" />
+        </div>
+      )}
+
       {/* Sidebar - Desktop (Fixed during page scroll) */}
       <aside
         className="hidden lg:flex w-64 border-r flex-col fixed inset-y-0 left-0 z-30 h-screen transition-colors duration-150"
@@ -566,8 +643,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {displayedLinks.map((link) => {
             const isClasses = link.name === "My Classes";
             const isItemActive =
-              pathname === link.href ||
-              (link.href === "/courses" && pathname.startsWith("/curriculum"));
+              effectivePath === link.href ||
+              (link.href === "/courses" && effectivePath.startsWith("/curriculum"));
             return (
               <div key={link.href}>
                 <NavLink
@@ -577,7 +654,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   hasSubmenu={isClasses}
                   isSubmenuOpen={isClassesSubmenuOpen}
                   onToggleSubmenu={() => setIsClassesSubmenuOpen((prev) => !prev)}
-                  onClick={isClasses ? () => setIsClassesSubmenuOpen(true) : undefined}
+                  onClick={() => {
+                    startNavigation(link.href);
+                    if (isClasses) setIsClassesSubmenuOpen(true);
+                  }}
                 />
                 {isClasses && isClassesSubmenuOpen && (
                   <ClassesSubmenu />
@@ -587,7 +667,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           })}
         </nav>
 
-        <div className="p-3 border-t" style={{ borderColor: "var(--border)" }}>
+        <div className="p-3 border-t space-y-1" style={{ borderColor: "var(--border)" }}>
+          {!isStandaloneApp && (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("vision:open-install-card"))}
+              className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors font-semibold text-sm cursor-pointer hover:bg-blue-500/10"
+              style={{ color: "var(--primary)" }}
+            >
+              <Download size={18} />
+              <span>Install App</span>
+            </button>
+          )}
           <form action="/api/logout" method="POST" onSubmit={requestLogoutConfirm}>
             <button
               type="submit"
@@ -649,9 +740,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <div key={link.href}>
                 <NavLink
                   {...link}
-                  isActive={pathname === link.href || (link.href === "/courses" && pathname.startsWith("/curriculum"))}
+                  isActive={effectivePath === link.href || (link.href === "/courses" && effectivePath.startsWith("/curriculum"))}
                   unreadCount={unreadCount}
                   onClick={() => {
+                    startNavigation(link.href);
                     setIsMobileMenuOpen(false);
                     if (isClasses) setIsClassesSubmenuOpen(true);
                   }}
@@ -666,7 +758,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             );
           })}
         </nav>
-        <div className="p-4 border-t shrink-0" style={{ borderColor: "var(--border)" }}>
+        <div className="p-4 border-t shrink-0 space-y-1" style={{ borderColor: "var(--border)" }}>
+          {!isStandaloneApp && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                window.dispatchEvent(new Event("vision:open-install-card"));
+              }}
+              className="w-full min-h-[44px] flex items-center gap-3 px-4 py-3 rounded-xl transition-colors font-semibold text-sm cursor-pointer hover:bg-blue-500/10"
+              style={{ color: "var(--primary)" }}
+            >
+              <Download size={18} />
+              <span>Install App</span>
+            </button>
+          )}
           <form action="/api/logout" method="POST" onSubmit={requestLogoutConfirm}>
             <button
               type="submit"
@@ -774,17 +880,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           >
             {isUnadmitted ? (
               <>
-                <MobileBottomLink href="/dashboard" icon={LayoutDashboard} name="Home" isActive={pathname === '/dashboard'} />
-                <MobileBottomLink href="/courses" icon={BookOpen} name="Courses" isActive={pathname === '/courses'} />
-                <MobileBottomLink href="/settings" icon={User} name="Profile" isActive={pathname === '/settings'} />
+                <MobileBottomLink href="/dashboard" icon={LayoutDashboard} name="Home" isActive={effectivePath === '/dashboard'} onNavigate={startNavigation} />
+                <MobileBottomLink href="/courses" icon={BookOpen} name="Courses" isActive={effectivePath === '/courses'} onNavigate={startNavigation} />
+                <MobileBottomLink href="/settings" icon={User} name="Profile" isActive={effectivePath === '/settings'} onNavigate={startNavigation} />
               </>
             ) : (
               <>
-                <MobileBottomLink href="/dashboard" icon={LayoutDashboard} name="Home" isActive={pathname === '/dashboard'} />
-                <MobileBottomLink href="/courses" icon={BookOpen} name="Courses" isActive={pathname === '/courses' || pathname.startsWith('/curriculum')} />
-                <MobileBottomLink href="/calendar" icon={Calendar} name="Calendar" isActive={pathname === '/calendar'} />
-                <MobileBottomLink href="/attendance" icon={CheckCircle2} name="Attendance" isActive={pathname === '/attendance'} />
-                <MobileBottomLink href="/tests" icon={FileText} name="Tests" isActive={pathname === '/tests'} />
+                <MobileBottomLink href="/dashboard" icon={LayoutDashboard} name="Home" isActive={effectivePath === '/dashboard'} onNavigate={startNavigation} />
+                <MobileBottomLink href="/courses" icon={BookOpen} name="Courses" isActive={effectivePath === '/courses' || effectivePath.startsWith('/curriculum')} onNavigate={startNavigation} />
+                <MobileBottomLink href="/calendar" icon={Calendar} name="Calendar" isActive={effectivePath === '/calendar'} onNavigate={startNavigation} />
+                <MobileBottomLink href="/attendance" icon={CheckCircle2} name="Attendance" isActive={effectivePath === '/attendance'} onNavigate={startNavigation} />
+                <MobileBottomLink href="/tests" icon={FileText} name="Tests" isActive={effectivePath === '/tests'} onNavigate={startNavigation} />
               </>
             )}
           </nav>

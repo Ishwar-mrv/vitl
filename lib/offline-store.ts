@@ -9,8 +9,8 @@ export const OFFLINE_KEYS = {
   COURSES: 'vl_offline_courses',
   TESTS: 'vl_offline_tests',
   CURRICULUM_PREFIX: 'vl_offline_curriculum_',
-  UNIT_CHAPTERS_PREFIX: 'vl_unit_chapters_',
-  CHAPTER_LESSONS_PREFIX: 'vl_chapter_lessons_',
+  UNIT_CHAPTERS_PREFIX: 'vl_v4_unit_chapters_',
+  CHAPTER_LESSONS_PREFIX: 'vl_v2_chapter_lessons_',
   COURSE_TAB_PREFIX: 'vl_course_tab_',
 } as const;
 

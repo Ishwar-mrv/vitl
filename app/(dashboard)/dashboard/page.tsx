@@ -16,10 +16,23 @@ export default async function DashboardPage() {
   if (!payload) redirect("/login");
 
   const userId = payload.id;
+  const fallbackStudent = { student_id: payload.student_id, name: payload.name };
   const supabase = createPublicSupabaseClient();
+  const todayISO = new Date().toISOString().split("T")[0];
 
-  // 1. Fetch Student Info, Enrollments, Progress Records, Attendance, Test Results, and Modules in parallel
-  const [studentRes, enrollmentsRes, progressRes, notificationsRes, attendanceRes, testResultsRes, allModulesRes] = await Promise.all([
+  // 1. Fetch all user-scoped data + modules + upcoming events in ONE parallel batch
+  const [
+    studentRes,
+    enrollmentsRes,
+    progressRes,
+    notificationsRes,
+    attendanceRes,
+    testResultsRes,
+    allModulesRes,
+    recentProgressRes,
+    activityRecordsRes,
+    eventsRes,
+  ] = await Promise.all([
     supabase.from("students").select("*").eq("id", userId).single(),
     supabase.from("enrollments").select(`
       id,
@@ -35,7 +48,27 @@ export default async function DashboardPage() {
     `).eq("user_id", userId).eq("is_read", false).order("created_at", { ascending: false }).limit(1),
     supabase.from("attendance").select("status, date").eq("student_id", userId),
     supabase.from("test_results").select("id, score, passed, created_at, tests(title)").eq("student_id", userId),
-    supabase.from("lms_modules").select(`id, course_id, title, order_index, batches, lessons (id, title, order_index, type, lesson_type, batches)`).order("order_index")
+    supabase.from("lms_modules").select(`id, course_id, title, order_index, batches, lessons (id, title, order_index, type, lesson_type, batches)`).order("order_index"),
+    supabase
+      .from("user_progress")
+      .select(`
+        last_watched_at,
+        lessons (title)
+      `)
+      .eq("user_id", userId)
+      .eq("completed", true)
+      .order("last_watched_at", { ascending: false })
+      .limit(3),
+    supabase
+      .from("student_daily_activity")
+      .select("date, active_seconds")
+      .eq("student_id", userId),
+    supabase
+      .from("events")
+      .select("*")
+      .gte("event_date", todayISO)
+      .order("event_date", { ascending: true })
+      .limit(5),
   ]);
 
   let student = studentRes.data;
@@ -60,7 +93,7 @@ export default async function DashboardPage() {
 
     return (
       <UnadmittedDashboard
-        student={student || { student_id: payload.student_id, name: payload.name }}
+        student={student || fallbackStudent}
         courses={coursesData || []}
       />
     );
@@ -167,12 +200,14 @@ export default async function DashboardPage() {
   let isNextLessonLocked = false;
   let batchTiming: string | null = null;
 
+  let upcomingEvents: any[] = [];
+
   if (mainEnrollment?.course_id) {
     const activeBatch = (student?.batch || mainEnrollment?.batch)?.trim().toLowerCase();
     let activeBatchId: string | null = null;
     const courseIds = enrollments.map(e => e.course_id).filter(Boolean);
     const [schedulesRes, batchesRes, assignmentsRes, submissionsRes] = await Promise.all([
-      supabase.from("schedules").select("title, batch, type, date, start_time").eq("course_id", mainEnrollment.course_id),
+      supabase.from("schedules").select("*").eq("course_id", mainEnrollment.course_id),
       supabase.from("batches").select("id, title, timing").eq("course_id", mainEnrollment.course_id),
       supabase.from("assignments").select("*, assignment_courses!inner(course_id)").in("assignment_courses.course_id", courseIds).eq("is_published", true),
       supabase.from("submissions").select("assignment_id, status").eq("student_id", userId).eq("status", "submitted")
@@ -180,6 +215,23 @@ export default async function DashboardPage() {
 
     const modules = allFetchedModules.filter((m: any) => m.course_id === mainEnrollment.course_id);
     const schedules = schedulesRes.data || [];
+
+    // Compute upcoming events & schedules from already-fetched queries (zero extra round-trip)
+    const normalizedBatch = student?.batch?.trim().toLowerCase();
+    const events = eventsRes.data || [];
+    const upcomingSchedules = schedules
+      .filter((s: any) => {
+        if (!s.date || s.date < todayISO) return false;
+        const sBatch = s.batch?.trim().toLowerCase();
+        return !sBatch || sBatch === "all batches" || sBatch === "all" || !normalizedBatch || sBatch === normalizedBatch;
+      })
+      .sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)))
+      .slice(0, 5);
+    const filteredEvents = events.filter((e: any) => !e.course_id || courseIds.includes(e.course_id));
+    upcomingEvents = [
+      ...filteredEvents.map((e: any) => ({ ...e, event_date: e.event_date, type: e.type || "event" })),
+      ...upcomingSchedules.map((s: any) => ({ ...s, event_date: s.date, type: s.type || "class" })),
+    ].sort((a, b) => new Date(a.event_date).getTime() - new Date(b.event_date).getTime());
     const batches = batchesRes.data || [];
     const rawAssignments = assignmentsRes.data || [];
     const rawSubmissions = submissionsRes.data || [];
@@ -400,48 +452,12 @@ export default async function DashboardPage() {
     }
   }
 
-  // 4. Fetch upcoming events/schedules
-  let upcomingEvents: any[] = [];
-  if (mainEnrollment?.course_id) {
-    const normalizedBatch = student?.batch?.trim().toLowerCase();
-    const todayISO = new Date().toISOString().split('T')[0];
-    const [eventsRes, schedulesRes] = await Promise.all([
-      supabase.from("events").select("*").gte("event_date", todayISO).order("event_date", { ascending: true }).limit(5),
-      supabase.from("schedules").select("*").eq("course_id", mainEnrollment.course_id).gte("date", todayISO).order("date", { ascending: true }).limit(5)
-    ]);
-
-    const events = eventsRes.data || [];
-    const schedules = (schedulesRes.data || []).filter(s => {
-      const sBatch = s.batch?.trim().toLowerCase();
-      const batchMatch = !sBatch || sBatch === "all batches" || sBatch === "all" || !normalizedBatch || sBatch === normalizedBatch;
-      return batchMatch;
-    });
-
-    const courseIds = enrollments.map(e => e.course_id);
-    const filteredEvents = events.filter(e => !e.course_id || courseIds.includes(e.course_id));
-
-    upcomingEvents = [
-      ...filteredEvents.map(e => ({ ...e, event_date: e.event_date, type: e.type || 'event' })),
-      ...schedules.map(s => ({ ...s, event_date: s.date, type: s.type || 'class' }))
-    ].sort((a, b) => new Date(a.event_date).getTime() - new Date(b.event_date).getTime());
-  }
-
-  // 5. Fetch recent activities
-  const { data: recentProgress } = await supabase
-    .from("user_progress")
-    .select(`
-      last_watched_at,
-      lessons (title)
-    `)
-    .eq("user_id", userId)
-    .eq("completed", true)
-    .order("last_watched_at", { ascending: false })
-    .limit(3);
-
-  const recentActivities = recentProgress?.map((p: any) => ({
+  // 4. Recent activities (already fetched in parallel Batch 1)
+  const recentProgress = recentProgressRes.data || [];
+  const recentActivities = recentProgress.map((p: any) => ({
     title: p.lessons?.title || "Lesson Completed",
     completed_at: p.last_watched_at
-  })) || [];
+  }));
 
   // 6. Calculate Streak count
   const completedDates = Array.from(new Set(
@@ -496,11 +512,7 @@ export default async function DashboardPage() {
     };
   });
 
-  // Fetch daily activity records from Supabase
-  const { data: activityRecords } = await supabase
-    .from("student_daily_activity")
-    .select("date, active_seconds")
-    .eq("student_id", userId);
+  const activityRecords = activityRecordsRes.data || [];
 
   return (
     <DashboardClient

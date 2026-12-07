@@ -88,6 +88,16 @@ export default function RootLayout({
                 } else {
                   document.documentElement.classList.remove('dark');
                 }
+                window.__visionDeferredInstallPrompt = null;
+                window.addEventListener('beforeinstallprompt', function(e) {
+                  e.preventDefault();
+                  window.__visionDeferredInstallPrompt = e;
+                  window.dispatchEvent(new Event('vision:beforeinstallprompt'));
+                });
+                window.addEventListener('appinstalled', function() {
+                  window.__visionDeferredInstallPrompt = null;
+                  window.dispatchEvent(new Event('vision:appinstalled'));
+                });
               } catch (e) {}
             `,
           }}

@@ -1,13 +1,5 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { 
-  FileText, 
-  Video, 
-  Download, 
-  ExternalLink,
-  Search,
-  BookOpen
-} from "lucide-react";
 import { verifyToken } from "@/lib/auth-custom";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
 import MaterialsClient from "./MaterialsClient";
@@ -23,39 +15,49 @@ export default async function MaterialsPage() {
   const payload = await verifyToken(token);
   if (!payload) redirect("/login");
 
+  const studentId = payload.id;
   const supabase = createPublicSupabaseClient();
 
-  // 1. Get Student Batch & Enrollments
-  const { data: student } = await supabase
-    .from("students")
-    .select("batch")
-    .eq("id", payload.id)
-    .single();
+  // 1. Get Student Batch & Enrollments in parallel
+  const [studentRes, enrollmentsRes] = await Promise.all([
+    supabase
+      .from("students")
+      .select("batch")
+      .eq("id", studentId)
+      .single(),
+    supabase
+      .from("enrollments")
+      .select("course_id, batch")
+      .eq("student_id", studentId),
+  ]);
 
-  const { data: enrollments } = await supabase
-    .from("enrollments")
-    .select("course_id, batch")
-    .eq("student_id", payload.id);
+  const student = studentRes.data;
+  const enrollments = enrollmentsRes.data;
 
   const activeBatch = (student?.batch || enrollments?.[0]?.batch || "").trim().toLowerCase();
   const courseIds = enrollments?.map(e => e.course_id).filter(Boolean) || [];
 
-  // 2. Fetch ALL Schedules for these courses (to filter on client)
-  const schedules = courseIds.length > 0 ? (await supabase
-    .from("schedules")
-    .select("*")
-    .in("course_id", courseIds)).data : [];
+  // 2. Fetch Schedules & Materials in parallel
+  const [schedulesRes, materialsRes] = courseIds.length > 0
+    ? await Promise.all([
+        supabase
+          .from("schedules")
+          .select("*")
+          .in("course_id", courseIds),
+        supabase
+          .from("materials")
+          .select(`
+            *,
+            courses(title)
+          `)
+          .in("course_id", courseIds)
+          .order("created_at", { ascending: false }),
+      ])
+    : [{ data: [] }, { data: [] }];
 
-  const materials = courseIds.length > 0 ? (await supabase
-    .from("materials")
-    .select(`
-      *,
-      courses(title)
-    `)
-    .in("course_id", courseIds)
-    .order("created_at", { ascending: false })).data : [];
-
-  const count = materials?.length || 0;
+  const schedules = schedulesRes.data || [];
+  const materials = materialsRes.data || [];
+  const count = materials.length;
 
   return (
     <div className="max-w-4xl mx-auto space-y-4 animate-in fade-in duration-200">

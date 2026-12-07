@@ -13,10 +13,22 @@
   "dir": "ltr",
   "icons": [
     {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [
@@ -42,13 +54,91 @@
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "Desktop Dashboard"
+      "label": "Student Dashboard"
+    },
+    {
+      "src": "/screenshots/desktop-courses.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Courses & Syllabus Catalog"
     },
     {
       "src": "/screenshots/mobile.png",
       "sizes": "720x1280",
       "type": "image/png",
-      "label": "Mobile Dashboard"
+      "form_factor": "narrow",
+      "label": "Mobile Student Dashboard"
+    },
+    {
+      "src": "/screenshots/mobile-courses.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "My Courses & Enrollments"
+    },
+    {
+      "src": "/screenshots/mobile-curriculum.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Live Curriculum & Active Highlight"
+    },
+    {
+      "src": "/screenshots/mobile-notes.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Offline Structured Study Notes"
+    },
+    {
+      "src": "/screenshots/mobile-attendance.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Monthly Attendance & Calendar Analytics"
+    },
+    {
+      "src": "/screenshots/mobile-certificates.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Attendance, Tests & Certificates"
+    },
+    {
+      "src": "/screenshots/feature-desktop-lessons.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Interactive Lessons & Practice Showcase"
+    },
+    {
+      "src": "/screenshots/feature-desktop-courses.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Learn from Anywhere Courses Showcase"
+    },
+    {
+      "src": "/screenshots/feature-mobile-lessons.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Learn. Practice. Master. Showcase"
+    },
+    {
+      "src": "/screenshots/feature-mobile-courses.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Offline Course Modules Showcase"
+    },
+    {
+      "src": "/screenshots/feature-mobile-certificates.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Verified Institute Certificates Showcase"
     }
   ],
   "categories": [

@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { LIGHT_LESSON_COLUMNS, requireAuthenticatedStudent } from "@/lib/curriculum-api-auth";
+import {
+  getStudentCourseBatchContext,
+  isAssignedToBatch,
+  isLessonScheduledForBatch,
+} from "@/lib/schedule-filter";
 
 export async function GET(
   _request: Request,
@@ -14,22 +19,39 @@ export async function GET(
       return NextResponse.json({ error: "Missing courseId or chapterId" }, { status: 400 });
     }
 
-    const { supabase } = auth;
+    const { userId, supabase } = auth;
 
-    // Verify chapter exists and belongs to a module inside courseId
-    const { data: chapterRow, error: chErr } = await supabase
-      .from("lms_chapters")
-      .select("id, module_id, lms_modules!inner(course_id)")
-      .eq("id", chapterId)
-      .maybeSingle();
+    // Verify chapter belongs to courseId & fetch batch/schedule context in parallel
+    const [chapterRes, batchCtx] = await Promise.all([
+      supabase
+        .from("lms_chapters")
+        .select("id, module_id, title, batches, lms_modules!inner(course_id, batches)")
+        .eq("id", chapterId)
+        .maybeSingle(),
+      getStudentCourseBatchContext(supabase, userId, courseId),
+    ]);
 
-    if (chErr) {
-      return NextResponse.json({ error: chErr.message }, { status: 500 });
+    if (chapterRes.error) {
+      return NextResponse.json({ error: chapterRes.error.message }, { status: 500 });
     }
 
-    const chapterCourseId = (chapterRow as any)?.lms_modules?.course_id;
+    const chapterRow = chapterRes.data as any;
+    const chapterCourseId = chapterRow?.lms_modules?.course_id;
     if (!chapterRow || (chapterCourseId && chapterCourseId !== courseId)) {
       return NextResponse.json({ error: "Chapter not found" }, { status: 404 });
+    }
+
+    const { activeBatch, activeBatchId, allSchedules } = batchCtx;
+    if (
+      !isAssignedToBatch(chapterRow.lms_modules, activeBatchId) ||
+      !isAssignedToBatch(chapterRow, activeBatchId)
+    ) {
+      return NextResponse.json({
+        courseId,
+        chapterId,
+        moduleId: chapterRow.module_id,
+        lessons: [],
+      });
     }
 
     const { data: lessons, error: lessonsErr } = await supabase
@@ -42,11 +64,16 @@ export async function GET(
       return NextResponse.json({ error: lessonsErr.message }, { status: 500 });
     }
 
+    // Filter out lessons with no schedule for this student's batch
+    const scheduledLessons = (lessons || []).filter((l: any) =>
+      isLessonScheduledForBatch(l, allSchedules, activeBatch, activeBatchId)
+    );
+
     return NextResponse.json({
       courseId,
       chapterId,
       moduleId: chapterRow.module_id,
-      lessons: lessons || [],
+      lessons: scheduledLessons,
     });
   } catch (error: any) {
     return NextResponse.json(

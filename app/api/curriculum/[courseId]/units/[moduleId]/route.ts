@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
 import { LIGHT_LESSON_COLUMNS, requireAuthenticatedStudent } from "@/lib/curriculum-api-auth";
+import {
+  getHighlightDatesSet,
+  getMatchingScheduleForLesson,
+  getStudentCourseBatchContext,
+  isAssignedToBatch,
+} from "@/lib/schedule-filter";
 
 export async function GET(
   _request: Request,
@@ -14,24 +20,32 @@ export async function GET(
       return NextResponse.json({ error: "Missing courseId or moduleId" }, { status: 400 });
     }
 
-    const { supabase } = auth;
+    const { userId, supabase } = auth;
 
-    // Verify module belongs to this course
-    const { data: moduleRow, error: modErr } = await supabase
-      .from("lms_modules")
-      .select("id, course_id")
-      .eq("id", moduleId)
-      .eq("course_id", courseId)
-      .maybeSingle();
+    // Verify module belongs to this course and fetch student's batch/schedule context
+    const [modRes, batchCtx] = await Promise.all([
+      supabase
+        .from("lms_modules")
+        .select("id, course_id, batches")
+        .eq("id", moduleId)
+        .eq("course_id", courseId)
+        .maybeSingle(),
+      getStudentCourseBatchContext(supabase, userId, courseId),
+    ]);
 
-    if (modErr) {
-      return NextResponse.json({ error: modErr.message }, { status: 500 });
+    if (modRes.error) {
+      return NextResponse.json({ error: modRes.error.message }, { status: 500 });
     }
-    if (!moduleRow) {
+    if (!modRes.data) {
       return NextResponse.json({ error: "Unit not found" }, { status: 404 });
     }
 
-    const [chaptersRes, chapterLessonRefsRes, uncategorizedRes] = await Promise.all([
+    const { activeBatch, activeBatchId, allSchedules } = batchCtx;
+    if (!isAssignedToBatch(modRes.data, activeBatchId)) {
+      return NextResponse.json({ moduleId, courseId, chapters: [], uncategorizedLessons: [] });
+    }
+
+    const [chaptersRes, moduleLessonsRes] = await Promise.all([
       supabase
         .from("lms_chapters")
         .select("id, module_id, title, order_index, batches")
@@ -39,38 +53,57 @@ export async function GET(
         .order("order_index", { ascending: true }),
       supabase
         .from("lessons")
-        .select("id, chapter_id")
-        .eq("module_id", moduleId)
-        .not("chapter_id", "is", null),
-      supabase
-        .from("lessons")
         .select(LIGHT_LESSON_COLUMNS)
         .eq("module_id", moduleId)
-        .is("chapter_id", null)
         .order("order_index", { ascending: true }),
     ]);
 
     if (chaptersRes.error) {
       return NextResponse.json({ error: chaptersRes.error.message }, { status: 500 });
     }
+    if (moduleLessonsRes.error) {
+      return NextResponse.json({ error: moduleLessonsRes.error.message }, { status: 500 });
+    }
 
+    // Keep ONLY lessons that have a matching schedule for this student's batch
+    const highlightDates = getHighlightDatesSet(allSchedules, activeBatch);
     const countByChapter: Record<string, number> = {};
-    (chapterLessonRefsRes.data || []).forEach((row: any) => {
-      if (row.chapter_id) {
-        countByChapter[row.chapter_id] = (countByChapter[row.chapter_id] || 0) + 1;
+    const recentRefsByChapter: Record<string, { lesson_id: string; date: string; start_time?: string }[]> = {};
+    const uncategorizedLessons: any[] = [];
+
+    (moduleLessonsRes.data || []).forEach((l: any) => {
+      const match = getMatchingScheduleForLesson(l, allSchedules, activeBatch, activeBatchId);
+      if (!match) return;
+
+      if (l.chapter_id) {
+        countByChapter[l.chapter_id] = (countByChapter[l.chapter_id] || 0) + 1;
+        if (match.date && highlightDates.has(match.date)) {
+          if (!recentRefsByChapter[l.chapter_id]) recentRefsByChapter[l.chapter_id] = [];
+          recentRefsByChapter[l.chapter_id].push({
+            lesson_id: l.id,
+            date: match.date,
+            start_time: match.start_time,
+          });
+        }
+      } else {
+        uncategorizedLessons.push(l);
       }
     });
 
-    const chapters = (chaptersRes.data || []).map((ch: any) => ({
-      ...ch,
-      lesson_count: countByChapter[ch.id] || 0,
-    }));
+    // Exclude unscheduled / empty chapters
+    const chapters = (chaptersRes.data || [])
+      .filter((ch: any) => isAssignedToBatch(ch, activeBatchId) && (countByChapter[ch.id] || 0) > 0)
+      .map((ch: any) => ({
+        ...ch,
+        lesson_count: countByChapter[ch.id] || 0,
+        recent_schedule_refs: recentRefsByChapter[ch.id] || [],
+      }));
 
     return NextResponse.json({
       moduleId,
       courseId,
       chapters,
-      uncategorizedLessons: uncategorizedRes.data || [],
+      uncategorizedLessons,
     });
   } catch (error: any) {
     return NextResponse.json(

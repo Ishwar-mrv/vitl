@@ -19,27 +19,48 @@ export default async function AssignmentsPage() {
   const payload = await verifyToken(token);
   if (!payload) redirect("/login");
 
+  const studentId = payload.id;
   const supabase = createPublicSupabaseClient();
 
-  // 1. Get Student Batch & Enrolled Course IDs
-  const [studentRes, enrollmentRes] = await Promise.all([
-    supabase.from("students").select("batch").eq("id", payload.id).single(),
-    supabase.from("enrollments").select("course_id, batch").eq("student_id", payload.id)
+  // 1. Get Student Batch, Enrolled Course IDs & Submissions in parallel
+  const [studentRes, enrollmentRes, submissionsRes] = await Promise.all([
+    supabase.from("students").select("batch").eq("id", studentId).single(),
+    supabase.from("enrollments").select("course_id, batch").eq("student_id", studentId),
+    supabase
+      .from("submissions")
+      .select("assignment_id, lesson_id, status, content_url, score, feedback, graded_at")
+      .eq("student_id", studentId),
   ]);
 
   const student = studentRes.data;
   const enrollments = enrollmentRes.data || [];
+  const submissions = submissionsRes.data || [];
   const courseIds = enrollments.map(e => e.course_id).filter(Boolean);
   const activeBatch = (student?.batch || enrollments[0]?.batch || "").trim();
 
-  // 2. Fetch schedules and batches for these courses in parallel
-  const [schedulesRes, batchesRes] = courseIds.length > 0 ? await Promise.all([
-    supabase.from("schedules").select("*").in("course_id", courseIds),
-    supabase.from("batches").select("id, title").in("course_id", courseIds)
-  ]) : [{ data: [] }, { data: [] }];
+  // 2. Fetch schedules, batches, task lessons & assignments in ONE parallel batch
+  const [schedulesRes, batchesRes, taskLessonsRes, assignmentsRes] = courseIds.length > 0
+    ? await Promise.all([
+        supabase.from("schedules").select("*").in("course_id", courseIds),
+        supabase.from("batches").select("id, title").in("course_id", courseIds),
+        supabase
+          .from("lessons")
+          .select("id, title, course_id, notes_content, assignment_file, lesson_type, type, batches, created_at")
+          .in("course_id", courseIds)
+          .or("lesson_type.eq.assignment,type.eq.assignment,lesson_type.eq.project,type.eq.project"),
+        supabase
+          .from("assignments")
+          .select("*, courses:courses!assignments_course_id_fkey(title), assignment_courses!inner(course_id)")
+          .in("assignment_courses.course_id", courseIds)
+          .eq("is_published", true)
+          .order("due_date", { ascending: true }),
+      ])
+    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
 
   const schedulesRaw = schedulesRes.data || [];
   const batches = batchesRes.data || [];
+  const taskLessons = taskLessonsRes.data || [];
+  const assignments = assignmentsRes.data || [];
 
   const activeBatchLower = activeBatch.toLowerCase();
   const activeBatchMatch = batches.find((b: any) => {
@@ -67,13 +88,6 @@ export default async function AssignmentsPage() {
     return t === "assignment" || t === "project";
   });
 
-  // 3. Fetch curriculum lessons that are assignment or project type
-  const taskLessons = courseIds.length > 0 ? (await supabase
-    .from("lessons")
-    .select("id, title, course_id, notes_content, assignment_file, lesson_type, type, batches, created_at")
-    .in("course_id", courseIds)
-    .or("lesson_type.eq.assignment,type.eq.assignment,lesson_type.eq.project,type.eq.project")).data : [];
-
   const normalize = (str: string) => str.toLowerCase().replace(/[^a-z0-9]/g, "").trim();
 
   // Match curriculum lessons to live schedules
@@ -90,14 +104,6 @@ export default async function AssignmentsPage() {
       return normalize(lessonPart) === normalize(lesson.title);
     });
   });
-
-  // 4. Fetch traditional Assignments table entries (published)
-  const assignments = courseIds.length > 0 ? (await supabase
-    .from("assignments")
-    .select("*, courses:courses!assignments_course_id_fkey(title), assignment_courses!inner(course_id)")
-    .in("assignment_courses.course_id", courseIds)
-    .eq("is_published", true)
-    .order("due_date", { ascending: true })).data : [];
 
   const filteredTraditionalAssignments = (assignments || []).filter(a => {
     // If it has a batches array, filter by student's batch
@@ -118,12 +124,6 @@ export default async function AssignmentsPage() {
     // If both batches array and legacy batch are empty/null, it is unscheduled and should be hidden!
     return false;
   });
-
-  // 5. Fetch Submissions
-  const { data: submissions } = await supabase
-    .from("submissions")
-    .select("assignment_id, lesson_id, status, content_url, score, feedback, graded_at")
-    .eq("student_id", payload.id);
 
   // 6. Find the matching schedule for each lesson to get due date
   const scheduledLessonsWithSchedule = scheduledLessons.map(lesson => {
@@ -173,7 +173,7 @@ export default async function AssignmentsPage() {
         <AssignmentsClient
           initialAssignments={allAssignments}
           initialSubmissions={submissions || []}
-          studentId={payload.id}
+          studentId={studentId}
         />
       )}
     </div>

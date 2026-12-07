@@ -5,6 +5,12 @@ import { verifyToken } from "@/lib/auth-custom";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
 import { CurriculumClient } from "@/components/student/CurriculumClient";
 import { CurriculumSkeleton } from "@/components/dashboard/DashboardSkeletons";
+import {
+  getHighlightDatesSet,
+  getMatchingScheduleForLesson,
+  isAssignedToBatch,
+  resolveActiveBatchId,
+} from "@/lib/schedule-filter";
  
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -87,7 +93,7 @@ async function CurriculumContent({
       .single(),
     supabase
       .from("lms_modules")
-      .select("id, course_id, title, order_index, batches, lessons(id)")
+      .select("id, course_id, title, order_index, batches, lessons(id, title, type, lesson_type, batches, chapter_id, order_index)")
       .eq("course_id", courseId)
       .order("order_index"),
     supabase
@@ -106,18 +112,49 @@ async function CurriculumContent({
   ]);
 
   const courseData = courseRes.data;
-  const modulesData = (modulesRes.data || []).map((m: any) => ({
-    id: m.id,
-    course_id: m.course_id,
-    title: m.title,
-    order_index: m.order_index,
-    batches: m.batches,
-    lesson_ids: (m.lessons || []).map((l: any) => l.id),
-    lessons: [], // Lazy-loaded per unit/chapter on demand
-  }));
   const initialProgress = progressRes.data?.map(p => p.lesson_id) || [];
   const rawSchedules = schedulesRes.data || [];
   const batchesData = batchesRes.data || [];
+  const activeBatchId = resolveActiveBatchId(activeBatch, batchesData);
+  const highlightDates = getHighlightDatesSet(rawSchedules, activeBatch);
+
+  // Only include Units (Modules) that belong to student's batch AND have >= 1 scheduled lesson
+  const modulesData = (modulesRes.data || [])
+    .filter((m: any) => isAssignedToBatch(m, activeBatchId))
+    .map((m: any) => {
+      const scheduledLessonIds: string[] = [];
+      const recentScheduleRefs: { lesson_id: string; chapter_id: string | null; date: string; start_time?: string }[] = [];
+
+      const sortedModuleLessons = [...(m.lessons || [])].sort(
+        (a: any, b: any) => (a.order_index ?? 0) - (b.order_index ?? 0)
+      );
+
+      sortedModuleLessons.forEach((l: any) => {
+        const match = getMatchingScheduleForLesson(l, rawSchedules, activeBatch, activeBatchId);
+        if (!match) return;
+        scheduledLessonIds.push(l.id);
+        if (match.date && highlightDates.has(match.date)) {
+          recentScheduleRefs.push({
+            lesson_id: l.id,
+            chapter_id: l.chapter_id || null,
+            date: match.date,
+            start_time: match.start_time,
+          });
+        }
+      });
+
+      return {
+        id: m.id,
+        course_id: m.course_id,
+        title: m.title,
+        order_index: m.order_index,
+        batches: m.batches,
+        lesson_ids: scheduledLessonIds,
+        recent_schedule_refs: recentScheduleRefs,
+        lessons: [], // Lazy-loaded per unit/chapter on demand
+      };
+    })
+    .filter((m: any) => m.lesson_ids.length > 0);
 
   // Filter schedules in JS
   const normalizedActiveBatch = activeBatch?.trim().toLowerCase();

@@ -27,6 +27,131 @@ import {
   X
 } from "lucide-react";
 
+interface CourseBannerProps {
+  imageUrl?: string | null;
+  title: string;
+  accentGradient: string;
+  icon: React.ReactNode;
+  badges?: React.ReactNode;
+  heightClass?: string;
+}
+
+function getCourseVisuals(title: string) {
+  const titleLower = (title || "").toLowerCase();
+  if (titleLower.includes("web") || titleLower.includes("html") || titleLower.includes("css")) {
+    return {
+      icon: <Code2 size={22} />,
+      iconBg: "bg-orange-500/15 text-orange-500 border-orange-500/25",
+      accentGradient: "from-orange-500/20 via-amber-500/10 to-slate-900/5",
+    };
+  }
+  if (titleLower.includes("python") || titleLower.includes("programming") || titleLower.includes("code") || titleLower.includes("dsa") || titleLower.includes("algorithm")) {
+    return {
+      icon: <Code2 size={22} />,
+      iconBg: "bg-blue-500/15 text-blue-500 border-blue-500/25",
+      accentGradient: "from-blue-600/20 via-sky-500/10 to-indigo-500/10",
+    };
+  }
+  if (titleLower.includes("security") || titleLower.includes("cyber") || titleLower.includes("ethical")) {
+    return {
+      icon: <ShieldCheck size={22} />,
+      iconBg: "bg-emerald-500/15 text-emerald-500 border-emerald-500/25",
+      accentGradient: "from-emerald-600/20 via-teal-500/10 to-slate-500/10",
+    };
+  }
+  if (titleLower.includes("excel") || titleLower.includes("office") || titleLower.includes("tally") || titleLower.includes("workspace")) {
+    return {
+      icon: <FileSpreadsheet size={22} />,
+      iconBg: "bg-emerald-500/15 text-emerald-500 border-emerald-500/25",
+      accentGradient: "from-emerald-500/20 via-green-500/10 to-teal-500/10",
+    };
+  }
+  if (titleLower.includes("ai") || titleLower.includes("prompt") || titleLower.includes("machine") || titleLower.includes("artificial")) {
+    return {
+      icon: <Cpu size={22} />,
+      iconBg: "bg-violet-500/15 text-violet-500 border-violet-500/25",
+      accentGradient: "from-violet-600/20 via-fuchsia-500/10 to-indigo-500/10",
+    };
+  }
+  return {
+    icon: <GraduationCap size={22} />,
+    iconBg: "bg-sky-500/15 text-sky-500 border-sky-500/25",
+    accentGradient: "from-sky-500/20 via-blue-500/10 to-indigo-500/10",
+  };
+}
+
+function resolveCourseImageUrl(course: any): string | null {
+  const raw = course?.image_url || course?.thumbnail_url || course?.banner_url || course?.cover_image;
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function CourseBanner({
+  imageUrl,
+  title,
+  accentGradient,
+  icon,
+  badges,
+  heightClass = "aspect-video",
+}: CourseBannerProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [imageUrl]);
+
+  const showImage = Boolean(imageUrl && !imgFailed);
+
+  return (
+    <div
+      className={`relative w-full ${heightClass} overflow-hidden border-b`}
+      style={{
+        backgroundColor: "var(--surface-2)",
+        borderColor: "var(--border)",
+      }}
+    >
+      {showImage ? (
+        <>
+          <img
+            src={imageUrl as string}
+            alt={title}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-slate-950/15 to-slate-950/35 pointer-events-none"
+          />
+        </>
+      ) : (
+        <div
+          className={`w-full h-full bg-gradient-to-br ${accentGradient} flex items-center justify-center relative`}
+        >
+          <div
+            className="w-12 h-12 rounded-2xl border flex items-center justify-center shadow-xs backdrop-blur-xs"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--surface) 82%, transparent)",
+              borderColor: "var(--border)",
+              color: "var(--primary)",
+            }}
+          >
+            {icon}
+          </div>
+        </div>
+      )}
+
+      {badges && (
+        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-start justify-end gap-1.5 flex-wrap pointer-events-none">
+          {badges}
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface CoursesClientProps {
   initialEnrollments: any[];
   allCourses: any[];
@@ -90,38 +215,22 @@ export function CoursesClient({
       const lessonsCount = lessonsCountMap[courseId] ?? 0;
       const duration = course.duration || "Self-Paced";
 
-      // Custom icon and color based on title/code
-      const titleLower = (course.title || "").toLowerCase();
-      let icon = <Layers size={22} />;
-      let iconBg = "bg-sky-500 text-white";
-
-      if (titleLower.includes("dca") || titleLower.includes("computer")) {
-        icon = <Layers size={22} />;
-        iconBg = "bg-sky-500 text-white";
-      } else if (titleLower.includes("excel") || titleLower.includes("office") || titleLower.includes("tally")) {
-        icon = <FileSpreadsheet size={22} />;
-        iconBg = "bg-emerald-600 text-white";
-      } else if (titleLower.includes("ai") || titleLower.includes("prompt") || titleLower.includes("machine")) {
-        icon = <Cpu size={22} />;
-        iconBg = "bg-rose-500 text-white";
-      } else if (titleLower.includes("python") || titleLower.includes("programming") || titleLower.includes("web") || titleLower.includes("code")) {
-        icon = <Code2 size={22} />;
-        iconBg = "bg-blue-600 text-white";
-      }
+      const visuals = getCourseVisuals(course.title || "");
 
       return {
         id: enrollment.id,
         courseId,
         title: course.title || "Course Title",
         subtitle: course.description || "Comprehensive institute verified curriculum",
+        imageUrl: resolveCourseImageUrl(course),
         batch: enrollment.batch || null,
         progress,
         isCompleted,
         duration,
         modulesCount,
         lessonsCount,
-        icon,
-        iconBg,
+        icon: visuals.icon,
+        accentGradient: visuals.accentGradient,
         nextLessonId: enrollment.next_lesson_id || null,
       };
     });
@@ -138,23 +247,7 @@ export function CoursesClient({
     return allCourses
       .filter((c: any) => !enrolledIds.has(c.id))
       .map((c: any, idx: number) => {
-        const titleLower = (c.title || "").toLowerCase();
-        let iconBg = "bg-purple-100 text-purple-600";
-        let iconType = "cap";
-
-        if (titleLower.includes("web") || titleLower.includes("html") || titleLower.includes("css")) {
-          iconBg = "bg-orange-100 text-orange-600";
-          iconType = "html";
-        } else if (titleLower.includes("python") || titleLower.includes("programming") || titleLower.includes("code")) {
-          iconBg = "bg-sky-100 text-sky-600";
-          iconType = "python";
-        } else if (titleLower.includes("security") || titleLower.includes("cyber") || titleLower.includes("ethical")) {
-          iconBg = "bg-slate-100 text-slate-700";
-          iconType = "shield";
-        } else if (titleLower.includes("excel") || titleLower.includes("office") || titleLower.includes("tally")) {
-          iconBg = "bg-emerald-100 text-emerald-700";
-          iconType = "cap";
-        }
+        const visuals = getCourseVisuals(c.title || "");
 
         // Proper fee calculation from DB columns (fee & discount_fee)
         const fee = typeof c.fee === "number" ? c.fee : (typeof c.price === "number" ? c.price : 0);
@@ -183,6 +276,7 @@ export function CoursesClient({
           id: c.id,
           title: c.title || "Course",
           subtitle: c.description || "Comprehensive institute verified curriculum",
+          imageUrl: resolveCourseImageUrl(c),
           duration: c.duration || "Self-Paced",
           modules: modulesCountMap[c.id] ?? (c.curriculum?.length || 0),
           lessons: lessonsCountMap[c.id] ?? 0,
@@ -193,8 +287,8 @@ export function CoursesClient({
           isNew: idx < 3,
           isPaid,
           features,
-          iconBg,
-          iconType
+          icon: visuals.icon,
+          accentGradient: visuals.accentGradient,
         };
       });
   }, [allCourses, initialEnrollments, modulesCountMap, lessonsCountMap]);
@@ -309,99 +403,104 @@ export function CoursesClient({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {enrolledCourses.map((course: any) => (
-                <div 
+                <div
                   key={course.id}
-                  className="bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 p-4 space-y-3 shadow-2xs transition-all duration-150 hover:shadow-xs flex flex-col justify-between"
+                  className="group rounded-2xl border overflow-hidden shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between"
+                  style={{
+                    backgroundColor: "var(--surface)",
+                    borderColor: "var(--border)",
+                  }}
                 >
-                  {/* Header: Icon + Badges on Top Row, Title Full-Width below */}
-                  <div className="space-y-2">
-                    {/* Top Row: Icon on left, Batch & Status badges on right */}
-                    <div className="flex items-center justify-between gap-2">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs font-bold text-xs ${course.iconBg}`}>
-                        {course.icon}
-                      </div>
+                  <div>
+                    <CourseBanner
+                      imageUrl={course.imageUrl}
+                      title={formatTitleCase(course.title)}
+                      accentGradient={course.accentGradient}
+                      icon={course.icon}
+                      badges={
+                        <>
+                          {course.batch && (
+                            <span
+                              className="text-[11px] font-semibold text-white bg-slate-900/75 border border-white/15 backdrop-blur-md px-2 py-0.5 rounded-md max-w-[140px] truncate"
+                              title={`Batch: ${course.batch}`}
+                            >
+                              {course.batch}
+                            </span>
+                          )}
+                          {course.isCompleted ? (
+                            <span className="text-[11px] font-bold text-white bg-emerald-600/90 border border-emerald-400/30 backdrop-blur-md px-2 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0">
+                              <Check size={11} />
+                              Completed
+                            </span>
+                          ) : (
+                            <span className="text-[11px] font-bold text-slate-950 bg-amber-400/95 border border-amber-300/40 backdrop-blur-md px-2 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0">
+                              <Clock size={11} />
+                              In progress
+                            </span>
+                          )}
+                        </>
+                      }
+                    />
 
-                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                        {course.batch && (
-                          <span 
-                            className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md inline-flex items-center gap-1 max-w-[160px] truncate"
-                            title={`Batch: ${course.batch}`}
-                          >
-                            <span className="truncate">{course.batch}</span>
-                          </span>
-                        )}
-                        {course.isCompleted ? (
-                          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0">
-                            <Check size={12} />
-                            Completed
-                          </span>
-                        ) : (
-                          <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md inline-flex items-center gap-1 shrink-0">
-                            <Clock size={12} />
-                            In progress
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Title - Full Width, line-clamp-2 */}
-                    <div className="pt-0.5">
-                      <h3 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">
+                    <div className="p-4 pb-0">
+                      <h3
+                        className="text-sm font-bold leading-snug line-clamp-2"
+                        style={{ color: "var(--text)" }}
+                      >
                         {formatTitleCase(course.title)}
                       </h3>
                     </div>
                   </div>
 
-                  <div className="space-y-2.5">
-                    {/* Progress Bar (8px height + label below) */}
+                  <div className="p-4 pt-3 space-y-3 mt-auto">
+                    {/* Progress Bar */}
                     <ProgressBar
                       value={course.progress}
-                      label={pluralize(course.lessonsCount, "lesson")}
+                      label={pluralize(course.modulesCount, "module")}
                       rightLabel={`${course.progress}% complete`}
                     />
 
-                    {/* Meta items: Duration, Modules, Lessons */}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-slate-600 pt-2.5 border-t border-slate-100">
+                    {/* Meta items: Duration & Modules */}
+                    <div
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-medium pt-2.5 border-t"
+                      style={{ color: "var(--text-muted)", borderColor: "var(--border)" }}
+                    >
                       <span className="inline-flex items-center gap-1 min-w-0">
-                        <Clock size={12} className="text-blue-600 shrink-0" />
+                        <Clock size={12} className="shrink-0" style={{ color: "var(--primary)" }} />
                         <span className="truncate">{course.duration}</span>
                       </span>
                       <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                        <BookOpen size={12} className="text-blue-600 shrink-0" />
+                        <BookOpen size={12} className="shrink-0" style={{ color: "var(--primary)" }} />
                         <span>{pluralize(course.modulesCount, "module")}</span>
                       </span>
-                      <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                        <FileText size={12} className="text-blue-600 shrink-0" />
-                        <span>{pluralize(course.lessonsCount, "lesson")}</span>
-                      </span>
                     </div>
-                  </div>
 
-                  {/* Action Buttons: Continue Learning & View Syllabus */}
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <Link
-                      href={course.nextLessonId ? `/curriculum?course=${course.courseId}&lessonId=${course.nextLessonId}` : `/curriculum?course=${course.courseId}`}
-                      className="btn-app-primary text-xs px-2.5 flex items-center justify-center gap-1.5 whitespace-nowrap"
-                    >
-                      {course.isCompleted ? (
-                        <>
-                          <RotateCcw size={13} className="shrink-0" />
-                          <span>Review course</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play size={12} className="fill-current shrink-0" />
-                          <span>Continue</span>
-                        </>
-                      )}
-                    </Link>
+                    {/* Action Buttons: Start / Review & View Syllabus */}
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <Link
+                        href={`/curriculum?course=${course.courseId}`}
+                        className="btn-app-primary text-xs px-2.5 flex items-center justify-center gap-1.5 whitespace-nowrap"
+                      >
+                        {course.isCompleted ? (
+                          <>
+                            <RotateCcw size={13} className="shrink-0" />
+                            <span>Review course</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play size={12} className="fill-current shrink-0" />
+                            <span>Start</span>
+                          </>
+                        )}
+                      </Link>
 
-                    <Link
-                      href={`/curriculum?course=${course.courseId}&tab=syllabus`}
-                      className="btn-app-secondary text-xs px-2.5 flex items-center justify-center text-center whitespace-nowrap"
-                    >
-                      <span>View syllabus</span>
-                    </Link>
+                      <Link
+                        href={`/curriculum?course=${course.courseId}&tab=syllabus`}
+                        className="btn-app-secondary text-xs px-2.5 flex items-center justify-center text-center whitespace-nowrap"
+                      >
+                        <span>View syllabus</span>
+                      </Link>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -421,27 +520,53 @@ export function CoursesClient({
             {/* Filter pills and mini search */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
               {/* Search box */}
-              <div className="relative w-full sm:w-52">
-                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <div className="relative w-full sm:w-56">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
                 <input
                   type="text"
-                  placeholder="Search courses, modules..."
+                  placeholder="Search courses..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full min-h-[44px] pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 font-medium placeholder:text-slate-500"
+                  className="w-full min-h-[44px] pl-9 pr-9 py-2 text-sm rounded-xl border outline-none focus:border-[var(--primary)] font-medium transition-colors"
+                  style={{
+                    backgroundColor: "var(--surface-2)",
+                    borderColor: "var(--border)",
+                    color: "var(--text)",
+                  }}
                 />
+                {searchQuery.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear course search"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface)] cursor-pointer"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
 
               {/* Filter pills */}
-              <div className="flex items-center gap-1.5 text-xs font-bold">
+              <div className="flex items-center gap-1.5 text-xs font-bold overflow-x-auto scrollbar-hide">
                 {(["all", "free", "paid", "popular"] as const).map((filterKey) => (
                   <button
                     key={filterKey}
                     type="button"
                     onClick={() => setExploreFilter(filterKey)}
                     className={`flex-1 sm:flex-initial min-h-[44px] px-3 py-1.5 rounded-xl transition-all duration-150 cursor-pointer text-center whitespace-nowrap capitalize touch-manipulation ${
-                      exploreFilter === filterKey ? "bg-blue-600 text-white shadow-2xs" : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200/80"
+                      exploreFilter === filterKey
+                        ? "bg-[var(--primary)] text-white shadow-2xs"
+                        : "border hover:opacity-90"
                     }`}
+                    style={
+                      exploreFilter === filterKey
+                        ? undefined
+                        : {
+                            backgroundColor: "var(--surface-2)",
+                            color: "var(--text)",
+                            borderColor: "var(--border)",
+                          }
+                    }
                   >
                     {filterKey}
                   </button>
@@ -456,72 +581,100 @@ export function CoursesClient({
               {filteredExploreCourses.map((course: any) => (
                 <div
                   key={course.id}
-                  className="bg-white rounded-xl border border-slate-200/80 hover:border-slate-300 p-4 shadow-2xs transition-all duration-150 hover:shadow-xs flex flex-col justify-between gap-3 min-w-0 overflow-hidden"
+                  className="group rounded-2xl border shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between min-w-0 overflow-hidden"
+                  style={{
+                    backgroundColor: "var(--surface)",
+                    borderColor: "var(--border)",
+                  }}
                 >
-                  <div className="space-y-2.5 min-w-0">
-                    {/* Top: Icon + Badges */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${course.iconBg}`}>
-                        {course.iconType === "cap" && <GraduationCap size={18} />}
-                        {course.iconType === "html" && <Code2 size={18} />}
-                        {course.iconType === "python" && <Code2 size={18} />}
-                        {course.iconType === "shield" && <ShieldCheck size={18} />}
-                      </div>
-
-                      <div className="flex items-center gap-1 flex-wrap justify-end">
-                        {course.isPopular && (
-                          <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-md whitespace-nowrap">
-                            Popular
+                  <div className="min-w-0">
+                    {/* Top: Course Cover Image or Themed Fallback + Badges */}
+                    <CourseBanner
+                      imageUrl={course.imageUrl}
+                      title={formatTitleCase(course.title)}
+                      accentGradient={course.accentGradient}
+                      icon={course.icon}
+                      badges={
+                        <>
+                          {course.isPopular && (
+                            <span className="text-[11px] font-bold text-slate-950 bg-amber-400/95 border border-amber-300/40 backdrop-blur-md px-2 py-0.5 rounded-md whitespace-nowrap">
+                              Popular
+                            </span>
+                          )}
+                          <span
+                            className={`text-[11px] font-bold backdrop-blur-md px-2 py-0.5 rounded-md whitespace-nowrap border ${
+                              course.isPaid
+                                ? "bg-slate-900/75 text-white border-white/15"
+                                : "bg-emerald-600/90 text-white border-emerald-400/30"
+                            }`}
+                          >
+                            {course.isPaid ? "Paid" : "Free"}
                           </span>
-                        )}
-                        <span className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200/70 px-2 py-0.5 rounded-md whitespace-nowrap">
-                          {course.isPaid ? "Paid" : "Free"}
-                        </span>
-                      </div>
-                    </div>
+                        </>
+                      }
+                    />
 
-                    {/* Title */}
-                    <div className="min-h-[2.5rem] flex items-start">
-                      <h3 className="text-sm font-bold text-slate-900 leading-snug line-clamp-2">
+                    {/* Title & Meta */}
+                    <div className="p-4 pb-0 space-y-2.5 min-w-0">
+                      <h3
+                        className="text-sm font-bold leading-snug line-clamp-2"
+                        style={{ color: "var(--text)" }}
+                      >
                         {formatTitleCase(course.title)}
                       </h3>
-                    </div>
 
-                    {/* Meta: Duration, Modules, Lessons */}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-medium text-slate-600 pt-2.5 border-t border-slate-100">
-                      <span className="inline-flex items-center gap-1 min-w-0">
-                        <Clock size={12} className="text-blue-600 shrink-0" />
-                        <span className="truncate">{course.duration}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                        <BookOpen size={12} className="text-blue-600 shrink-0" />
-                        <span>{pluralize(course.modules, "module")}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                        <FileText size={12} className="text-blue-600 shrink-0" />
-                        <span>{pluralize(course.lessons, "lesson")}</span>
-                      </span>
+                      {/* Meta: Duration & Modules */}
+                      <div
+                        className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-medium pt-2.5 border-t"
+                        style={{ color: "var(--text-muted)", borderColor: "var(--border)" }}
+                      >
+                        <span className="inline-flex items-center gap-1 min-w-0">
+                          <Clock size={12} className="shrink-0" style={{ color: "var(--primary)" }} />
+                          <span className="truncate">{course.duration}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+                          <BookOpen size={12} className="shrink-0" style={{ color: "var(--primary)" }} />
+                          <span>{pluralize(course.modules, "module")}</span>
+                        </span>
+                      </div>
                     </div>
                   </div>
 
                   {/* Bottom: Pricing + Action Buttons aligned across row */}
-                  <div className="space-y-3 mt-auto">
+                  <div className="p-4 pt-3 space-y-3 mt-auto">
                     {/* Pricing row */}
-                    <div className="flex items-baseline flex-wrap gap-2 pt-0.5">
-                      <span className="text-base font-black text-slate-900">{course.price}</span>
+                    <div className="flex items-baseline flex-wrap gap-2 min-h-[24px]">
+                      <span className="text-base font-black" style={{ color: "var(--text)" }}>
+                        {course.price}
+                      </span>
                       {course.originalPrice && (
-                        <span className="text-xs text-slate-500 line-through font-medium">{course.originalPrice}</span>
+                        <span
+                          className="text-xs line-through font-medium"
+                          style={{ color: "var(--text-muted)" }}
+                        >
+                          {course.originalPrice}
+                        </span>
                       )}
                       {course.discount && (
-                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded whitespace-nowrap">
+                        <span
+                          className="text-[11px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap border"
+                          style={{
+                            backgroundColor: "color-mix(in srgb, var(--success) 14%, transparent)",
+                            color: "var(--success)",
+                            borderColor: "color-mix(in srgb, var(--success) 30%, transparent)",
+                          }}
+                        >
                           {course.discount}
                         </span>
                       )}
                     </div>
 
                     {/* Action Buttons: Enroll Now & View Details */}
-                    <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-100">
-                      <button 
+                    <div
+                      className="grid grid-cols-2 gap-2 pt-2.5 border-t"
+                      style={{ borderColor: "var(--border)" }}
+                    >
+                      <button
                         type="button"
                         onClick={() => setInquiryCourse(course)}
                         className="btn-app-primary text-xs px-2.5 flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
@@ -558,97 +711,120 @@ export function CoursesClient({
 
       {/* 5. Course Admission & Inquiry Modal */}
       {inquiryCourse && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150"
           onClick={() => setInquiryCourse(null)}
         >
-          <div 
-            className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4 border border-slate-100 relative animate-in zoom-in-95 duration-150"
+          <div
+            className="rounded-2xl shadow-2xl max-w-md w-full border relative overflow-hidden animate-in zoom-in-95 duration-150"
+            style={{
+              backgroundColor: "var(--surface)",
+              borderColor: "var(--border)",
+            }}
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Modal Banner */}
+            <CourseBanner
+              imageUrl={inquiryCourse.imageUrl}
+              title={formatTitleCase(inquiryCourse.title)}
+              accentGradient={inquiryCourse.accentGradient}
+              icon={inquiryCourse.icon}
+              heightClass="h-36"
+            />
+
             {/* Close Button */}
             <button
               type="button"
               onClick={() => setInquiryCourse(null)}
-              className="absolute top-2.5 right-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="absolute top-2.5 right-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-slate-950/60 text-white hover:bg-slate-950/80 backdrop-blur-md border border-white/15 transition-colors cursor-pointer"
               aria-label="Close course admission modal"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
 
-            {/* Modal Header */}
-            <div className="flex items-start gap-3 pr-10">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0 font-bold">
-                <GraduationCap size={22} />
-              </div>
+            <div className="p-5 space-y-4">
+              {/* Modal Header */}
               <div className="min-w-0">
-                <div className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full mb-1">
+                <div
+                  className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full mb-1.5 border"
+                  style={{
+                    backgroundColor: "color-mix(in srgb, var(--primary) 14%, transparent)",
+                    color: "var(--primary)",
+                    borderColor: "color-mix(in srgb, var(--primary) 28%, transparent)",
+                  }}
+                >
                   <ShieldCheck size={12} />
                   <span>Verified Institute Admission</span>
                 </div>
-                <h3 className="text-base font-bold text-slate-900 leading-snug line-clamp-2">
+                <h3 className="text-base font-bold leading-snug line-clamp-2" style={{ color: "var(--text)" }}>
                   {formatTitleCase(inquiryCourse.title)}
                 </h3>
               </div>
-            </div>
 
-            {/* Quick Specs Badges */}
-            <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 grid grid-cols-3 gap-2 text-center">
-              <div>
-                <span className="block text-xs text-slate-500 font-semibold">Duration</span>
-                <span className="text-xs font-bold text-slate-900">{inquiryCourse.duration}</span>
-              </div>
-              <div>
-                <span className="block text-xs text-slate-500 font-semibold">Modules</span>
-                <span className="text-xs font-bold text-slate-900">{pluralize(inquiryCourse.modules, "module")}</span>
-              </div>
-              <div>
-                <span className="block text-xs text-slate-500 font-semibold">Fee</span>
-                <span className="text-xs font-black text-blue-600">{inquiryCourse.price}</span>
-              </div>
-            </div>
-
-            {/* Admission Guidance Notice */}
-            <div className="text-xs text-slate-700 bg-amber-50/70 border border-amber-200/70 rounded-xl p-3 space-y-1">
-              <p className="font-bold text-amber-900 text-xs">
-                Direct Institute Admission Notice
-              </p>
-              <p className="text-xs text-amber-900/90 leading-relaxed">
-                Offline and online admission options are available. Connect with faculty on WhatsApp or phone for batch timings and fee details.
-              </p>
-            </div>
-
-            {/* Contact Action Buttons */}
-            <div className="space-y-2 pt-1">
-              <a
-                href={`https://wa.me/918103170595?text=${encodeURIComponent(
-                  `Hello Vision Computer Institute,\n\nI want to enroll in the "${inquiryCourse.title}" course.\nPlease share admission process, upcoming batch timings and payment details.`
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-app-primary w-full bg-emerald-600 hover:bg-emerald-700 flex items-center justify-center gap-2"
+              {/* Quick Specs Badges */}
+              <div
+                className="border rounded-xl p-3 grid grid-cols-3 gap-2 text-center"
+                style={{
+                  backgroundColor: "var(--surface-2)",
+                  borderColor: "var(--border)",
+                }}
               >
-                <MessageCircle size={16} />
-                <span>Chat on WhatsApp</span>
-              </a>
+                <div>
+                  <span className="block text-xs font-semibold" style={{ color: "var(--text-muted)" }}>Duration</span>
+                  <span className="text-xs font-bold" style={{ color: "var(--text)" }}>{inquiryCourse.duration}</span>
+                </div>
+                <div>
+                  <span className="block text-xs font-semibold" style={{ color: "var(--text-muted)" }}>Modules</span>
+                  <span className="text-xs font-bold" style={{ color: "var(--text)" }}>{pluralize(inquiryCourse.modules, "module")}</span>
+                </div>
+                <div>
+                  <span className="block text-xs font-semibold" style={{ color: "var(--text-muted)" }}>Fee</span>
+                  <span className="text-xs font-black" style={{ color: "var(--primary)" }}>{inquiryCourse.price}</span>
+                </div>
+              </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              {/* Admission Guidance Notice */}
+              <div className="text-xs bg-amber-500/10 border border-amber-500/25 rounded-xl p-3 space-y-1">
+                <p className="font-bold text-amber-600 dark:text-amber-300 text-xs">
+                  Direct Institute Admission Notice
+                </p>
+                <p className="text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                  Offline and online admission options are available. Connect with faculty on WhatsApp or phone for batch timings and fee details.
+                </p>
+              </div>
+
+              {/* Contact Action Buttons */}
+              <div className="space-y-2 pt-1">
                 <a
-                  href="tel:+918103170595"
-                  className="btn-app-secondary w-full flex items-center justify-center gap-1.5 text-xs"
+                  href={`https://wa.me/918103170595?text=${encodeURIComponent(
+                    `Hello Vision Computer Institute,\n\nI want to enroll in the "${inquiryCourse.title}" course.\nPlease share admission process, upcoming batch timings and payment details.`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-app-primary w-full bg-emerald-600 hover:bg-emerald-700 flex items-center justify-center gap-2"
                 >
-                  <Phone size={14} className="text-slate-600" />
-                  <span>Call institute</span>
+                  <MessageCircle size={16} />
+                  <span>Chat on WhatsApp</span>
                 </a>
 
-                <Link
-                  href={`/curriculum?course=${inquiryCourse.id}&tab=syllabus`}
-                  onClick={() => setInquiryCourse(null)}
-                  className="btn-app-secondary w-full bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700 flex items-center justify-center gap-1.5 text-xs"
-                >
-                  <BookOpen size={14} className="text-blue-600" />
-                  <span>View syllabus</span>
-                </Link>
+                <div className="grid grid-cols-2 gap-2">
+                  <a
+                    href="tel:+918103170595"
+                    className="btn-app-secondary w-full flex items-center justify-center gap-1.5 text-xs"
+                  >
+                    <Phone size={14} />
+                    <span>Call institute</span>
+                  </a>
+
+                  <Link
+                    href={`/curriculum?course=${inquiryCourse.id}&tab=syllabus`}
+                    onClick={() => setInquiryCourse(null)}
+                    className="btn-app-secondary w-full flex items-center justify-center gap-1.5 text-xs"
+                  >
+                    <BookOpen size={14} style={{ color: "var(--primary)" }} />
+                    <span>View syllabus</span>
+                  </Link>
+                </div>
               </div>
             </div>
           </div>

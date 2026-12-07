@@ -556,11 +556,11 @@ export default function DashboardClient({
                         </div>
 
                         <Link
-                          href={c.nextLessonId ? `/curriculum?course=${c.id}&lessonId=${c.nextLessonId}` : `/curriculum?course=${c.id}`}
+                          href={`/curriculum?course=${c.id}`}
                           className="btn-app-primary px-3 py-2 text-xs flex items-center gap-1.5 shrink-0"
                         >
                           <Play size={12} className="fill-current" />
-                          <span>Continue</span>
+                          <span>Start</span>
                         </Link>
                       </div>
 

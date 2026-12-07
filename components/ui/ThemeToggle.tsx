@@ -1,11 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Sun, Moon, Monitor } from "lucide-react";
+import { Sun, Moon } from "lucide-react";
 
 export type ThemePreference = "Light" | "Dark" | "System";
 
 const THEME_STORAGE_KEY = "vision_pref_theme";
+
+function resolveBinaryTheme(pref: string | null): "Light" | "Dark" {
+  if (pref === "Light" || pref === "Dark") return pref;
+  if (typeof window !== "undefined") {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "Dark"
+      : "Light";
+  }
+  return "Light";
+}
 
 export function applyThemePreference(pref: ThemePreference) {
   if (typeof window === "undefined") return;
@@ -83,15 +93,15 @@ export function ThemeToggle() {
     window.dispatchEvent(new Event("vision_theme_change"));
   };
 
-  const options: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
+  const options: { value: "Light" | "Dark"; label: string; icon: typeof Sun }[] = [
     { value: "Light", label: "Light", icon: Sun },
     { value: "Dark", label: "Dark", icon: Moon },
-    { value: "System", label: "System", icon: Monitor },
   ];
 
-  // Compact cycle button on <sm viewports, 3-option segmented control on sm+
-  const activeOption = options.find((o) => o.value === theme) || options[2];
-  const nextOption = options[(options.findIndex((o) => o.value === theme) + 1) % options.length];
+  // Keep SSR and initial client render identical until mounted
+  const resolvedTheme = mounted ? resolveBinaryTheme(theme) : "Light";
+  const activeOption = options.find((o) => o.value === resolvedTheme) || options[0];
+  const nextOption = resolvedTheme === "Dark" ? options[0] : options[1];
   const ActiveIcon = activeOption.icon;
 
   return (
@@ -99,8 +109,8 @@ export function ThemeToggle() {
       <button
         type="button"
         onClick={() => handleSelect(nextOption.value)}
-        aria-label={`Theme: ${theme}. Switch to ${nextOption.label}`}
-        title={`Theme: ${theme} (tap for ${nextOption.label})`}
+        aria-label={`Theme: ${resolvedTheme}. Switch to ${nextOption.label}`}
+        title={`Theme: ${resolvedTheme} (tap for ${nextOption.label})`}
         className="sm:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl border transition-colors duration-150 cursor-pointer"
         style={{
           backgroundColor: "var(--surface-2)",
@@ -108,7 +118,7 @@ export function ThemeToggle() {
           color: "var(--text)",
         }}
       >
-        {mounted ? <ActiveIcon size={18} /> : <Monitor size={18} />}
+        {mounted ? <ActiveIcon size={18} /> : <Sun size={18} />}
       </button>
 
       <div
@@ -121,7 +131,7 @@ export function ThemeToggle() {
         }}
       >
         {options.map(({ value, label, icon: Icon }) => {
-          const isSelected = mounted && theme === value;
+          const isSelected = mounted && resolvedTheme === value;
           return (
             <button
               key={value}
@@ -129,7 +139,8 @@ export function ThemeToggle() {
               onClick={() => handleSelect(value)}
               aria-pressed={isSelected}
               aria-label={`Use ${label} theme`}
-              className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+              title={`${label} theme`}
+              className="min-w-[36px] min-h-[36px] px-2.5 rounded-lg flex items-center justify-center transition-colors duration-150 cursor-pointer"
               style={
                 isSelected
                   ? {
@@ -141,8 +152,7 @@ export function ThemeToggle() {
                     }
               }
             >
-              <Icon size={13} />
-              <span className="hidden xl:inline">{label}</span>
+              <Icon size={15} />
             </button>
           );
         })}

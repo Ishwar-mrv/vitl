@@ -16,35 +16,38 @@ export default async function CoursesPage() {
   const payload = await verifyToken(token);
   if (!payload) redirect("/login");
 
+  const studentId = payload.id;
   const supabase = createPublicSupabaseClient();
 
-  // 1. Fetch Student Enrollments with course details and batch
-  const { data: enrollments } = await supabase
-    .from("enrollments")
-    .select(`
-      id,
-      course_id,
-      batch,
-      progress_percentage,
-      enrolled_at,
-      courses (*)
-    `)
-    .eq("student_id", payload.id);
+  // 1. Fetch enrollments, student's progress, and available courses catalog in parallel
+  const [enrollmentsRes, userProgressRes, allCoursesRes] = await Promise.all([
+    supabase
+      .from("enrollments")
+      .select(`
+        id,
+        course_id,
+        batch,
+        progress_percentage,
+        enrolled_at,
+        courses (*)
+      `)
+      .eq("student_id", studentId),
+    supabase
+      .from("user_progress")
+      .select("lesson_id")
+      .eq("user_id", studentId)
+      .eq("completed", true),
+    supabase
+      .from("courses")
+      .select("*")
+      .order("created_at", { ascending: false }),
+  ]);
 
-  // Fetch student's completed lessons for live progress calculation
-  const { data: userProgress } = await supabase
-    .from("user_progress")
-    .select("lesson_id")
-    .eq("user_id", payload.id)
-    .eq("completed", true);
+  const enrollments = enrollmentsRes.data;
+  const userProgress = userProgressRes.data;
+  const allCourses = allCoursesRes.data;
 
   const completedLessonIds = new Set((userProgress || []).map(p => p.lesson_id));
-
-  // 2. Fetch all available courses for catalog
-  const { data: allCourses } = await supabase
-    .from("courses")
-    .select("*")
-    .order("created_at", { ascending: false });
 
   // 3. Fetch module and lesson counts scoped only to available courses (no lesson titles/content)
   const visibleCourseIds = Array.from(
@@ -124,7 +127,7 @@ export default async function CoursesPage() {
       allCourses={allCourses || []}
       modulesCountMap={modulesCountMap}
       lessonsCountMap={lessonsCountMap}
-      studentId={payload.id}
+      studentId={studentId}
     />
   );
 }

@@ -1037,6 +1037,35 @@ export function CurriculumClient({
     return !!getLatestScheduleForLesson(currentSchedules, nextUpLesson);
   }, [nextUpLesson, currentSchedules]);
 
+  // Identify Today's active date OR fallback to latest past/ongoing scheduled date (e.g. on holidays/unscheduled days)
+  const activeScheduleTarget = useMemo<{ date: string; mode: 'today' | 'current' } | null>(() => {
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    const candidateDates = new Set<string>();
+    (currentSchedules || []).forEach((s: any) => {
+      if (s?.date) candidateDates.add(String(s.date));
+    });
+    batchModules.forEach((m: any) => {
+      (m.recent_schedule_refs || []).forEach((r: any) => {
+        if (r?.date) candidateDates.add(String(r.date));
+      });
+    });
+
+    if (candidateDates.has(todayStr)) {
+      return { date: todayStr, mode: 'today' };
+    }
+
+    const pastDates = Array.from(candidateDates)
+      .filter((d) => d <= todayStr)
+      .sort((a, b) => b.localeCompare(a));
+
+    if (pastDates.length > 0) {
+      return { date: pastDates[0], mode: 'current' };
+    }
+
+    return null;
+  }, [currentSchedules, batchModules, now]);
+
   // Filter displayModules down to matching search/filter constraints
   const filteredModules = useMemo(() => {
     const hasActiveFilter =
@@ -1092,7 +1121,12 @@ export function CurriculumClient({
         };
       })
       .filter((module: any) => {
-        if (lazyMode && !hasActiveFilter) return true;
+        if (lazyMode && !hasActiveFilter) {
+          if (Array.isArray(module.lesson_ids)) {
+            return module.lesson_ids.length > 0;
+          }
+          return true;
+        }
         return module.lessons.length > 0;
       });
   }, [batchModules, lazyMode, searchTerm, filterType, filterStatus, userProgress, currentSchedules, now]);
@@ -1256,6 +1290,60 @@ export function CurriculumClient({
     setLessonLoadError(null);
     setIsFullScreen(true);
     loadFullLessonContent(lesson);
+  };
+
+  const handleContinueLearning = () => {
+    const loadedFromChapters = Object.values(lessonsByChapter).flat();
+    const loadedUncategorized = Object.values(uncategorizedByModule).flat();
+    const knownLessons = [...allLessons, ...loadedFromChapters, ...loadedUncategorized];
+
+    const sortedModules = [...batchModules].sort(
+      (a: any, b: any) => (a.order_index ?? 0) - (b.order_index ?? 0)
+    );
+
+    // 1. Prefer the current active scheduled day's lesson (today or latest class day)
+    let targetLessonId: string | null = null;
+    if (activeScheduleTarget?.date) {
+      const activeDayRefs = sortedModules.flatMap((m: any) =>
+        (m.recent_schedule_refs || []).filter((r: any) => r?.date === activeScheduleTarget.date)
+      );
+      const incompleteRef = activeDayRefs.find((r: any) => r?.lesson_id && !userProgress.includes(r.lesson_id));
+      targetLessonId = incompleteRef?.lesson_id || activeDayRefs[0]?.lesson_id || null;
+    }
+
+    // 2. Otherwise use computed nextUpLesson (if loaded) or resume from next incomplete lesson_id
+    if (!targetLessonId && nextUpLesson) {
+      openLesson(nextUpLesson);
+      return;
+    }
+
+    if (!targetLessonId) {
+      const orderedIds = sortedModules.flatMap((m: any) => m.lesson_ids || []);
+      targetLessonId =
+        orderedIds.find((id: string) => !userProgress.includes(id)) ||
+        orderedIds[0] ||
+        null;
+    }
+
+    if (targetLessonId) {
+      const matched = knownLessons.find((l: any) => l?.id === targetLessonId);
+      openLesson(
+        matched || {
+          id: targetLessonId,
+          title: "Opening Current Lesson...",
+          lesson_type: "notes",
+        }
+      );
+      return;
+    }
+
+    if (filteredModules.length > 0) {
+      setActiveTab('syllabus');
+      const firstModId = filteredModules[0].id;
+      if (!expandedModules.includes(firstModId)) {
+        toggleModule(firstModId);
+      }
+    }
   };
 
   const courseTitle = courseInfo?.title || "DCA (Diploma in Computer Application)";
@@ -1458,141 +1546,138 @@ export function CurriculumClient({
           {/* 4. Content Switcher: Overview / Syllabus / Series View */}
           <div className="space-y-3">
             {activeTab === 'overview' ? (
-              /* Overview View - Clean compact styling with regular/medium fonts */
-              <div className="bg-white rounded-xl border border-slate-200/80 p-3.5 sm:p-4 shadow-2xs space-y-3.5">
+              /* Overview View - Dark/Light theme native UX */
+              <div
+                className="rounded-xl border p-4 sm:p-5 shadow-2xs space-y-4"
+                style={{
+                  backgroundColor: "var(--surface)",
+                  borderColor: "var(--border)",
+                }}
+              >
                 {/* 1. Course Highlights */}
-                <div className="space-y-2">
-                  <h3 className="text-xs sm:text-sm font-semibold text-slate-800">Course Highlights</h3>
+                <div className="space-y-2.5">
+                  <h3 className="text-xs sm:text-sm font-bold" style={{ color: "var(--text)" }}>
+                    Course Highlights
+                  </h3>
 
-                  {/* 4 Feature Cards */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <div className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200/80 bg-white">
-                      <div className="w-7 h-7 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                        <User size={14} />
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {[
+                      { icon: User, label: "Beginner Friendly", cls: "bg-blue-500/12 text-blue-600 dark:text-blue-400 border-blue-500/20" },
+                      { icon: Layers, label: "Hands-on Projects", cls: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" },
+                      { icon: PlayCircle, label: "Video + Notes", cls: "bg-sky-500/12 text-sky-600 dark:text-sky-400 border-sky-500/20" },
+                      { icon: Award, label: "Certificate", cls: "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 border-indigo-500/20" },
+                    ].map(({ icon: Icon, label, cls }) => (
+                      <div
+                        key={label}
+                        className="flex items-center gap-2.5 p-2.5 rounded-xl border transition-colors"
+                        style={{
+                          backgroundColor: "var(--surface-2)",
+                          borderColor: "var(--border)",
+                        }}
+                      >
+                        <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${cls}`}>
+                          <Icon size={15} />
+                        </div>
+                        <p className="text-xs font-semibold leading-tight" style={{ color: "var(--text)" }}>
+                          {label}
+                        </p>
                       </div>
-                      <p className="text-xs font-semibold text-slate-800 leading-tight">Beginner Friendly</p>
-                    </div>
-
-                    <div className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200/80 bg-white">
-                      <div className="w-7 h-7 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                        <Layers size={14} />
-                      </div>
-                      <p className="text-xs font-semibold text-slate-800 leading-tight">Hands-on Projects</p>
-                    </div>
-
-                    <div className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200/80 bg-white">
-                      <div className="w-7 h-7 rounded-md bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-                        <PlayCircle size={14} />
-                      </div>
-                      <p className="text-xs font-semibold text-slate-800 leading-tight">Video + Notes</p>
-                    </div>
-
-                    <div className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200/80 bg-white">
-                      <div className="w-7 h-7 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                        <Award size={14} />
-                      </div>
-                      <p className="text-xs font-semibold text-slate-800 leading-tight">Certificate</p>
-                    </div>
+                    ))}
                   </div>
                 </div>
 
                 {/* 2. Course Goals */}
-                <div className="space-y-2 pt-2 border-t border-slate-100">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs sm:text-sm font-semibold text-slate-800">Course Goals</h3>
+                <div className="space-y-2.5 pt-3 border-t" style={{ borderColor: "var(--border)" }}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs sm:text-sm font-bold" style={{ color: "var(--text)" }}>
+                      Course Goals
+                    </h3>
                     <button
-                      onClick={() => setActiveTab('syllabus')}
-                      className="text-[11px] font-medium text-blue-600 hover:text-blue-700 cursor-pointer"
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('syllabus');
+                        router.replace(buildTabUrl('syllabus'), { scroll: false });
+                      }}
+                      className="text-xs font-semibold hover:underline cursor-pointer px-1 py-0.5"
+                      style={{ color: "var(--primary)" }}
                     >
-                      View All
+                      View Syllabus
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200/80 bg-white">
-                      <div className="w-7 h-7 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                        <Code2 size={14} />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {[
+                      { icon: Code2, text: "Learn core fundamentals step by step", cls: "bg-blue-500/12 text-blue-600 dark:text-blue-400 border-blue-500/20" },
+                      { icon: Monitor, text: "Practice with guided lab exercises", cls: "bg-sky-500/12 text-sky-600 dark:text-sky-400 border-sky-500/20" },
+                      { icon: Briefcase, text: "Work on real projects", cls: "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 border-indigo-500/20" },
+                      { icon: Star, text: "Prepare for future opportunities", cls: "bg-amber-500/12 text-amber-600 dark:text-amber-400 border-amber-500/20" },
+                    ].map(({ icon: Icon, text, cls }) => (
+                      <div
+                        key={text}
+                        className="flex items-center gap-2.5 p-2.5 rounded-xl border"
+                        style={{
+                          backgroundColor: "var(--surface-2)",
+                          borderColor: "var(--border)",
+                        }}
+                      >
+                        <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${cls}`}>
+                          <Icon size={15} />
+                        </div>
+                        <p className="text-xs font-medium leading-snug" style={{ color: "var(--text)" }}>
+                          {text}
+                        </p>
                       </div>
-                      <p className="text-[11px] font-normal text-slate-700 leading-snug">
-                        Learn web development fundamentals
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200/80 bg-white">
-                      <div className="w-7 h-7 rounded-md bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-                        <Monitor size={14} />
-                      </div>
-                      <p className="text-[11px] font-normal text-slate-700 leading-snug">
-                        Build responsive websites
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200/80 bg-white">
-                      <div className="w-7 h-7 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                        <Briefcase size={14} />
-                      </div>
-                      <p className="text-[11px] font-normal text-slate-700 leading-snug">
-                        Work on real projects
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200/80 bg-white">
-                      <div className="w-7 h-7 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                        <Star size={14} />
-                      </div>
-                      <p className="text-[11px] font-normal text-slate-700 leading-snug">
-                        Prepare for future opportunities
-                      </p>
-                    </div>
+                    ))}
                   </div>
                 </div>
 
                 {/* 3. What You Will Learn */}
-                <div className="space-y-2 pt-2 border-t border-slate-100">
-                  <h3 className="text-xs sm:text-sm font-semibold text-slate-800">What You Will Learn</h3>
+                <div className="space-y-2.5 pt-3 border-t" style={{ borderColor: "var(--border)" }}>
+                  <h3 className="text-xs sm:text-sm font-bold" style={{ color: "var(--text)" }}>
+                    What You Will Learn
+                  </h3>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1.5">
-                    <div className="flex items-center gap-2 text-[11px] text-slate-600">
-                      <Check size={13} className="text-emerald-500 shrink-0 stroke-[2.2]" />
-                      <span>Understand how websites work</span>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-[11px] text-slate-600">
-                      <Check size={13} className="text-emerald-500 shrink-0 stroke-[2.2]" />
-                      <span>Work with modern tools and workflows</span>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-[11px] text-slate-600">
-                      <Check size={13} className="text-emerald-500 shrink-0 stroke-[2.2]" />
-                      <span>Create clean and responsive designs</span>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-[11px] text-slate-600">
-                      <Check size={13} className="text-emerald-500 shrink-0 stroke-[2.2]" />
-                      <span>Build and deploy real-world projects</span>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-[11px] text-slate-600">
-                      <Check size={13} className="text-emerald-500 shrink-0 stroke-[2.2]" />
-                      <span>Build interactive websites using JavaScript</span>
-                    </div>
-
-                    <div className="flex items-center gap-2 text-[11px] text-slate-600">
-                      <Check size={13} className="text-emerald-500 shrink-0 stroke-[2.2]" />
-                      <span>Develop problem-solving skills</span>
-                    </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2">
+                    {[
+                      "Understand key concepts and real-world applications",
+                      "Work with modern tools and workflows",
+                      "Build structured, practical workflows",
+                      "Complete and review real-world projects",
+                      "Strengthen practical speed and accuracy",
+                      "Develop problem-solving skills",
+                    ].map((point) => (
+                      <div key={point} className="flex items-center gap-2 text-xs" style={{ color: "var(--text-muted)" }}>
+                        <Check size={14} className="shrink-0 stroke-[2.2]" style={{ color: "var(--success)" }} />
+                        <span>{point}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
                 {/* 4. Prerequisites */}
-                <div className="space-y-1.5 pt-2 border-t border-slate-100">
-                  <h3 className="text-xs sm:text-sm font-semibold text-slate-800">Prerequisites</h3>
+                <div className="space-y-2 pt-3 border-t" style={{ borderColor: "var(--border)" }}>
+                  <h3 className="text-xs sm:text-sm font-bold" style={{ color: "var(--text)" }}>
+                    Prerequisites
+                  </h3>
 
-                  <div className="flex items-center gap-2.5 p-2.5 rounded-lg bg-sky-50/50 border border-sky-100">
-                    <div className="w-7 h-7 rounded-md bg-blue-100/70 text-blue-600 flex items-center justify-center shrink-0">
+                  <div
+                    className="flex items-center gap-3 p-3 rounded-xl border"
+                    style={{
+                      backgroundColor: "color-mix(in srgb, var(--primary) 8%, var(--surface-2))",
+                      borderColor: "color-mix(in srgb, var(--primary) 24%, var(--border))",
+                    }}
+                  >
+                    <div
+                      className="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0"
+                      style={{
+                        backgroundColor: "color-mix(in srgb, var(--primary) 16%, transparent)",
+                        borderColor: "color-mix(in srgb, var(--primary) 30%, transparent)",
+                        color: "var(--primary)",
+                      }}
+                    >
                       <User size={15} />
                     </div>
-                    <p className="text-[11px] text-slate-600 font-normal">
+                    <p className="text-xs leading-relaxed font-medium" style={{ color: "var(--text)" }}>
                       Basic computer knowledge is helpful, but this course is designed for complete beginners.
                     </p>
                   </div>
@@ -2357,6 +2442,7 @@ export function CurriculumClient({
                     chapterErrors={chapterErrors}
                     onExpandChapter={(chapterId: string) => loadChapterLessons(chapterId)}
                     onRetryChapter={(chapterId: string) => loadChapterLessons(chapterId, true)}
+                    activeScheduleTarget={activeScheduleTarget}
                   />
                 ))}
               </div>
@@ -2475,19 +2561,7 @@ export function CurriculumClient({
 
               <button
                 type="button"
-                onClick={() => {
-                  if (nextUpLesson) {
-                    openLesson(nextUpLesson);
-                  } else if (allLessons.length > 0) {
-                    openLesson(allLessons[0]);
-                  } else if (filteredModules.length > 0) {
-                    setActiveTab('syllabus');
-                    const firstModId = filteredModules[0].id;
-                    if (!expandedModules.includes(firstModId)) {
-                      toggleModule(firstModId);
-                    }
-                  }
-                }}
+                onClick={handleContinueLearning}
                 className="btn-app-primary w-full flex items-center justify-center gap-1.5 text-xs cursor-pointer"
               >
                 <span>Continue learning</span>
@@ -2964,30 +3038,38 @@ function SeriesView({
   return (
     <div className="space-y-3">
       {/* Timeline Status Header */}
-      <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-slate-800">Timeline Sessions</span>
-          <span className="text-[10px] font-semibold text-slate-400">• {sortedLessons.length} classes</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-xs sm:text-sm font-bold text-slate-800 whitespace-nowrap">
+            Timeline Sessions
+          </span>
+          <span className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">
+            • {sortedLessons.length} classes
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setSortOrder(prev => prev === 'newest' ? 'oldest' : 'newest')}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-100 transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-100 transition-all cursor-pointer whitespace-nowrap shrink-0"
             title="Toggle sort order"
           >
-            <ArrowUpDown size={10} />
+            <ArrowUpDown size={11} className="shrink-0" />
             <span>{sortOrder === 'newest' ? 'Newest First' : 'Oldest First'}</span>
           </button>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-16 sm:w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-indigo-600 rounded-full transition-all duration-500"
-              style={{ width: `${progressPct}%` }}
-            />
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-indigo-600 rounded-full transition-all duration-500"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+            <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0">
+              {completedCount}/{sortedLessons.length} ({progressPct}%)
+            </span>
           </div>
-          <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-full">
-            {completedCount}/{sortedLessons.length} ({progressPct}%)
-          </span>
         </div>
       </div>
 
@@ -3312,6 +3394,7 @@ function ModuleItem({
   chapterErrors = {},
   onExpandChapter,
   onRetryChapter,
+  activeScheduleTarget = null,
 }: any) {
   const lessons = useMemo(() =>
     (module.lessons || []).sort((a: any, b: any) => a.order_index - b.order_index),
@@ -3329,9 +3412,9 @@ function ModuleItem({
         if (!lazyMode) return chapter.lessons.length > 0;
         const isChapterLoaded = lessonsByChapter[chapter.id] !== undefined;
         if (!isChapterLoaded) {
-          return (chapter.lesson_count ?? 1) > 0;
+          return (chapter.lesson_count ?? 0) > 0;
         }
-        return chapter.lessons.length > 0 || (lessonsByChapter[chapter.id]?.length ?? 0) === 0;
+        return chapter.lessons.length > 0;
       });
   }, [module.lms_chapters, lessons, lazyMode, lessonsByChapter]);
 
@@ -3377,9 +3460,26 @@ function ModuleItem({
     return lessons.filter((l: any) => userProgress.includes(l.id)).length;
   }, [module.lesson_ids, lessons, userProgress]);
 
+  const targetDate = activeScheduleTarget?.date || null;
+
+  const isTodayModule = useMemo(() => {
+    if (!targetDate) return false;
+    if ((module.recent_schedule_refs || []).some((r: any) => r.date === targetDate)) {
+      return true;
+    }
+    return lessons.some((l: any) => getLatestScheduleForLesson(currentSchedules, l)?.date === targetDate);
+  }, [module.recent_schedule_refs, lessons, currentSchedules, targetDate]);
+
   return (
-    <div className={`bg-white rounded-2xl border transition-all duration-200 overflow-hidden ${isExpanded ? 'border-slate-200/90 shadow-sm' : 'border-slate-200/80 shadow-2xs hover:border-blue-300/80'
-      }`}>
+    <div
+      className={`bg-white rounded-2xl border transition-all duration-200 overflow-hidden ${
+        isTodayModule
+          ? 'active-yellow-pulse shadow-sm'
+          : isExpanded
+          ? 'border-slate-200/90 shadow-sm'
+          : 'border-slate-200/80 shadow-2xs hover:border-blue-300/80'
+      }`}
+    >
       <button
         type="button"
         onClick={() => toggleModule(module.id)}
@@ -3467,13 +3567,23 @@ function ModuleItem({
               lessonsByChapter[chapter.id] !== undefined
                 ? chapter.lessons.length
                 : (chapter.lessons.length > 0 ? chapter.lessons.length : (chapter.lesson_count || 0));
+            const isTodayChapter = Boolean(
+              targetDate &&
+              ((chapter.recent_schedule_refs || []).some((r: any) => r.date === targetDate) ||
+                (module.recent_schedule_refs || []).some((r: any) => r.chapter_id === chapter.id && r.date === targetDate) ||
+                chapter.lessons.some((l: any) => getLatestScheduleForLesson(currentSchedules, l)?.date === targetDate))
+            );
 
             return (
             <div key={chapter.id} className="space-y-1.5">
               <button
                 type="button"
                 onClick={() => toggleChapter(chapter.id)}
-                className="w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 hover:border-blue-300/70 transition-all duration-150 border border-slate-200/60 group/chapter cursor-pointer touch-manipulation"
+                className={`w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl transition-all duration-150 border group/chapter cursor-pointer touch-manipulation ${
+                  isTodayChapter
+                    ? 'active-yellow-pulse'
+                    : 'bg-slate-50/80 hover:bg-slate-100/80 hover:border-blue-300/70 border-slate-200/60'
+                }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <div className={`transition-transform duration-150 text-slate-500 group-hover/chapter:text-slate-700 ${isChapterExpanded ? 'rotate-180' : ''}`}>
@@ -3550,6 +3660,7 @@ function ModuleItem({
                         availableBatches={availableBatches}
                         isNextLocked={lesson.id === nextLockedLessonId}
                         activeNextLessonId={activeNextLessonId}
+                        activeScheduleTarget={activeScheduleTarget}
                       />
                     ));
                   })()}
@@ -3596,6 +3707,7 @@ function ModuleItem({
                       availableBatches={availableBatches}
                       isNextLocked={lesson.id === nextLockedLessonId}
                       activeNextLessonId={activeNextLessonId}
+                      activeScheduleTarget={activeScheduleTarget}
                     />
                   ));
                 })()}
@@ -3622,7 +3734,8 @@ function LessonItem({
   mIdx,
   availableBatches,
   isNextLocked = false,
-  activeNextLessonId
+  activeNextLessonId,
+  activeScheduleTarget = null,
 }: any) {
   const isCompleted = userProgress.includes(lesson.id);
   const schedule = getLatestScheduleForLesson(currentSchedules, lesson);
@@ -3640,6 +3753,9 @@ function LessonItem({
   }
 
   const isLocked = !isScheduled || !isTimeReached;
+  const isTodayLesson = Boolean(
+    activeScheduleTarget?.date && schedule?.date && schedule.date === activeScheduleTarget.date
+  );
   const isCurrentNext = !isCompleted && !isLocked && (lesson.id === activeNextLessonId);
   const isInProgress = isCurrentNext;
 
@@ -3722,13 +3838,17 @@ function LessonItem({
         }
       }}
       className={`min-h-[48px] flex items-center justify-between px-3 py-2.5 rounded-xl transition-colors duration-150 group border touch-manipulation ${
+        isTodayLesson ? 'active-yellow-pulse' : ''
+      } ${
         !isLocked ? 'cursor-pointer hover:bg-[var(--surface-2)]' : 'cursor-default opacity-85'
       }`}
       style={
-        isCurrentNext
+        isTodayLesson
+          ? undefined
+          : isCurrentNext
           ? {
-              backgroundColor: "color-mix(in srgb, var(--primary) 14%, var(--surface))",
-              borderColor: "color-mix(in srgb, var(--primary) 45%, transparent)",
+              backgroundColor: "color-mix(in srgb, var(--primary) 12%, var(--surface))",
+              borderColor: "color-mix(in srgb, var(--primary) 42%, transparent)",
             }
           : {
               backgroundColor: "var(--surface)",
@@ -3817,18 +3937,7 @@ function LessonItem({
           >
             Locked
           </span>
-        ) : (
-          <span
-            className="hidden sm:inline-block text-xs font-medium px-2 py-0.5 rounded-md border shrink-0"
-            style={{
-              backgroundColor: "var(--surface-2)",
-              color: "var(--text-muted)",
-              borderColor: "var(--border)",
-            }}
-          >
-            Upcoming
-          </span>
-        )}
+        ) : null}
 
         {/* Type Pill */}
         {lessonType === 'video' ? (

@@ -13,12 +13,16 @@ export default async function TestsPage() {
   const payload = await verifyToken(token);
   if (!payload) redirect("/login");
 
+  const studentId = payload.id;
   const supabase = createPublicSupabaseClient();
 
-  // 1. Get Student Batch & Enrollments
-  const [studentRes, enrollmentRes] = await Promise.all([
-    supabase.from("students").select("batch").eq("id", payload.id).single(),
-    supabase.from("enrollments").select("course_id, batch, courses(title)").eq("student_id", payload.id)
+  // 1. Fetch Student Batch, Enrollments, Results, Submissions & Progress in parallel
+  const [studentRes, enrollmentRes, resultsRes, submissionsRes, progressRes] = await Promise.all([
+    supabase.from("students").select("batch").eq("id", studentId).single(),
+    supabase.from("enrollments").select("course_id, batch, courses(title)").eq("student_id", studentId),
+    supabase.from("test_results").select("test_id, score, total_questions, completed_at").eq("student_id", studentId),
+    supabase.from("submissions").select("lesson_id, score, status, content_url, submitted_at").eq("student_id", studentId),
+    supabase.from("user_progress").select("lesson_id").eq("user_id", studentId).eq("completed", true),
   ]);
 
   const student = studentRes.data;
@@ -26,22 +30,42 @@ export default async function TestsPage() {
   const courseIds = enrollments.map(e => e.course_id).filter(Boolean);
   const activeBatch = (student?.batch || enrollments[0]?.batch || "").trim();
 
-  // 2. Fetch Batches, Modules, and Schedules for these courses in parallel
+  // 2. Fetch Schedules, Batches, Modules, Chapters, Tests, and Quiz Lessons in ONE parallel batch
   const schedulesQuery = courseIds.length > 0
     ? supabase.from("schedules").select("*, courses(title)").or(`course_id.in.(${courseIds.join(",")}),course_id.is.null`).order("date", { ascending: true })
     : supabase.from("schedules").select("*, courses(title)").is("course_id", null).order("date", { ascending: true });
 
-  const [schedulesRes, batchesRes, modulesRes, chaptersRes] = await Promise.all([
+  const [schedulesRes, batchesRes, modulesRes, chaptersRes, testsRes, quizLessonsRes] = await Promise.all([
     schedulesQuery,
-    courseIds.length > 0 ? supabase.from("batches").select("id, title").in("course_id", courseIds) : { data: [] },
-    courseIds.length > 0 ? supabase.from("lms_modules").select("id, title, course_id").in("course_id", courseIds) : { data: [] },
-    courseIds.length > 0 ? supabase.from("lms_chapters").select("id, title, module_id, course_id").in("course_id", courseIds) : { data: [] }
+    courseIds.length > 0 ? supabase.from("batches").select("id, title").in("course_id", courseIds) : Promise.resolve({ data: [] }),
+    courseIds.length > 0 ? supabase.from("lms_modules").select("id, title, course_id").in("course_id", courseIds) : Promise.resolve({ data: [] }),
+    courseIds.length > 0 ? supabase.from("lms_chapters").select("id, title, module_id, course_id").in("course_id", courseIds) : Promise.resolve({ data: [] }),
+    courseIds.length > 0
+      ? supabase
+          .from("tests")
+          .select(`
+            *,
+            courses(title),
+            test_questions(id)
+          `)
+          .in("course_id", courseIds)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [] }),
+    courseIds.length > 0
+      ? supabase
+          .from("lessons")
+          .select("id, title, course_id, module_id, notes_content, lesson_type, type, batches, created_at, courses(title)")
+          .in("course_id", courseIds)
+          .or("lesson_type.eq.mcq,type.eq.mcq")
+      : Promise.resolve({ data: [] }),
   ]);
 
   const rawSchedules = schedulesRes.data || [];
   const batches = batchesRes.data || [];
   const modules = modulesRes.data || [];
   const chapters = chaptersRes.data || [];
+  const rawTests = testsRes.data || [];
+  const rawQuizLessons = quizLessonsRes.data || [];
 
   const activeBatchLower = activeBatch.toLowerCase();
   const activeBatchMatch = batches.find((b: any) => {
@@ -56,17 +80,6 @@ export default async function TestsPage() {
     const batchMatch = !sBatch || sBatch === "all batches" || sBatch === "all" || !activeBatchLower || sBatch === activeBatchLower || (activeBatchId && sBatch === activeBatchId.toLowerCase());
     return batchMatch;
   });
-
-  // 3. Fetch Tests (from tests table)
-  const rawTests = courseIds.length > 0 ? (await supabase
-    .from("tests")
-    .select(`
-      *,
-      courses(title),
-      test_questions(id)
-    `)
-    .in("course_id", courseIds)
-    .order("created_at", { ascending: false })).data : [];
 
   const tests = (rawTests || []).filter(t => {
     // Hide unpublished tests (keep undefined/null as visible so tests are not hidden prematurely)
@@ -89,17 +102,9 @@ export default async function TestsPage() {
     return true;
   });
 
-  // 4. Fetch curriculum quiz lessons (mcq type)
-  const rawQuizLessons = courseIds.length > 0 ? (await supabase
-    .from("lessons")
-    .select("id, title, course_id, module_id, notes_content, lesson_type, type, batches, created_at, courses(title)")
-    .in("course_id", courseIds)
-    .or("lesson_type.eq.mcq,type.eq.mcq")).data : [];
-
   // Filter quiz lessons by student's batch
   const quizLessons = (rawQuizLessons || []).filter((ql: any) => {
     if (Array.isArray(ql.batches) && ql.batches.length > 0) {
-      const activeBatchLower = activeBatch.toLowerCase();
       return ql.batches.some((b: string) => {
         const bLower = (b || "").trim().toLowerCase();
         return bLower === activeBatchLower || bLower === "all" || bLower === "all batches" || (activeBatchId && b === activeBatchId);
@@ -107,23 +112,6 @@ export default async function TestsPage() {
     }
     return true;
   });
-
-  // 5. Fetch Results, Quiz Submissions, and User Progress in parallel
-  const [resultsRes, submissionsRes, progressRes] = await Promise.all([
-    supabase
-      .from("test_results")
-      .select("test_id, score, total_questions, completed_at")
-      .eq("student_id", payload.id),
-    supabase
-      .from("submissions")
-      .select("lesson_id, score, status, content_url, submitted_at")
-      .eq("student_id", payload.id),
-    supabase
-      .from("user_progress")
-      .select("lesson_id")
-      .eq("user_id", payload.id)
-      .eq("completed", true)
-  ]);
 
   const results = resultsRes.data || [];
   const quizSubmissions = submissionsRes.data || [];
@@ -139,7 +127,7 @@ export default async function TestsPage() {
       schedules={schedules || []}
       activeBatch={activeBatch}
       activeBatchId={activeBatchId}
-      studentId={payload.id} 
+      studentId={studentId} 
       initialResults={results} 
       quizLessons={quizLessons || []}
       quizSubmissions={quizSubmissions}

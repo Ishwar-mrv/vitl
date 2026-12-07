@@ -664,10 +664,10 @@ export default function LessonViewer({
 
   // Syntax highlighting, macOS header, Copy buttons to code blocks, and responsive wrappers to tables
   useEffect(() => {
-    const t1 = setTimeout(() => {
+    const enhanceDom = () => {
       enhanceCodeBlocks();
-      // Wrap tables for responsive horizontal scrolling on small screens
-      const tables = document.querySelectorAll('.rich-content table');
+      const root = articleRef.current || document;
+      const tables = root.querySelectorAll('.rich-content table, table');
       tables.forEach((tbl) => {
         if (tbl.parentElement?.classList.contains('table-responsive-wrapper')) return;
         const wrapper = document.createElement('div');
@@ -675,17 +675,18 @@ export default function LessonViewer({
         tbl.parentNode?.insertBefore(wrapper, tbl);
         wrapper.appendChild(tbl);
       });
-    }, 50);
+    };
 
-    const t2 = setTimeout(() => {
-      enhanceCodeBlocks();
-    }, 300);
+    const raf = requestAnimationFrame(enhanceDom);
+    const t1 = setTimeout(enhanceDom, 50);
+    const t2 = setTimeout(enhanceDom, 250);
 
     return () => {
+      cancelAnimationFrame(raf);
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [lesson.id, lesson.notes_content]);
+  }, [lesson?.id, highlightedContent]);
 
   return (
     <div className={`fixed inset-0 bg-slate-900/80 backdrop-blur-md z-[100] flex items-center justify-center animate-in fade-in duration-300 ${isFullScreen ? 'p-0' : 'p-0 sm:p-4'}`} role="dialog" aria-modal="true">
@@ -1298,7 +1299,7 @@ export default function LessonViewer({
                   })()}
 
                   {/* Right Main Notes Content */}
-                  <div className="min-w-0">
+                  <div className="w-full max-w-full min-w-0">
                     {lesson.content_url?.startsWith('http') && (
                       <div className="flex flex-col sm:flex-row justify-between items-start gap-4 mb-6">
                         <a 
@@ -1313,13 +1314,13 @@ export default function LessonViewer({
                     )}
                     <article 
                       ref={articleRef}
-                      className="prose prose-slate max-w-none w-full min-w-0 overflow-x-hidden text-slate-600 leading-relaxed text-base"
+                      className="prose prose-slate max-w-none w-full min-w-0 overflow-x-clip text-slate-600 leading-relaxed text-base"
                       style={{ '--notes-font-size': `${zoomLevel}px` } as React.CSSProperties}
                     >
                        {highlightedContent ? (
                          <div 
                            dangerouslySetInnerHTML={{ __html: highlightedContent }} 
-                           className="rich-content w-full min-w-0 overflow-x-hidden"
+                           className="rich-content w-full min-w-0 overflow-x-clip"
                          />
                        ) : (lesson.lesson_type || lesson.type)?.toLowerCase().includes('offline') ? (
                          <div>
