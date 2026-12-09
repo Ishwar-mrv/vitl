@@ -263,6 +263,7 @@ export async function POST(request: Request) {
         title: "Nayi Assignment Submission 📥",
         message: `${studentDisplayName} ne "${safeTitle}" submit kiya.`,
         type: "assignment_submission",
+        url: "/lms/projects",
       });
 
       return NextResponse.json({ success: true, submission: data });
@@ -310,6 +311,7 @@ export async function POST(request: Request) {
       title: "Nayi Assignment Submission 📥",
       message: `${studentDisplayName} ne "${safeTitle}" submit kiya.`,
       type: "assignment_submission",
+      url: "/lms/projects",
     });
 
     return NextResponse.json({ success: true, submission: data });

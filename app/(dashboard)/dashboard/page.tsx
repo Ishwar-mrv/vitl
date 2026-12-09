@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getActiveStudentSession } from "@/lib/auth-session";
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
 import { getStudentById, stripStudentSecrets } from "@/lib/students-store";
 import DashboardClient from "@/components/dashboard/DashboardClient";
 import { UnadmittedDashboard } from "@/components/dashboard/UnadmittedDashboard";
@@ -12,6 +12,9 @@ export default async function DashboardPage() {
   const userId = session.id;
   const fallbackStudent = { id: session.id, student_id: session.student_id, name: session.name };
   const supabase = createPublicSupabaseClient();
+  const notifDb = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createAdminSupabaseClient()
+    : supabase;
   const todayISO = new Date().toISOString().split("T")[0];
 
   // 1. Fetch all user-scoped data + modules + upcoming events in ONE parallel batch
@@ -42,7 +45,7 @@ export default async function DashboardPage() {
       courses(id, title, course_code)
     `).eq("student_id", userId),
     supabase.from("user_progress").select("lesson_id, last_watched_at").eq("user_id", userId).eq("completed", true),
-    supabase.from("user_notifications").select(`
+    notifDb.from("user_notifications").select(`
       id,
       notifications (title, message)
     `).eq("user_id", userId).eq("is_read", false).order("created_at", { ascending: false }).limit(1),
@@ -106,7 +109,7 @@ export default async function DashboardPage() {
   if (isUnadmitted) {
     const { data: coursesData } = await supabase
       .from("courses")
-      .select("id, course_code, title, duration, category, course_level, curriculum, skills_developed, description")
+      .select("*")
       .order("title");
 
     return (

@@ -21,7 +21,7 @@ async function AttendanceContent({ userId }: { userId: string }) {
 
   // Fetch Attendance Records, Student and Enrollments in parallel
   const [studentRes, enrollmentRes, attendanceRes, batchesRes] = await Promise.all([
-    supabase.from("students").select("id, name, batch").eq("id", userId).single(),
+    supabase.from("students").select("id, name, batch, status, admission_status").eq("id", userId).single(),
     supabase.from("enrollments").select("course_id, batch, courses(title)").eq("student_id", userId),
     supabase.from("attendance").select("*, courses(title)").eq("student_id", userId).order("date", { ascending: false }),
     supabase.from("batches").select("*")
@@ -29,6 +29,13 @@ async function AttendanceContent({ userId }: { userId: string }) {
 
   const student = studentRes.data;
   const enrollments: any[] = enrollmentRes.data || [];
+  if (
+    enrollments.length === 0 ||
+    ["unadmitted", "pending"].includes((student?.admission_status || "").toLowerCase()) ||
+    ["unadmitted", "pending"].includes((student?.status || "").toLowerCase())
+  ) {
+    redirect("/dashboard");
+  }
   const attendance = attendanceRes.data || [];
   const batches: any[] = batchesRes.data || [];
 

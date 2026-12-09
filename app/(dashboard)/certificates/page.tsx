@@ -13,7 +13,7 @@ export default async function CertificatesPage() {
   const [studentRes, enrollmentsRes, progressRes, modulesRes, testResultsRes] = await Promise.all([
     supabase
       .from("students")
-      .select("id, name, student_id, batch, created_at")
+      .select("id, name, student_id, batch, created_at, status, admission_status")
       .eq("id", session.id)
       .single(),
     supabase
@@ -43,6 +43,13 @@ export default async function CertificatesPage() {
 
   const student = studentRes.data;
   const enrollments: any[] = enrollmentsRes.data || [];
+  if (
+    enrollments.length === 0 ||
+    ["unadmitted", "pending"].includes((student?.admission_status || "").toLowerCase()) ||
+    ["unadmitted", "pending"].includes((student?.status || "").toLowerCase())
+  ) {
+    redirect("/dashboard");
+  }
   const progressRecords = progressRes.data || [];
   const modules = modulesRes.data || [];
   const testResults = testResultsRes.data || [];

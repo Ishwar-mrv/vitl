@@ -6,6 +6,11 @@ import {
   MessageCircle,
   Phone
 } from "lucide-react";
+import {
+  CourseCoverBanner,
+  getCourseVisuals,
+  resolveCourseImageUrl,
+} from "@/components/student/CourseCoverBanner";
 
 interface CourseItem {
   id: string;
@@ -14,7 +19,10 @@ interface CourseItem {
   duration?: string;
   category?: string;
   course_level?: string;
-  description?: string;
+  image_url?: string | null;
+  thumbnail_url?: string | null;
+  banner_url?: string | null;
+  cover_image?: string | null;
 }
 
 interface UnadmittedDashboardProps {
@@ -36,42 +44,36 @@ const DEFAULT_COURSES: CourseItem[] = [
     title: "Advanced Diploma in Computer Applications (ADCA)",
     duration: "12 Months",
     category: "Diploma",
-    description: "1-year professional diploma covering office tools, accounting with Tally, C programming, and web design.",
   },
   {
     id: "dca",
     title: "Diploma in Computer Applications (DCA)",
     duration: "6 Months",
     category: "Diploma",
-    description: "Practical computer training covering office automation, accounting, internet tools, and data entry.",
   },
   {
     id: "ai-tools",
     title: "AI Tools & Productivity",
     duration: "1.5 Months",
     category: "Short Term",
-    description: "Practical workflows using ChatGPT, Gemini, and Claude for research, content creation, and office automation.",
   },
   {
     id: "web-dev",
     title: "Web Development",
     duration: "3 Months",
     category: "Short Term",
-    description: "Build responsive websites using modern HTML5, CSS3, Flexbox, and core web fundamentals.",
   },
   {
     id: "tally-gst",
     title: "Tally Prime with GST",
     duration: "2 Months",
     category: "Accounting",
-    description: "Hands-on business accounting with GST billing, invoicing, vouchers, and financial reports.",
   },
   {
     id: "bcc",
     title: "Basic Computer Course (BCC)",
     duration: "3 Months",
     category: "Certificate",
-    description: "Fundamentals of computers, typing speed, MS Office (Word, Excel, PowerPoint), and internet browsing.",
   },
 ];
 
@@ -171,47 +173,55 @@ export function UnadmittedDashboard({ student, courses = [] }: UnadmittedDashboa
 
       {/* 3. Courses Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {safeCourses.map((course) => (
-          <div
-            key={course.id || course.title}
-            className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-blue-300 transition-all flex flex-col justify-between"
-          >
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
-                  {course.category || "Course"}
-                </span>
-                {course.duration && (
-                  <span className="flex items-center gap-1 text-xs text-slate-500 font-medium">
-                    <Clock size={12} className="text-slate-400" />
-                    <span>{course.duration}</span>
-                  </span>
-                )}
+        {safeCourses.map((course) => {
+          const visuals = getCourseVisuals(course.title);
+          const imageUrl = resolveCourseImageUrl(course);
+
+          return (
+            <div
+              key={course.id || course.title}
+              className="group bg-white rounded-xl border border-slate-200 shadow-xs hover:border-blue-300 transition-all overflow-hidden flex flex-col justify-between"
+            >
+              <div>
+                <CourseCoverBanner
+                  imageUrl={imageUrl}
+                  title={course.title}
+                  accentGradient={visuals.accentGradient}
+                  icon={visuals.icon}
+                />
+
+                <div className="p-5 pb-0 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                      {course.category || "Course"}
+                    </span>
+                    {course.duration && (
+                      <span className="flex items-center gap-1 text-xs text-slate-500 font-medium">
+                        <Clock size={12} className="text-slate-400" />
+                        <span>{course.duration}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="text-base font-bold text-slate-900 leading-snug line-clamp-2">
+                    {course.title}
+                  </h3>
+                </div>
               </div>
 
-              <h3 className="text-base font-bold text-slate-900 leading-snug">
-                {course.title}
-              </h3>
-
-              {course.description && (
-                <p className="text-xs text-slate-500 font-normal leading-relaxed line-clamp-2">
-                  {course.description}
-                </p>
-              )}
+              <div className="p-5 pt-4 mt-auto">
+                <button
+                  type="button"
+                  onClick={() => handleApply(course.title)}
+                  className="btn-app-primary w-full flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <MessageCircle size={16} />
+                  <span>Apply on WhatsApp</span>
+                </button>
+              </div>
             </div>
-
-            <div className="mt-4 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => handleApply(course.title)}
-                className="btn-app-primary w-full flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <MessageCircle size={16} />
-                <span>Apply on WhatsApp</span>
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* 4. Help Section */}

@@ -90,27 +90,20 @@ export function GlobalSearch() {
       }
 
       // 3. Perform filtered search
-      const [courses, lessons, materials, tests, notifications, schedulesRes] = await Promise.all([
+      const [courses, lessons, materials, tests, notifRes, schedulesRes] = await Promise.all([
         supabase.from("courses").select("id, title, course_code").in("id", enrolledCourseIds).ilike("title", q).limit(3),
         supabase.from("lessons").select("id, title, type, lesson_type").in("course_id", enrolledCourseIds).ilike("title", q).limit(5),
         supabase.from("materials").select("id, title").in("course_id", enrolledCourseIds).eq("is_published", true).ilike("title", q).limit(5),
         supabase.from("tests").select("id, title").in("course_id", enrolledCourseIds).eq("is_published", true).ilike("title", q).limit(5),
-        supabase.from("user_notifications").select(`
-          id,
-          notifications (title, message)
-        `)
-        .eq("user_id", student.id)
-        .order("created_at", { ascending: false }),
+        fetch(`/api/notifications?q=${encodeURIComponent(searchQuery)}&limit=3`, { credentials: "same-origin" })
+          .then((r) => (r.ok ? r.json() : { notifications: [] }))
+          .catch(() => ({ notifications: [] })),
         supabase.from("schedules").select("title, date, start_time").in("course_id", enrolledCourseIds)
       ]);
 
-      // Further filter notifications in memory if ilike is hard on joined tables
-      const filteredNotifications = (notifications.data || [])
-        .filter((un: any) => 
-          un.notifications?.title?.toLowerCase().includes(searchQuery.toLowerCase()) || 
-          un.notifications?.message?.toLowerCase().includes(searchQuery.toLowerCase())
-        )
-        .slice(0, 3);
+      const filteredNotifications = Array.isArray(notifRes?.notifications)
+        ? notifRes.notifications.slice(0, 3)
+        : [];
 
       const schedulesList = schedulesRes.data || [];
       const checkIsLessonLocked = (lessonTitle: string) => {

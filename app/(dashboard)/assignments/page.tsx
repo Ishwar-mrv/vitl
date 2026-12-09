@@ -18,7 +18,7 @@ export default async function AssignmentsPage() {
 
   // 1. Get Student Batch, Enrolled Course IDs & Submissions in parallel
   const [studentRes, enrollmentRes, submissionsRes] = await Promise.all([
-    supabase.from("students").select("batch").eq("id", studentId).single(),
+    supabase.from("students").select("batch, status, admission_status").eq("id", studentId).single(),
     supabase.from("enrollments").select("course_id, batch").eq("student_id", studentId),
     supabase
       .from("submissions")
@@ -28,6 +28,13 @@ export default async function AssignmentsPage() {
 
   const student = studentRes.data;
   const enrollments = enrollmentRes.data || [];
+  if (
+    enrollments.length === 0 ||
+    ["unadmitted", "pending"].includes((student?.admission_status || "").toLowerCase()) ||
+    ["unadmitted", "pending"].includes((student?.status || "").toLowerCase())
+  ) {
+    redirect("/dashboard");
+  }
   const submissions = submissionsRes.data || [];
   const courseIds = enrollments.map(e => e.course_id).filter(Boolean);
   const activeBatch = (student?.batch || enrollments[0]?.batch || "").trim();

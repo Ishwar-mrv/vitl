@@ -21,12 +21,19 @@ async function CalendarContent({ userId }: { userId: string }) {
 
   // 1. Fetch Student & Enrollments in parallel
   const [studentRes, enrollmentRes] = await Promise.all([
-    supabase.from("students").select("batch").eq("id", userId).single(),
+    supabase.from("students").select("batch, status, admission_status").eq("id", userId).single(),
     supabase.from("enrollments").select("course_id, batch, courses(title)").eq("student_id", userId)
   ]);
 
   const student = studentRes.data;
   const enrollments: any[] = enrollmentRes.data || [];
+  if (
+    enrollments.length === 0 ||
+    ["unadmitted", "pending"].includes((student?.admission_status || "").toLowerCase()) ||
+    ["unadmitted", "pending"].includes((student?.status || "").toLowerCase())
+  ) {
+    redirect("/dashboard");
+  }
   const courseIds = enrollments.map(e => e.course_id);
   const activeBatch = student?.batch || enrollments[0]?.batch;
   const courseTitle = enrollments[0]?.courses?.title || "Web Development";

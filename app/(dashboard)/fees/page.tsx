@@ -1,11 +1,17 @@
 import { redirect } from "next/navigation";
 import { getActiveStudentSession } from "@/lib/auth-session";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { getStudentLayoutContext } from "@/lib/students-store";
 import { StudentFeesClient } from "@/components/student/StudentFeesClient";
 
 export default async function StudentFeesPage() {
   const session = await getActiveStudentSession();
   if (!session) redirect("/login");
+
+  const layoutCtx = await getStudentLayoutContext(session);
+  if (layoutCtx.is_unadmitted) {
+    redirect("/dashboard");
+  }
 
   const supabase = createPublicSupabaseClient();
 

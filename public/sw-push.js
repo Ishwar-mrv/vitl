@@ -1,45 +1,106 @@
-// Service Worker for Push Notifications
-self.addEventListener('push', function(event) {
+// Service Worker for Push Notifications (Vision Learn)
+self.addEventListener('push', function (event) {
+  let payload = {
+    title: 'Vision Learn',
+    body: 'You have a new update from Vision Institute.',
+    url: '/notifications',
+    tag: undefined,
+  };
+
   if (event.data) {
-    const data = event.data.json();
-    const options = {
-      body: data.body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-      vibrate: [100, 50, 100],
-      data: {
-        dateOfArrival: Date.now(),
-        primaryKey: '1',
-        url: data.url || '/'
-      },
-      actions: [
-        {
-          action: 'explore',
-          title: 'View Details',
-          icon: '/icons/icon-192.png'
-        },
-        {
-          action: 'close',
-          title: 'Close',
-          icon: '/icons/icon-192.png'
-        },
-      ]
-    };
-    event.waitUntil(
-      self.registration.showNotification(data.title, options)
-    );
+    try {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === 'object') {
+        payload = {
+          title: parsed.title || payload.title,
+          body: parsed.body || payload.body,
+          url: parsed.url || payload.url,
+          tag: parsed.tag || undefined,
+        };
+      }
+    } catch {
+      const text = event.data.text();
+      if (text) payload.body = text;
+    }
   }
+
+  const options = {
+    body: payload.body,
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    vibrate: [100, 50, 100],
+    tag: payload.tag,
+    data: {
+      dateOfArrival: Date.now(),
+      primaryKey: '1',
+      url: payload.url || '/notifications',
+    },
+    actions: [
+      {
+        action: 'explore',
+        title: 'View Details',
+        icon: '/icons/icon-192.png',
+      },
+      {
+        action: 'close',
+        title: 'Close',
+        icon: '/icons/icon-192.png',
+      },
+    ],
+  };
+
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(payload.title, options),
+      self.clients
+        .matchAll({ type: 'window', includeUncontrolled: true })
+        .then((clientList) => {
+          clientList.forEach((client) => {
+            try {
+              client.postMessage({ type: 'VISION_PUSH_RECEIVED', payload });
+            } catch {}
+          });
+        })
+        .catch(() => {}),
+    ])
+  );
 });
 
-self.addEventListener('notificationclick', function(event) {
+self.addEventListener('notificationclick', function (event) {
   event.notification.close();
-  if (event.action === 'explore') {
-    event.waitUntil(
-      clients.openWindow(event.notification.data.url)
-    );
-  } else {
-    event.waitUntil(
-      clients.openWindow('/')
-    );
+
+  if (event.action === 'close' || event.action === 'dismiss') {
+    return;
   }
+
+  const targetPath = event.notification.data?.url || '/notifications';
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then(async (clientList) => {
+        for (const client of clientList) {
+          if (client.url === targetUrl && 'focus' in client) {
+            return client.focus();
+          }
+        }
+
+        if (clientList.length > 0) {
+          const client = clientList[0];
+          if ('navigate' in client) {
+            try {
+              await client.navigate(targetUrl);
+            } catch {}
+          }
+          if ('focus' in client) {
+            return client.focus();
+          }
+        }
+
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(targetUrl);
+        }
+      })
+  );
 });

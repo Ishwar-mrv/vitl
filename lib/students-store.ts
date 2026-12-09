@@ -325,6 +325,78 @@ export async function getStudentForAuth(studentId: string): Promise<StudentRecor
   return found || null;
 }
 
+export interface StudentLayoutContext {
+  id: string;
+  student_id: string;
+  name: string;
+  photo_url?: string | null;
+  status?: string | null;
+  admission_status?: string | null;
+  is_unadmitted: boolean;
+  enrollments_count: number;
+}
+
+export async function getStudentLayoutContext(session: {
+  id: string;
+  student_id: string;
+  name: string;
+}): Promise<StudentLayoutContext> {
+  try {
+    const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createAdminSupabaseClient()
+      : createPublicSupabaseClient();
+
+    const [studentRes, enrollmentsRes] = await Promise.all([
+      supabase
+        .from("students")
+        .select("id, student_id, name, photo_url, status, admission_status")
+        .eq("id", session.id)
+        .maybeSingle(),
+      supabase
+        .from("enrollments")
+        .select("id", { count: "exact", head: true })
+        .eq("student_id", session.id),
+    ]);
+
+    const rawStudent =
+      studentRes.data ?? stripStudentSecrets(await getStudentById(session.id));
+    const safeStudent = rawStudent as
+      | (Partial<StudentLayoutContext> & { photo_url?: string | null })
+      | null;
+
+    const enrollmentsCount = enrollmentsRes.count || 0;
+    const isUnadmitted =
+      enrollmentsCount === 0 ||
+      safeStudent?.admission_status === "unadmitted" ||
+      safeStudent?.admission_status === "pending" ||
+      safeStudent?.status === "unadmitted" ||
+      safeStudent?.status === "pending";
+
+    return {
+      id: safeStudent?.id || session.id,
+      student_id: safeStudent?.student_id || session.student_id,
+      name: safeStudent?.name || session.name || "Student",
+      photo_url: safeStudent?.photo_url || null,
+      status: safeStudent?.status ?? null,
+      admission_status: safeStudent?.admission_status ?? null,
+      is_unadmitted: isUnadmitted,
+      enrollments_count: enrollmentsCount,
+    };
+  } catch (err) {
+    console.warn("Failed to resolve student layout context:", err);
+    return {
+      id: session.id,
+      student_id: session.student_id,
+      name: session.name || "Student",
+      photo_url: null,
+      status: null,
+      admission_status: "unadmitted",
+      is_unadmitted: true,
+      enrollments_count: 0,
+    };
+  }
+}
+
 export async function getStudentById(id: string): Promise<StudentRecord | null> {
   const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
     ? createAdminSupabaseClient()

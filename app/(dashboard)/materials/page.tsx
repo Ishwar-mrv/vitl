@@ -16,7 +16,7 @@ export default async function MaterialsPage() {
   const [studentRes, enrollmentsRes] = await Promise.all([
     supabase
       .from("students")
-      .select("batch")
+      .select("batch, status, admission_status")
       .eq("id", studentId)
       .single(),
     supabase
@@ -26,7 +26,14 @@ export default async function MaterialsPage() {
   ]);
 
   const student = studentRes.data;
-  const enrollments = enrollmentsRes.data;
+  const enrollments = enrollmentsRes.data || [];
+  if (
+    enrollments.length === 0 ||
+    ["unadmitted", "pending"].includes((student?.admission_status || "").toLowerCase()) ||
+    ["unadmitted", "pending"].includes((student?.status || "").toLowerCase())
+  ) {
+    redirect("/dashboard");
+  }
 
   const activeBatch = (student?.batch || enrollments?.[0]?.batch || "").trim().toLowerCase();
   const courseIds = enrollments?.map(e => e.course_id).filter(Boolean) || [];

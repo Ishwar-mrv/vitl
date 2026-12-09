@@ -224,6 +224,7 @@ export async function POST(
         title: "Naya Test Result 🏆",
         message: `${studentName} ne "${safeTitle}" complete kiya (Score: ${correctCount}/${totalQuestions}, ${percentage}%).`,
         type: "test_result",
+        url: "/lms/tests",
       });
 
       return NextResponse.json({
@@ -302,6 +303,7 @@ export async function POST(
       title: "Naya Test Result 🏆",
       message: `${studentName} ne "${safeTitle}" complete kiya (Score: ${correctCount}/${totalQuestions}, ${percentage}%).`,
       type: "test_result",
+      url: "/lms/tests",
     });
 
     return NextResponse.json({

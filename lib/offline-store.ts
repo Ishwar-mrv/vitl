@@ -229,6 +229,25 @@ export async function clearAllOfflineData(): Promise<void> {
 export async function handleStudentLogout(): Promise<void> {
   if (typeof window === 'undefined') return;
 
+  // 0. Remove browser push subscription before session cookie is cleared (prevents shared-device alert leaks)
+  const unsubscribePushTask = Promise.race([
+    (async () => {
+      if (!('serviceWorker' in navigator)) return;
+      const reg = await navigator.serviceWorker.getRegistration('/').catch(() => undefined);
+      const sub = await reg?.pushManager?.getSubscription().catch(() => null);
+      if (sub) {
+        const endpoint = sub.endpoint;
+        await sub.unsubscribe().catch(() => {});
+        await fetch(
+          `/api/notifications?type=push&endpoint=${encodeURIComponent(endpoint)}`,
+          { method: 'DELETE', credentials: 'same-origin', keepalive: true }
+        ).catch(() => {});
+      }
+    })(),
+    new Promise<void>((resolve) => setTimeout(resolve, 400)),
+  ]);
+  await unsubscribePushTask;
+
   // 1. Synchronously purge student-specific keys from localStorage (<1ms)
   try {
     const keysToRemove: string[] = [];

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { saveOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
 import { ScreenHeader, InlineFeedback } from "@/components/ui/MobilePrimitives";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { 
   Home, 
   ChevronRight, 
@@ -111,11 +112,18 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
   const [newInterestInput, setNewInterestInput] = useState("");
   const [showInterestInput, setShowInterestInput] = useState(false);
 
-  // Learning Preferences
+  // Learning & Notification Preferences
   const [language, setLanguage] = useState("English");
   const [theme, setTheme] = useState("Light");
   const [contentNotifications, setContentNotifications] = useState(true);
-  const [emailUpdates, setEmailUpdates] = useState(true);
+  const {
+    permission: pushPermission,
+    isSubscribed: isPushSubscribed,
+    isLoading: isPushLoading,
+    requestPermission: enablePushNotifications,
+    unsubscribePush: disablePushNotifications,
+  } = usePushNotifications(student?.id ?? null);
+  const isPushActive = pushPermission === "granted" && isPushSubscribed;
 
   const applyTheme = (t: string) => {
     if (typeof window === "undefined") return;
@@ -155,8 +163,6 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
       }
       const savedContentNotif = localStorage.getItem("vision_pref_content_notif");
       if (savedContentNotif !== null) setContentNotifications(savedContentNotif === "true");
-      const savedEmailUpdates = localStorage.getItem("vision_pref_email_updates");
-      if (savedEmailUpdates !== null) setEmailUpdates(savedEmailUpdates === "true");
     }
   }, []);
 
@@ -186,21 +192,48 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
     setContentNotifications(next);
     if (typeof window !== "undefined") {
       localStorage.setItem("vision_pref_content_notif", String(next));
+      window.dispatchEvent(new Event("vision:preferences-updated"));
     }
-    setToastMessage(`Content notifications ${next ? "enabled" : "disabled"}`);
+    setToastMessage(`In-app notice banners ${next ? "enabled" : "hidden"}`);
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 2500);
   };
 
-  const handleToggleEmailUpdates = () => {
-    const next = !emailUpdates;
-    setEmailUpdates(next);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("vision_pref_email_updates", String(next));
+  const handleTogglePushAlerts = async () => {
+    setSaveError("");
+    if (pushPermission === "denied") {
+      setSaveError("Browser push permissions are blocked. Please allow notifications for this site in your browser settings.");
+      return;
     }
-    setToastMessage(`Email updates ${next ? "enabled" : "disabled"}`);
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 2500);
+
+    if (isPushActive) {
+      const ok = await disablePushNotifications();
+      if (ok) {
+        setToastMessage("Device push notifications disabled");
+        setSaveSuccess(true);
+        setTimeout(() => setSaveSuccess(false), 2500);
+      }
+    } else {
+      const ok = await enablePushNotifications();
+      if (ok) {
+        setToastMessage("Device push notifications enabled");
+        setSaveSuccess(true);
+        setTimeout(() => setSaveSuccess(false), 2500);
+      } else if (
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        window.Notification.permission === "granted" &&
+        process.env.NODE_ENV === "development"
+      ) {
+        setToastMessage("Permission granted (push service activates in production PWA)");
+        setSaveSuccess(true);
+        setTimeout(() => setSaveSuccess(false), 2500);
+      } else {
+        setSaveError(
+          "Could not enable push alerts. Please allow browser notification permission when prompted."
+        );
+      }
+    }
   };
 
   // Save changes feedback state
@@ -376,7 +409,7 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
         language,
         theme,
         contentNotifications,
-        emailUpdates
+        pushNotifications: isPushActive
       },
       exportedAt: new Date().toISOString()
     };
@@ -979,23 +1012,26 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
                   <div className="flex items-center justify-between gap-3 min-h-[44px]">
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-bold text-slate-800">
-                        Email Updates
+                        Device Push Alerts
                       </p>
                       <p className="hidden sm:block text-[10px] text-slate-400 leading-tight mt-0.5">
-                        Receive important announcements and fee notices via email
+                        {pushPermission === "denied"
+                          ? "Blocked in browser settings — allow notifications to enable"
+                          : "Receive instant alerts for classes, tests, and fee notices"}
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={handleToggleEmailUpdates}
-                      className={`w-11 h-6 rounded-full relative p-0.5 transition-colors cursor-pointer shrink-0 min-h-[26px] touch-manipulation ${
-                        emailUpdates ? "bg-blue-600" : "bg-slate-300"
+                      disabled={isPushLoading}
+                      onClick={handleTogglePushAlerts}
+                      className={`w-11 h-6 rounded-full relative p-0.5 transition-colors cursor-pointer shrink-0 min-h-[26px] touch-manipulation disabled:opacity-50 ${
+                        isPushActive ? "bg-blue-600" : "bg-slate-300"
                       }`}
-                      aria-label="Toggle email updates"
+                      aria-label="Toggle push alerts"
                     >
                       <div 
                         className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform transform ${
-                          emailUpdates ? "translate-x-5" : "translate-x-0"
+                          isPushActive ? "translate-x-5" : "translate-x-0"
                         }`}
                       />
                     </button>
@@ -1046,24 +1082,42 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
 
                   <div className="flex items-center justify-between gap-3 min-h-[44px] pt-2 border-t border-slate-100">
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-slate-800">
-                        Email Digests
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="text-xs font-bold text-slate-800">
+                          Browser Push Notifications
+                        </p>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                            isPushActive
+                              ? "bg-emerald-50 text-emerald-700"
+                              : pushPermission === "denied"
+                                ? "bg-rose-50 text-rose-700"
+                                : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {isPushActive
+                            ? "Active"
+                            : pushPermission === "denied"
+                              ? "Blocked"
+                              : "Off"}
+                        </span>
+                      </div>
                       <p className="hidden sm:block text-[10px] text-slate-400 leading-tight mt-0.5">
-                        Weekly summary and administrative announcements
+                        Instant notifications even when Vision Learn is closed
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={handleToggleEmailUpdates}
-                      className={`w-11 h-6 rounded-full relative p-0.5 transition-colors cursor-pointer shrink-0 min-h-[26px] touch-manipulation ${
-                        emailUpdates ? "bg-blue-600" : "bg-slate-300"
+                      disabled={isPushLoading}
+                      onClick={handleTogglePushAlerts}
+                      className={`w-11 h-6 rounded-full relative p-0.5 transition-colors cursor-pointer shrink-0 min-h-[26px] touch-manipulation disabled:opacity-50 ${
+                        isPushActive ? "bg-blue-600" : "bg-slate-300"
                       }`}
-                      aria-label="Toggle email digests"
+                      aria-label="Toggle browser push notifications"
                     >
                       <div 
                         className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform transform ${
-                          emailUpdates ? "translate-x-5" : "translate-x-0"
+                          isPushActive ? "translate-x-5" : "translate-x-0"
                         }`}
                       />
                     </button>

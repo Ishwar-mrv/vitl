@@ -44,12 +44,19 @@ async function CurriculumContent({
 
   // 1. Fetch Student & Enrollments in parallel
   const [studentRes, enrollmentsRes] = await Promise.all([
-    supabase.from("students").select("batch").eq("id", userId).single(),
+    supabase.from("students").select("batch, status, admission_status").eq("id", userId).single(),
     supabase.from("enrollments").select("course_id, batch").eq("student_id", userId)
   ]);
 
   const student = studentRes.data;
   const enrollments = enrollmentsRes.data || [];
+  if (
+    enrollments.length === 0 ||
+    ["unadmitted", "pending"].includes((student?.admission_status || "").toLowerCase()) ||
+    ["unadmitted", "pending"].includes((student?.status || "").toLowerCase())
+  ) {
+    redirect("/dashboard");
+  }
 
   // Match requested course (must belong to student's enrollments) or default to first enrollment
   const selectedEnrollment = requestedCourseId

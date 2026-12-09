@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { 
   BookOpen, 
@@ -139,7 +142,20 @@ export function RecentActivity({ activities }: { activities: any[] }) {
   );
 }
 export function NoticeBoard({ notifications }: { notifications: any[] }) {
-  if (!notifications || notifications.length === 0) return null;
+  const [isVisible, setIsVisible] = useState(true);
+
+  useEffect(() => {
+    const syncPref = () => {
+      if (typeof window !== "undefined") {
+        setIsVisible(window.localStorage.getItem("vision_pref_content_notif") !== "false");
+      }
+    };
+    syncPref();
+    window.addEventListener("vision:preferences-updated", syncPref);
+    return () => window.removeEventListener("vision:preferences-updated", syncPref);
+  }, []);
+
+  if (!isVisible || !notifications || notifications.length === 0) return null;
 
   return (
     <div className="bg-indigo-600 rounded-2xl p-4 text-white shadow-lg shadow-indigo-100 overflow-hidden relative group animate-in slide-in-from-top-4 duration-500">

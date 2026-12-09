@@ -8,6 +8,122 @@ function getDbClient() {
     : createPublicSupabaseClient();
 }
 
+async function fetchUnreadCount(
+  supabase: ReturnType<typeof createPublicSupabaseClient>,
+  userId: string
+): Promise<number> {
+  const { count } = await supabase
+    .from("user_notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("is_read", false);
+  return count || 0;
+}
+
+export async function GET(request: Request) {
+  try {
+    const session = await getActiveStudentSession();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const countOnly = searchParams.get("countOnly") === "1";
+    const filter = searchParams.get("filter") === "unread" ? "unread" : "all";
+    const queryStr = searchParams.get("q")?.trim().toLowerCase() || "";
+    const parsedLimit = Number.parseInt(searchParams.get("limit") || "50", 10);
+    const parsedOffset = Number.parseInt(searchParams.get("offset") || "0", 10);
+    const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 200) : 50;
+    const offset = Number.isFinite(parsedOffset) ? Math.max(parsedOffset, 0) : 0;
+
+    const supabase = getDbClient();
+    const unreadCount = await fetchUnreadCount(supabase, session.id);
+
+    if (countOnly) {
+      return NextResponse.json({ unreadCount });
+    }
+
+    if (queryStr) {
+      const { data: recentRows, error } = await supabase
+        .from("user_notifications")
+        .select(`
+          id,
+          is_read,
+          created_at,
+          notifications (
+            title,
+            message,
+            type
+          )
+        `)
+        .eq("user_id", session.id)
+        .order("created_at", { ascending: false })
+        .limit(100);
+
+      if (error) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      }
+
+      const matched = (recentRows || [])
+        .filter((row: { notifications?: { title?: string; message?: string } | Array<{ title?: string; message?: string }> | null }) => {
+          const notif = Array.isArray(row.notifications)
+            ? row.notifications[0]
+            : row.notifications;
+          return (
+            Boolean(notif?.title?.toLowerCase().includes(queryStr)) ||
+            Boolean(notif?.message?.toLowerCase().includes(queryStr))
+          );
+        })
+        .slice(0, limit);
+
+      return NextResponse.json({
+        notifications: matched,
+        unreadCount,
+        total: matched.length,
+        hasMore: false,
+      });
+    }
+
+    let listQuery = supabase
+      .from("user_notifications")
+      .select(
+        `
+        id,
+        is_read,
+        created_at,
+        notifications (
+          title,
+          message,
+          type
+        )
+      `,
+        { count: "exact" }
+      )
+      .eq("user_id", session.id)
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (filter === "unread") {
+      listQuery = listQuery.eq("is_read", false);
+    }
+
+    const { data, count, error } = await listQuery;
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    const total = count ?? (data?.length || 0);
+    return NextResponse.json({
+      notifications: data || [],
+      unreadCount,
+      total,
+      hasMore: offset + (data?.length || 0) < total,
+    });
+  } catch {
+    return NextResponse.json({ error: "Failed to load notifications" }, { status: 500 });
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const session = await getActiveStudentSession();
@@ -28,6 +144,18 @@ export async function POST(request: Request) {
     }
 
     const supabase = getDbClient();
+
+    // Prevent cross-student leakage on shared lab devices using the same browser profile
+    try {
+      await supabase
+        .from("push_subscriptions")
+        .delete()
+        .eq("subscription->>endpoint", subRecord.endpoint)
+        .neq("user_id", session.id);
+    } catch {
+      // Ignore if JSON path operator isn't supported in fallback schema
+    }
+
     const { error } = await supabase
       .from("push_subscriptions")
       .upsert(
@@ -71,7 +199,7 @@ export async function PATCH(request: Request) {
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
-      return NextResponse.json({ success: true });
+      return NextResponse.json({ success: true, unreadCount: 0 });
     }
 
     if (typeof id !== "string" || !id.trim()) {
@@ -88,7 +216,8 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true });
+    const unreadCount = await fetchUnreadCount(supabase, session.id);
+    return NextResponse.json({ success: true, unreadCount });
   } catch {
     return NextResponse.json({ error: "Failed to update notification" }, { status: 500 });
   }
@@ -102,13 +231,44 @@ export async function DELETE(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
+    const type = searchParams.get("type")?.trim();
+    const supabase = getDbClient();
+
+    if (type === "push") {
+      const endpoint = searchParams.get("endpoint")?.trim();
+      if (endpoint) {
+        const { data: rows } = await supabase
+          .from("push_subscriptions")
+          .select("id, subscription")
+          .eq("user_id", session.id);
+
+        const matchingRows = (rows || []).filter(
+          (row: { subscription?: { endpoint?: string } | null }) =>
+            row.subscription?.endpoint === endpoint
+        );
+
+        await Promise.all(
+          matchingRows.map((row: { id?: string; subscription?: unknown }) =>
+            row.id
+              ? supabase.from("push_subscriptions").delete().eq("id", row.id).eq("user_id", session.id)
+              : supabase
+                  .from("push_subscriptions")
+                  .delete()
+                  .match({ user_id: session.id, subscription: row.subscription })
+          )
+        );
+      } else {
+        await supabase.from("push_subscriptions").delete().eq("user_id", session.id);
+      }
+      return NextResponse.json({ success: true });
+    }
+
     const id = searchParams.get("id")?.trim();
 
     if (!id) {
       return NextResponse.json({ error: "Missing notification id" }, { status: 400 });
     }
 
-    const supabase = getDbClient();
     const { error } = await supabase
       .from("user_notifications")
       .delete()
@@ -119,7 +279,8 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true });
+    const unreadCount = await fetchUnreadCount(supabase, session.id);
+    return NextResponse.json({ success: true, unreadCount });
   } catch {
     return NextResponse.json({ error: "Failed to delete notification" }, { status: 500 });
   }
