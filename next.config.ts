@@ -9,6 +9,8 @@ const withPWA = require('next-pwa')({
   disable: process.env.NODE_ENV === 'development',
   register: false,
   skipWaiting: true,
+  cacheStartUrl: false,
+  dynamicStartUrl: false,
   importScripts: ['/sw-push.js'],
   fallbacks: {
     document: '/offline', // Fallback to /offline page when network fails
@@ -81,7 +83,7 @@ const withPWA = require('next-pwa')({
           maxAgeSeconds: 60 * 60 * 24 // 24 hours
         },
         cacheableResponse: {
-          statuses: [0, 200]
+          statuses: [200]
         },
         backgroundSync: {
           name: 'api-sync',
@@ -104,13 +106,14 @@ const withPWA = require('next-pwa')({
           maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
         },
         cacheableResponse: {
-          statuses: [0, 200]
+          statuses: [200]
         }
       }
     },
     {
-      // App Pages Caching: Full HTML document navigations
+      // App Pages Caching: Full HTML document navigations (same-origin only)
       urlPattern: ({ request, url }: any) => {
+        if (typeof self !== 'undefined' && url?.origin !== self.location.origin) return false;
         if (url?.pathname?.startsWith('/api/')) return false;
         if (request?.headers?.get?.('RSC') === '1' || url?.searchParams?.has('_rsc')) return false;
         return (
@@ -122,13 +125,13 @@ const withPWA = require('next-pwa')({
       handler: 'NetworkFirst',
       options: {
         cacheName: 'app-pages',
-        networkTimeoutSeconds: 3,
+        networkTimeoutSeconds: 2,
         expiration: {
           maxEntries: 100,
           maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
         },
         cacheableResponse: {
-          statuses: [0, 200]
+          statuses: [200]
         }
       }
     }

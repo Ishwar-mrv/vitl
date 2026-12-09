@@ -33,6 +33,7 @@ import {
   Copy
 } from "lucide-react";
 import { createClient } from "@/lib/supabase-browser";
+import { getOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
 
 function TypewriterText({
   text,
@@ -139,6 +140,17 @@ function TypewriterHeading({
 
 export function WelcomeOnboarding() {
   const router = useRouter();
+
+  // If the app is launched offline on cached `/` with saved student data, open the Offline Learning Hub
+  useEffect(() => {
+    if (typeof window === "undefined" || navigator.onLine) return;
+    const hasSavedStudent =
+      Boolean(getOfflineData(OFFLINE_KEYS.DASHBOARD)) ||
+      Boolean(getOfflineData(OFFLINE_KEYS.PROFILE));
+    if (hasSavedStudent) {
+      window.location.replace("/offline");
+    }
+  }, []);
 
   // Screen modes: "welcome" | "auth" | "signup"
   const [screen, setScreen] = useState<"welcome" | "auth" | "signup">("welcome");

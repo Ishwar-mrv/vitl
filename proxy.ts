@@ -8,6 +8,7 @@ export async function proxy(request: NextRequest) {
 
   // 1. Define Public Paths
   const isAuthRoute = pathname.startsWith("/login") || pathname.startsWith("/api/auth") || pathname.startsWith("/api/user");
+  const isOfflineRoute = pathname === "/offline" || pathname.startsWith("/offline/");
   const isPublicAsset = pathname.match(/\.(.*)$/); // Match any file extension
   const isRoot = pathname === "/";
 
@@ -22,7 +23,7 @@ export async function proxy(request: NextRequest) {
       }
       return NextResponse.next();
     }
-    if (!isAuthRoute && !isPublicAsset && !isRoot) {
+    if (!isAuthRoute && !isOfflineRoute && !isPublicAsset && !isRoot) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
     return NextResponse.next();
@@ -39,7 +40,7 @@ export async function proxy(request: NextRequest) {
       }
       return NextResponse.next();
     }
-    if (!isAuthRoute && !isPublicAsset) {
+    if (!isAuthRoute && !isOfflineRoute && !isPublicAsset) {
       const response = NextResponse.redirect(new URL("/login", request.url));
       response.cookies.delete("vision_learn_session");
       return response;
