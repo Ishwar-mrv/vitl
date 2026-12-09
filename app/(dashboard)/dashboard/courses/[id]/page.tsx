@@ -1,21 +1,15 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ArrowLeft, BookOpen } from "lucide-react";
 import Link from "next/link";
-import { verifyToken } from "@/lib/auth-custom";
+import { getActiveStudentSession } from "@/lib/auth-session";
 import { createServerSupabaseClient } from "@/lib/supabase-server";
 import CurriculumTracker from "./CurriculumTracker";
 
 export default async function CoursePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  
-  const cookieStore = await cookies();
-  const token = cookieStore.get("vision_learn_session")?.value;
 
-  if (!token) redirect("/login");
-
-  const payload = await verifyToken(token);
-  if (!payload) redirect("/login");
+  const session = await getActiveStudentSession();
+  if (!session) redirect("/login");
 
   const supabase = await createServerSupabaseClient();
 
@@ -30,11 +24,12 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
         courses(title, course_code, curriculum)
       `)
       .eq("id", id)
+      .eq("student_id", session.id)
       .single(),
     supabase
       .from("user_progress")
       .select("lesson_id")
-      .eq("user_id", payload.id)
+      .eq("user_id", session.id)
       .eq("completed", true)
   ]);
 

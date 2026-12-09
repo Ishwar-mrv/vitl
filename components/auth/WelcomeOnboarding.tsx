@@ -166,7 +166,10 @@ export function WelcomeOnboarding() {
   const [phone, setPhone] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
-  const [createdStudentId, setCreatedStudentId] = useState<string>("VIT001");
+  const [submitError, setSubmitError] = useState<string>("");
+  const [accountExistsError, setAccountExistsError] = useState<boolean>(false);
+  const [createdStudentId, setCreatedStudentId] = useState<string>("");
+  const [createdPassword, setCreatedPassword] = useState<string>("");
   const [isExistingAccount, setIsExistingAccount] = useState<boolean>(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
@@ -273,6 +276,9 @@ export function WelcomeOnboarding() {
 
   const handleSubmitRegistration = async () => {
     setIsSubmitting(true);
+    setSubmitError("");
+    setAccountExistsError(false);
+
     try {
       const res = await fetch("/api/auth/register", {
         method: "POST",
@@ -286,24 +292,34 @@ export function WelcomeOnboarding() {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.student?.student_id) {
         setCreatedStudentId(data.student.student_id);
+        setCreatedPassword(typeof data.initialPassword === "string" ? data.initialPassword : "");
         if (data.student.name) {
           setName(data.student.name);
         }
-        setIsExistingAccount(Boolean(data.isExisting));
-      } else {
-        setCreatedStudentId("VIT001");
         setIsExistingAccount(false);
+        setSubmitSuccess(true);
+        setStep(6);
+      } else if (res.status === 409 || data.code === "ACCOUNT_EXISTS") {
+        setAccountExistsError(true);
+        setSubmitError(
+          data.error ||
+            "An account with this mobile number already exists. Please sign in with your Student ID and password."
+        );
+      } else {
+        setSubmitError(
+          data.error ||
+            "Registration could not be completed. Please check your details and try again."
+        );
       }
-    } catch (e) {
-      console.warn("Registration network fallback:", e);
-      setCreatedStudentId("VIT001");
+    } catch {
+      setSubmitError(
+        "Network error while registering. Please check your connection and try again."
+      );
     } finally {
       setIsSubmitting(false);
-      setSubmitSuccess(true);
-      setStep(6);
     }
   };
 
@@ -858,7 +874,13 @@ export function WelcomeOnboarding() {
                     maxLength={10}
                     placeholder="98765 43210"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
+                    onChange={(e) => {
+                      setPhone(e.target.value.replace(/\D/g, ""));
+                      if (submitError) {
+                        setSubmitError("");
+                        setAccountExistsError(false);
+                      }
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && phone.length === 10 && !isSubmitting) {
                         handleSubmitRegistration();
@@ -872,6 +894,25 @@ export function WelcomeOnboarding() {
                   <Phone size={14} className="text-blue-600 dark:text-[#60A5FA] shrink-0 mt-0.5" />
                   <span>Your number is safely verified with Vision IT Institute. No spam calls.</span>
                 </div>
+
+                {submitError && (
+                  <div
+                    role="alert"
+                    className="p-3 bg-red-500/10 rounded-xl border border-red-500/30 text-xs text-red-600 dark:text-red-400 font-medium space-y-2"
+                  >
+                    <p>{submitError}</p>
+                    {accountExistsError && (
+                      <button
+                        type="button"
+                        onClick={() => router.push("/login")}
+                        className="w-full min-h-[42px] bg-[var(--surface)] hover:bg-[var(--surface-2)] text-[var(--text)] font-semibold text-xs rounded-xl border border-[var(--border)] hover:border-[var(--primary)] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <LogIn size={14} />
+                        <span>Go to Login</span>
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {/* Submit button directly below the disclaimer */}
                 <button
@@ -944,16 +985,17 @@ export function WelcomeOnboarding() {
                 <div className="flex items-center justify-between pt-3">
                   <div>
                     <span className="text-xs uppercase font-semibold text-[var(--text-muted)] tracking-wider block">
-                      Password (Mobile No.)
+                      Temporary Password
                     </span>
                     <span className="font-mono text-base font-semibold text-[var(--text)] tracking-wide">
-                      {phone}
+                      {createdPassword || "••••••••••"}
                     </span>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleCopy(phone, "pass")}
-                    className="min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)] active:scale-95 transition-all cursor-pointer"
+                    disabled={!createdPassword}
+                    onClick={() => createdPassword && handleCopy(createdPassword, "pass")}
+                    className="min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)] active:scale-95 transition-all cursor-pointer disabled:opacity-50"
                   >
                     {copiedField === "pass" ? (
                       <>

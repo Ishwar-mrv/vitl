@@ -1,40 +1,60 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { verifyToken } from "@/lib/auth-custom";
 import { updateStudentPassword } from "@/lib/students-store";
+import { getActiveStudentSession } from "@/lib/auth-session";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get("vision_learn_session")?.value;
-
-    if (!token) {
+    const session = await getActiveStudentSession();
+    if (!session) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
-    const payload = await verifyToken(token);
-    if (!payload) {
-      return NextResponse.json({ error: "Invalid session" }, { status: 401 });
+    const limitCheck = checkRateLimit(`password:${session.id}`, 5, 15 * 60 * 1000);
+    if (limitCheck.limited) {
+      return NextResponse.json(
+        { error: "Too many password change attempts. Please try again later." },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(
+              Math.max(1, Math.ceil((limitCheck.resetTime - Date.now()) / 1000))
+            ),
+          },
+        }
+      );
     }
 
     const body = await request.json();
-    const { currentPassword, newPassword } = body;
+    const { currentPassword, newPassword } = body || {};
 
-    if (!currentPassword || !newPassword) {
+    if (
+      typeof currentPassword !== "string" ||
+      typeof newPassword !== "string" ||
+      !currentPassword ||
+      !newPassword
+    ) {
       return NextResponse.json(
         { error: "Current and new passwords are required" },
         { status: 400 }
       );
     }
 
-    if (newPassword.length < 6) {
+    if (currentPassword.length > 72) {
       return NextResponse.json(
-        { error: "New password must be at least 6 characters" },
+        { error: "Incorrect current password" },
         { status: 400 }
       );
     }
 
-    const result = await updateStudentPassword(payload.id, currentPassword, newPassword);
+    if (newPassword.length < 6 || newPassword.length > 72) {
+      return NextResponse.json(
+        { error: "New password must be between 6 and 72 characters" },
+        { status: 400 }
+      );
+    }
+
+    const result = await updateStudentPassword(session.id, currentPassword, newPassword);
 
     if (!result.success) {
       return NextResponse.json(

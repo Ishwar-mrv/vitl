@@ -2,68 +2,92 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { createToken } from "@/lib/auth-custom";
 import { getStudentForAuth } from "@/lib/students-store";
-
-// In-memory rate limiter
-const rateLimitMap = new Map<string, { attempts: number; resetTime: number }>();
-
-function isRateLimited(ip: string): { limited: boolean; resetTime?: number } {
-  const now = Date.now();
-  const limit = 5;
-  const windowMs = 15 * 60 * 1000;
-
-  const record = rateLimitMap.get(ip);
-  if (!record || now > record.resetTime) {
-    rateLimitMap.set(ip, { attempts: 1, resetTime: now + windowMs });
-    return { limited: false };
-  }
-
-  record.attempts++;
-  if (record.attempts > limit) {
-    return { limited: true, resetTime: record.resetTime };
-  }
-  return { limited: false };
-}
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
-    const ip = request.headers.get("x-forwarded-for") || "unknown";
-    const limitCheck = isRateLimited(ip);
+    const ip = getClientIp(request);
+    const ipLimitCheck = checkRateLimit(`login:ip:${ip}`, 20, 15 * 60 * 1000);
 
-    if (limitCheck.limited) {
+    if (ipLimitCheck.limited) {
       return NextResponse.json(
         { error: "Too many login attempts. Please try again later." },
-        { status: 429 }
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(
+              Math.max(1, Math.ceil((ipLimitCheck.resetTime - Date.now()) / 1000))
+            ),
+          },
+        }
       );
     }
 
-    const { studentId, password } = await request.json();
+    const body = await request.json();
+    const { studentId, password } = body || {};
 
-    if (!studentId || !password) {
+    if (
+      typeof studentId !== "string" ||
+      typeof password !== "string" ||
+      !studentId.trim() ||
+      !password
+    ) {
       return NextResponse.json(
         { error: "Student ID and Password are required." },
         { status: 400 }
       );
     }
 
-    // 1. Fetch student via RPC or persistent student store
-    const student = await getStudentForAuth(studentId.trim());
-
-    if (!student || student.is_deleted || student.is_blocked) {
+    const trimmedId = studentId.trim();
+    if (trimmedId.length > 64) {
       return NextResponse.json(
         { error: "Invalid Student ID or Password." },
         { status: 401 }
       );
     }
 
-    const currentStatus = (student.status || "").toLowerCase();
-    if (currentStatus && !["active", "unadmitted", "pending"].includes(currentStatus)) {
+    if (password.length > 72) {
       return NextResponse.json(
-        { error: "Your account is currently inactive. Please contact administrator." },
-        { status: 403 }
+        { error: "Invalid Student ID or Password." },
+        { status: 401 }
       );
     }
 
-    if (!student.password_hash) {
+    const normalizedId = trimmedId.toUpperCase();
+    const idLimitCheck = checkRateLimit(
+      `login:id:${ip}:${normalizedId}`,
+      5,
+      15 * 60 * 1000
+    );
+
+    if (idLimitCheck.limited) {
+      return NextResponse.json(
+        { error: "Too many login attempts for this account. Please try again later." },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(
+              Math.max(1, Math.ceil((idLimitCheck.resetTime - Date.now()) / 1000))
+            ),
+          },
+        }
+      );
+    }
+
+    // 1. Fetch student via RPC or persistent student store
+    const student = await getStudentForAuth(trimmedId);
+
+    const currentStatus = (student?.status || "").toLowerCase();
+    const isAllowedStatus =
+      !currentStatus || ["active", "unadmitted", "pending"].includes(currentStatus);
+
+    if (
+      !student ||
+      student.is_deleted ||
+      student.is_blocked ||
+      !isAllowedStatus ||
+      !student.password_hash
+    ) {
       return NextResponse.json(
         { error: "Invalid Student ID or Password." },
         { status: 401 }

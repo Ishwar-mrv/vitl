@@ -14,7 +14,6 @@ import {
   Loader2,
   CheckCheck
 } from "lucide-react";
-import { createClient } from "@/lib/supabase-browser";
 import { ScreenHeader, EmptyState, InlineFeedback } from "@/components/ui/MobilePrimitives";
 import { formatTime12h, formatRelativeDate, formatTitleCase } from "@/lib/ui-helpers";
 
@@ -27,67 +26,80 @@ interface UserNotification {
 
 export default function StudentNotificationsClient({
   initialData = [],
-  studentId,
 }: {
   initialData: any[];
-  studentId: string;
+  studentId?: string;
 }) {
   const [notifications, setNotifications] = useState<UserNotification[]>(initialData);
   const [loading, setLoading] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
-  const supabase = createClient();
 
   const markAsRead = async (id: string) => {
     setLoading(id);
-    const { error } = await supabase
-      .from("user_notifications")
-      .update({ is_read: true, read_at: new Date().toISOString() })
-      .eq("id", id);
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
 
-    if (!error) {
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
-      );
-    } else {
+      if (res.ok) {
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+        );
+      } else {
+        setFeedback({ type: "error", message: "Could not mark notification as read. Please try again." });
+      }
+    } catch {
       setFeedback({ type: "error", message: "Could not mark notification as read. Please try again." });
+    } finally {
+      setLoading(null);
     }
-    setLoading(null);
   };
 
   const deleteNotification = async (id: string) => {
     setLoading(id);
-    const { error } = await supabase
-      .from("user_notifications")
-      .delete()
-      .eq("id", id);
+    try {
+      const res = await fetch(`/api/notifications?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
 
-    if (!error) {
-      setNotifications((prev) => prev.filter((n) => n.id !== id));
-      setConfirmDeleteId(null);
-      setFeedback({ type: "success", message: "Notification removed." });
-    } else {
+      if (res.ok) {
+        setNotifications((prev) => prev.filter((n) => n.id !== id));
+        setConfirmDeleteId(null);
+        setFeedback({ type: "success", message: "Notification removed." });
+      } else {
+        setFeedback({ type: "error", message: "Failed to remove notification." });
+      }
+    } catch {
       setFeedback({ type: "error", message: "Failed to remove notification." });
+    } finally {
+      setLoading(null);
     }
-    setLoading(null);
   };
 
   const markAllRead = async () => {
     setLoading("all");
-    const { error } = await supabase
-      .from("user_notifications")
-      .update({ is_read: true, read_at: new Date().toISOString() })
-      .eq("user_id", studentId)
-      .eq("is_read", false);
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markAll: true }),
+      });
 
-    if (!error) {
-      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
-      setFeedback({ type: "success", message: "All notifications marked as read." });
-    } else {
+      if (res.ok) {
+        setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+        setFeedback({ type: "success", message: "All notifications marked as read." });
+      } else {
+        setFeedback({ type: "error", message: "Could not update notifications." });
+      }
+    } catch {
       setFeedback({ type: "error", message: "Could not update notifications." });
+    } finally {
+      setLoading(null);
     }
-    setLoading(null);
   };
 
   const NOTIF_STYLES: Record<string, { color: string; bg: string; icon: any; border: string }> = {

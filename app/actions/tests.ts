@@ -1,61 +1,59 @@
 "use server";
 
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
+import { getActiveStudentSession } from "@/lib/auth-session";
+import { dispatchAdminNotification } from "@/lib/admin-notifications";
 
 export async function notifyAdminOnTestComplete(data: {
-  studentId: string;
+  studentId?: string;
+  testId?: string;
   testTitle: string;
   score: number;
   totalQuestions: number;
 }) {
   try {
-    const supabase = createPublicSupabaseClient();
+    const session = await getActiveStudentSession();
+    if (!session) {
+      return { success: false, error: "Unauthorized" };
+    }
 
-    // 1. Fetch student name
-    const { data: student } = await supabase
-      .from("students")
-      .select("name")
-      .eq("id", data.studentId)
+    if (!data.testId) {
+      return { success: false, error: "Verified testId is required" };
+    }
+
+    const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createAdminSupabaseClient()
+      : createPublicSupabaseClient();
+
+    // Verify real test result from database instead of trusting client score
+    const { data: verifiedResult } = await supabase
+      .from("test_results")
+      .select("score, total_questions, tests(title)")
+      .eq("student_id", session.id)
+      .eq("test_id", data.testId)
       .maybeSingle();
 
-    const studentName = student?.name || "Student";
-    const percentage = data.totalQuestions > 0 ? Math.round((data.score / data.totalQuestions) * 100) : 0;
-    const title = "Naya Test Result 🏆";
-    const message = `${studentName} ne "${data.testTitle}" complete kiya (Score: ${data.score}/${data.totalQuestions}, ${percentage}%).`;
-
-    // 2. Insert master notification
-    const { data: notification, error: notifErr } = await supabase
-      .from("notifications")
-      .insert({
-        title,
-        message,
-        type: "test_result",
-      })
-      .select("id")
-      .single();
-
-    if (notifErr || !notification) {
-      console.warn("[notifyAdminOnTestComplete] Notification insert error:", notifErr);
-      return { success: false };
+    if (!verifiedResult) {
+      return { success: false, error: "Verified test result not found" };
     }
 
-    // 3. Find admins from profiles
-    const { data: admins } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("role", "admin");
+    const studentName = session.name || "Student";
+    const testRelation = verifiedResult.tests as { title?: string } | null;
+    const safeTitle = String(testRelation?.title || data.testTitle || "Test")
+      .replace(/[\r\n]+/g, " ")
+      .trim()
+      .slice(0, 150);
+    const totalQuestions = Math.max(0, Math.floor(Number(verifiedResult.total_questions) || 0));
+    const score = Math.max(0, Math.floor(Number(verifiedResult.score) || 0));
+    const percentage = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
 
-    if (admins && admins.length > 0) {
-      const userLinks = admins.map((a: { id: string }) => ({
-        user_id: a.id,
-        notification_id: notification.id,
-        is_read: false,
-      }));
+    const ok = await dispatchAdminNotification({
+      title: "Naya Test Result 🏆",
+      message: `${studentName} ne "${safeTitle}" complete kiya (Score: ${score}/${totalQuestions}, ${percentage}%).`,
+      type: "test_result",
+    });
 
-      await supabase.from("user_notifications").insert(userLinks);
-    }
-
-    return { success: true };
+    return { success: ok };
   } catch (err) {
     console.error("[notifyAdminOnTestComplete] Error:", err);
     return { success: false };

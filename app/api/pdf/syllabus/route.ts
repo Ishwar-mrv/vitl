@@ -1,26 +1,67 @@
 import { NextResponse } from "next/server";
 import { createAdminSupabaseClient } from "@/lib/supabase-server";
+import {
+  requireAuthenticatedStudent,
+  verifyStudentEnrolledInCourse,
+} from "@/lib/curriculum-api-auth";
 import fs from "fs";
 import path from "path";
 
 export const dynamic = "force-dynamic";
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export async function GET(request: Request) {
   try {
+    const auth = await requireAuthenticatedStudent();
+    if ("errorResponse" in auth) return auth.errorResponse;
+
     const { searchParams } = new URL(request.url);
-    const courseId = searchParams.get("courseId");
+    const requestedCourseId = searchParams.get("courseId");
+
+    let targetCourseId = requestedCourseId;
+    if (targetCourseId) {
+      const enrollmentCheck = await verifyStudentEnrolledInCourse(
+        auth.supabase,
+        auth.userId,
+        targetCourseId
+      );
+      if (enrollmentCheck.errorResponse) return enrollmentCheck.errorResponse;
+    } else {
+      const { data: firstEnrollment, error: enrollErr } = await auth.supabase
+        .from("enrollments")
+        .select("course_id")
+        .eq("student_id", auth.userId)
+        .limit(1)
+        .maybeSingle();
+
+      if (enrollErr) {
+        return NextResponse.json({ error: enrollErr.message }, { status: 500 });
+      }
+      if (!firstEnrollment?.course_id) {
+        return NextResponse.json(
+          { error: "Forbidden: no enrolled course found" },
+          { status: 403 }
+        );
+      }
+      targetCourseId = firstEnrollment.course_id;
+    }
 
     const supabase = createAdminSupabaseClient();
 
     // 1. Fetch Course details
-    let courseQuery = supabase.from("courses").select("*");
-    if (courseId) {
-      courseQuery = courseQuery.eq("id", courseId);
-    } else {
-      courseQuery = courseQuery.order("created_at", { ascending: false }).limit(1);
-    }
-
-    const { data: courses, error: courseError } = await courseQuery;
+    const { data: courses, error: courseError } = await supabase
+      .from("courses")
+      .select("*")
+      .eq("id", targetCourseId)
+      .limit(1);
     const course = courses && courses.length > 0 ? courses[0] : null;
 
     if (!course || courseError) {
@@ -33,20 +74,24 @@ export async function GET(request: Request) {
       );
     }
 
-    // 2. Fetch Modules, Chapters, and Lessons
-    const [modulesRes, chaptersRes] = await Promise.all([
-      supabase
-        .from("lms_modules")
-        .select(`id, title, subtitle, order_index, lessons (*)`)
-        .eq("course_id", course.id)
-        .order("order_index"),
-      supabase
-        .from("lms_chapters")
-        .select("*")
-        .order("order_index")
-    ]);
+    // 2. Fetch Modules, Chapters, and Lessons scoped to this course
+    const modulesRes = await supabase
+      .from("lms_modules")
+      .select(`id, title, subtitle, order_index, lessons (*)`)
+      .eq("course_id", course.id)
+      .order("order_index");
 
     const rawModules = modulesRes.data || [];
+    const moduleIds = rawModules.map((m: { id: string }) => m.id).filter(Boolean);
+    const chaptersRes =
+      moduleIds.length > 0
+        ? await supabase
+            .from("lms_chapters")
+            .select("*")
+            .in("module_id", moduleIds)
+            .order("order_index")
+        : { data: [] };
+
     const allChapters = chaptersRes.data || [];
 
     // Group chapters by module
@@ -812,7 +857,7 @@ export async function GET(request: Request) {
     <!-- Course Banner -->
     <div class="course-banner">
       <div class="course-label">Official Curriculum Specification</div>
-      <h2 class="course-name">${course.title}</h2>
+      <h2 class="course-name">${escapeHtml(course.title)}</h2>
       
       <div class="course-meta-grid">
         <div class="meta-box">
@@ -840,8 +885,8 @@ export async function GET(request: Request) {
       <div class="module-card">
         <div class="module-header">
           <div>
-            <div class="module-idx">${mod.indexStr}</div>
-            <div class="module-title">${mod.title}</div>
+            <div class="module-idx">${escapeHtml(mod.indexStr)}</div>
+            <div class="module-title">${escapeHtml(mod.title)}</div>
           </div>
           <span class="module-badge">${mod.totalLessons} Lessons</span>
         </div>
@@ -850,13 +895,13 @@ export async function GET(request: Request) {
           <div class="chapter-block">
             <div class="chapter-title">
               <span style="color: #3b82f6;">›</span>
-              <span>Chapter ${chap.indexStr}: ${chap.title}</span>
+              <span>Chapter ${escapeHtml(chap.indexStr)}: ${escapeHtml(chap.title)}</span>
             </div>
             <ul class="lesson-grid">
               ${chap.lessons.map((lesson: any) => `
                 <li class="lesson-item">
                   <span class="bullet">•</span>
-                  <span>${lesson.title}</span>
+                  <span>${escapeHtml(lesson.title)}</span>
                 </li>
               `).join("")}
             </ul>
@@ -873,7 +918,7 @@ export async function GET(request: Request) {
               ${mod.uncategorizedLessons.map((lesson: any) => `
                 <li class="lesson-item">
                   <span class="bullet">•</span>
-                  <span>${lesson.title}</span>
+                  <span>${escapeHtml(lesson.title)}</span>
                 </li>
               `).join("")}
             </ul>
@@ -904,14 +949,21 @@ export async function GET(request: Request) {
     return new Response(html, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, max-age=3600, s-maxage=3600"
+        "Cache-Control": "private, no-store, no-cache, must-revalidate",
+        Vary: "Cookie"
       }
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Syllabus PDF route error:", err);
     return new Response(
-      `<!DOCTYPE html><html><body><h2>Error generating syllabus</h2><p>${err.message}</p></body></html>`,
-      { headers: { "Content-Type": "text/html" }, status: 500 }
+      `<!DOCTYPE html><html><body><h2>Error generating syllabus</h2><p>Unable to generate syllabus document right now.</p></body></html>`,
+      {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "private, no-store"
+        },
+        status: 500
+      }
     );
   }
 }

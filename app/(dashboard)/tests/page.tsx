@@ -1,19 +1,14 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifyToken } from "@/lib/auth-custom";
+import { getActiveStudentSession } from "@/lib/auth-session";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { parseMcqQuestionsFromNotes } from "@/lib/mcq-parser";
 import TestsClient from "@/app/(dashboard)/tests/TestsClient";
 
 export default async function TestsPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("vision_learn_session")?.value;
+  const session = await getActiveStudentSession();
+  if (!session) redirect("/login");
 
-  if (!token) redirect("/login");
-
-  const payload = await verifyToken(token);
-  if (!payload) redirect("/login");
-
-  const studentId = payload.id;
+  const studentId = session.id;
   const supabase = createPublicSupabaseClient();
 
   // 1. Fetch Student Batch, Enrollments, Results, Submissions & Progress in parallel
@@ -102,16 +97,29 @@ export default async function TestsPage() {
     return true;
   });
 
-  // Filter quiz lessons by student's batch
-  const quizLessons = (rawQuizLessons || []).filter((ql: any) => {
-    if (Array.isArray(ql.batches) && ql.batches.length > 0) {
-      return ql.batches.some((b: string) => {
-        const bLower = (b || "").trim().toLowerCase();
-        return bLower === activeBatchLower || bLower === "all" || bLower === "all batches" || (activeBatchId && b === activeBatchId);
-      });
-    }
-    return true;
-  });
+  // Filter quiz lessons by student's batch and strip raw notes/answers before serializing to client
+  const quizLessons = (rawQuizLessons || [])
+    .filter((ql: any) => {
+      if (Array.isArray(ql.batches) && ql.batches.length > 0) {
+        return ql.batches.some((b: string) => {
+          const bLower = (b || "").trim().toLowerCase();
+          return bLower === activeBatchLower || bLower === "all" || bLower === "all batches" || (activeBatchId && b === activeBatchId);
+        });
+      }
+      return true;
+    })
+    .map((ql: any) => ({
+      id: ql.id,
+      title: ql.title,
+      course_id: ql.course_id,
+      module_id: ql.module_id,
+      lesson_type: ql.lesson_type,
+      type: ql.type,
+      batches: ql.batches,
+      created_at: ql.created_at,
+      courses: ql.courses,
+      questions_count: parseMcqQuestionsFromNotes(ql.notes_content).length,
+    }));
 
   const results = resultsRes.data || [];
   const quizSubmissions = submissionsRes.data || [];

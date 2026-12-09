@@ -3,8 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { getOfflineData, saveOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
-import { supabase } from "@/lib/supabase";
-import { notifyAdminOnTestComplete } from "@/app/actions/tests";
+import { parseMcqQuestionsFromNotes } from "@/lib/mcq-parser";
 import { ScreenHeader, ProgressBar, EmptyState } from "@/components/ui/MobilePrimitives";
 import { pluralize, formatTitleCase, formatTime12h, formatRelativeDate, getAttendanceStatus } from "@/lib/ui-helpers";
 import { 
@@ -233,62 +232,6 @@ function formatCleanTitle(rawTitle: string): { cleanTitle: string; subtitleMod?:
   return { cleanTitle: title };
 }
 
-/**
- * Extracts real MCQ questions from lesson notes_content
- */
-function parseMcqQuestions(notesContent?: string): any[] {
-  if (!notesContent) return [];
-
-  // 1. Check if MCQ_QUESTIONS_JSON is serialized in HTML comment
-  const match = notesContent.match(/<!--\s*MCQ_QUESTIONS_JSON:\s*(\[[\s\S]*?\])\s*-->/);
-  if (match && match[1]) {
-    try {
-      const parsed = JSON.parse(match[1]);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map((q: any, idx: number) => ({
-          id: q.id || `q-${idx}`,
-          question_text: q.question || q.question_text || `Question ${idx + 1}`,
-          options: Array.isArray(q.options) ? q.options : [],
-          correct_option_index: typeof q.correctIndex === "number" ? q.correctIndex : (q.correct_option_index || 0),
-          explanation: q.explanation || ""
-        }));
-      }
-    } catch {
-      // fallback to html parsing
-    }
-  }
-
-  // 2. Fallback parser for rendered HTML question cards
-  const questions: any[] = [];
-  const cardRegex = /<div[^>]*class="[^"]*mcq-question-card[^"]*"[^>]*>([\s\S]*?)<\/div>\s*(?=<div[^>]*class="[^"]*mcq-question-card|$)/g;
-  let cardMatch;
-  while ((cardMatch = cardRegex.exec(notesContent)) !== null) {
-    const cardHtml = cardMatch[1];
-    const qTextMatch = cardHtml.match(/<p[^>]*>([\s\S]*?)<\/p>/);
-    const qText = qTextMatch ? qTextMatch[1].replace(/<[^>]+>/g, "").trim() : `Question ${questions.length + 1}`;
-    
-    const options: string[] = [];
-    const optRegex = /<div[^>]*class="[^"]*mcq-option[^"]*"[^>]*>([\s\S]*?)<\/div>/g;
-    let optMatch;
-    while ((optMatch = optRegex.exec(cardHtml)) !== null) {
-      const optText = optMatch[1].replace(/<[^>]+>/g, "").trim().replace(/^[A-D]\s*/, "");
-      if (optText) options.push(optText);
-    }
-
-    if (options.length > 0) {
-      questions.push({
-        id: `q-${questions.length}`,
-        question_text: qText,
-        options,
-        correct_option_index: 0,
-        explanation: ""
-      });
-    }
-  }
-
-  return questions;
-}
-
 export default function TestsClient({ 
   initialTests: propTests = [], 
   modules: propModules = [],
@@ -296,7 +239,6 @@ export default function TestsClient({
   schedules: propSchedules = [],
   activeBatch = "",
   activeBatchId = null,
-  studentId = "", 
   initialResults: propResults = [],
   quizLessons: propQuizLessons = [],
   quizSubmissions: propQuizSubmissions = [],
@@ -640,8 +582,10 @@ export default function TestsClient({
       const res = results.find((r: any) => r.test_id === ql.id);
       const isCompleted = completedLessonIds.includes(ql.id) || sub?.status === "submitted" || !!res;
 
-      const parsedQuestions = parseMcqQuestions(ql.notes_content);
-      const qCount = parsedQuestions.length > 0 ? parsedQuestions.length : 10;
+      const qCount =
+        typeof ql.questions_count === "number" && ql.questions_count > 0
+          ? ql.questions_count
+          : (parseMcqQuestionsFromNotes(ql.notes_content).length || 10);
 
       let scoreVal: number | null = null;
       if (res?.score != null) {
@@ -846,40 +790,29 @@ export default function TestsClient({
         return;
       }
 
-      if (test.isQuizLesson) {
-        // Parse from lesson notes_content
-        const parsed = parseMcqQuestions(test.notes_content);
-        if (parsed.length > 0) {
-          setQuestions(parsed);
-          const duration = test.durationMinutes > 0 ? test.durationMinutes : Math.max(parsed.length, 10);
-          const totalSecs = duration * 60;
-          setTimeLeft(totalSecs);
-          setTotalTime(totalSecs);
-        } else {
-          setLoadError("Questions for this quiz are currently being prepared by the teacher.");
-          setQuestions([]);
-        }
-      } else {
-        // Query from Supabase test_questions
-        const { data, error } = await supabase
-          .from("test_questions")
-          .select("*")
-          .eq("test_id", test.id)
-          .order("order_index", { ascending: true });
+      const queryType = test.isQuizLesson ? "quiz" : "test";
+      const res = await fetch(`/api/tests/${encodeURIComponent(test.id)}?type=${queryType}`);
+      const payload = await res.json().catch(() => ({}));
 
-        if (error) {
-          setLoadError("Could not load questions from the database.");
-          setQuestions([]);
-        } else if (data && data.length > 0) {
-          setQuestions(data);
-          const duration = test.durationMinutes > 0 ? test.durationMinutes : Math.max(data.length, 10);
-          const totalSecs = duration * 60;
-          setTimeLeft(totalSecs);
-          setTotalTime(totalSecs);
-        } else {
-          setLoadError("No questions have been published for this test yet. Please check back later.");
-          setQuestions([]);
-        }
+      if (!res.ok) {
+        setLoadError(payload.error || "Could not load questions from the server.");
+        setQuestions([]);
+      } else if (Array.isArray(payload.questions) && payload.questions.length > 0) {
+        setQuestions(payload.questions);
+        const duration =
+          test.durationMinutes > 0
+            ? test.durationMinutes
+            : Math.max(payload.questions.length, 10);
+        const totalSecs = duration * 60;
+        setTimeLeft(totalSecs);
+        setTotalTime(totalSecs);
+      } else {
+        setLoadError(
+          test.isQuizLesson
+            ? "Questions for this quiz are currently being prepared by the teacher."
+            : "No questions have been published for this test yet. Please check back later."
+        );
+        setQuestions([]);
       }
     } catch {
       setLoadError("An unexpected error occurred while loading questions.");
@@ -912,91 +845,54 @@ export default function TestsClient({
       setIsAutoSubmitted(true);
     }
 
-    let correctCount = 0;
-    currentQuestions.forEach((q, idx) => {
-      if (currentAnswers[idx] === q.correct_option_index) {
-        correctCount++;
+    try {
+      const res = await fetch(`/api/tests/${encodeURIComponent(currentActiveTest.id)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          answers: currentAnswers,
+          isQuizLesson: Boolean(currentActiveTest.isQuizLesson),
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to grade test");
       }
-    });
 
-    setScore(correctCount);
-    setTestCompleted(true);
+      const finalScore = typeof data.score === "number" ? data.score : 0;
+      const totalQ =
+        typeof data.totalQuestions === "number" ? data.totalQuestions : currentQuestions.length;
+      const completedAt = data.completedAt || new Date().toISOString();
 
-    const nowIso = new Date().toISOString();
+      setScore(finalScore);
+      setTestCompleted(true);
 
-    // 1. If it's a quiz lesson, update submissions + user_progress + test_results
-    if (currentActiveTest.isQuizLesson) {
-      try {
-        await supabase.from("submissions").upsert({
-          student_id: studentId,
-          lesson_id: currentActiveTest.id,
-          status: "submitted",
-          score: correctCount,
-          content_url: JSON.stringify(currentAnswers),
-          submitted_at: nowIso
-        }, { onConflict: "student_id,lesson_id" });
-
-        await supabase.from("user_progress").upsert({
-          user_id: studentId,
-          lesson_id: currentActiveTest.id,
-          completed: true,
-          last_watched_at: nowIso
-        }, { onConflict: "user_id,lesson_id" });
-
-        // Also record in test_results for instant synchronization
-        await supabase.from("test_results").upsert({
-          test_id: currentActiveTest.id,
-          student_id: studentId,
-          score: correctCount,
-          total_questions: currentQuestions.length,
-          completed_at: nowIso
-        }, { onConflict: "test_id,student_id" });
-
-        // Update local state so UI flips to Completed immediately
+      if (currentActiveTest.isQuizLesson) {
         setCompletedLessonIds(prev => Array.from(new Set([...prev, currentActiveTest.id])));
         setSubmissions(prev => [
           ...prev.filter(s => s.lesson_id !== currentActiveTest.id),
-          { lesson_id: currentActiveTest.id, status: "submitted", score: `${correctCount}/${currentQuestions.length}`, submitted_at: nowIso }
+          {
+            lesson_id: currentActiveTest.id,
+            status: "submitted",
+            score: `${finalScore}/${totalQ}`,
+            submitted_at: completedAt,
+          },
         ]);
-        setResults(prev => [
-          ...prev.filter(r => r.test_id !== currentActiveTest.id),
-          { test_id: currentActiveTest.id, score: correctCount, total_questions: currentQuestions.length, completed_at: nowIso }
-        ]);
-
-        notifyAdminOnTestComplete({
-          studentId,
-          testTitle: currentActiveTest.title || "Quiz",
-          score: correctCount,
-          totalQuestions: currentQuestions.length
-        }).catch(() => {});
-      } catch (err) {
-        console.error("Error saving quiz submission:", err);
       }
-    } else {
-      // 2. Official DB test
-      try {
-        await supabase.from("test_results").upsert({
+
+      setResults(prev => [
+        ...prev.filter(r => r.test_id !== currentActiveTest.id),
+        {
           test_id: currentActiveTest.id,
-          student_id: studentId,
-          score: correctCount,
-          total_questions: currentQuestions.length,
-          completed_at: nowIso
-        }, { onConflict: "test_id,student_id" });
-
-        setResults(prev => [
-          ...prev.filter(r => r.test_id !== currentActiveTest.id),
-          { test_id: currentActiveTest.id, score: correctCount, total_questions: currentQuestions.length, completed_at: nowIso }
-        ]);
-
-        notifyAdminOnTestComplete({
-          studentId,
-          testTitle: currentActiveTest.title || "Test",
-          score: correctCount,
-          totalQuestions: currentQuestions.length
-        }).catch(() => {});
-      } catch (err) {
-        console.error("Error saving test result:", err);
-      }
+          score: finalScore,
+          total_questions: totalQ,
+          completed_at: completedAt,
+        },
+      ]);
+    } catch (err) {
+      console.error("Error submitting test result:", err);
+      triggerToast("Could not save test submission. Please check your connection and try again.");
     }
   };
 

@@ -98,6 +98,15 @@ export default function RootLayout({
                   window.__visionDeferredInstallPrompt = null;
                   window.dispatchEvent(new Event('vision:appinstalled'));
                 });
+                ${
+                  process.env.NODE_ENV === "production"
+                    ? `if ('serviceWorker' in navigator && !window.location.search.includes('sw_reset=1') && !window.location.search.includes('kill_sw=1')) {
+                  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function(reg) {
+                    window.serviceWorkerRegistration = reg;
+                  }).catch(function() {});
+                }`
+                    : ""
+                }
               } catch (e) {}
             `,
           }}

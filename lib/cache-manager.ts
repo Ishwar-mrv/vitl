@@ -1,5 +1,4 @@
 import { db } from './db';
-import { supabase } from './supabase';
 
 export class CacheManager {
   /**
@@ -56,7 +55,7 @@ export class CacheManager {
   }
 
   /**
-   * Save progress with offline queueing
+   * Save progress with offline queueing via authenticated /api/progress
    */
   static async saveProgress(userId: string, lessonId: string, completed: boolean) {
     const id = `${userId}_${lessonId}`;
@@ -72,32 +71,25 @@ export class CacheManager {
     // 1. Save locally first
     await db.progress.put(progressData);
 
-    // 2. Try to sync with Supabase
+    // 2. Sync via server-authenticated endpoint (uses session cookie + enrollment check)
     try {
-      const { error } = await supabase
-        .from('user_progress')
-        .upsert({
-          user_id: userId,
-          lesson_id: lessonId,
-          completed,
-          last_watched_at: progressData.last_updated
-        });
+      if (typeof window === 'undefined') return;
+      const res = await fetch('/api/progress', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lessonId, completed })
+      });
 
-      if (error) throw error;
-
-      // 3. If successful, mark as synced
-      await db.progress.update(id, { is_synced: true });
-
-      // 3b. Trigger background sync to /api/progress to keep enrollments.progress_percentage in sync
-      if (typeof window !== 'undefined') {
-        fetch('/api/progress', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ lessonId, completed })
-        }).catch(() => {});
+      if (res.ok) {
+        await db.progress.update(id, { is_synced: true });
+        return;
       }
-    } catch (err) {
-      // 4. If failed (offline), it stays is_synced: false
+
+      if (res.status >= 500) {
+        throw new Error(`Server error ${res.status}`);
+      }
+    } catch {
+      // Offline or transient failure — queue for background sync when back online
       console.warn('[CacheManager] Offline: Progress saved locally, will sync later.');
       await db.sync_queue.add({
         table: 'user_progress',
@@ -112,6 +104,9 @@ export class CacheManager {
    * Manual sync trigger
    */
   static async syncPending() {
+    if (typeof window === 'undefined') return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
     const pending = await db.sync_queue.toArray();
     if (pending.length === 0) return;
 
@@ -119,31 +114,29 @@ export class CacheManager {
 
     for (const item of pending) {
       try {
-        let error;
-        if (item.table === 'user_progress') {
-          const syncData = { ...item.data };
-          if ('updated_at' in syncData) {
-            syncData.last_watched_at = syncData.updated_at;
-            delete syncData.updated_at;
-          }
-          const res = await supabase.from('user_progress').upsert(syncData);
-          error = res.error;
-        }
+        if (item.table === 'user_progress' && item.data?.lesson_id) {
+          const res = await fetch('/api/progress', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              lessonId: item.data.lesson_id,
+              completed: Boolean(item.data.completed),
+            }),
+          });
 
-        if (!error) {
-          await db.sync_queue.delete(item.id!);
-          // If it was progress, also update the local table to mark as synced
-          if (item.table === 'user_progress') {
+          if (res.ok) {
+            await db.sync_queue.delete(item.id!);
             const id = `${item.data.user_id}_${item.data.lesson_id}`;
             await db.progress.update(id, { is_synced: true });
+          } else if (res.status === 400 || res.status === 403 || res.status === 404) {
+            await db.sync_queue.delete(item.id!);
+          } else {
+            break;
           }
-        } else if (error.code === 'NETWORK_UNAVAILABLE') {
-          console.warn('[CacheManager] Offline: pausing background sync until connection returns.');
-          break;
         }
       } catch (err) {
         console.warn('[CacheManager] Sync deferred for item:', item, err);
-        break; // Stop syncing if we hit a network error
+        break;
       }
     }
   }

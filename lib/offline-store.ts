@@ -253,21 +253,23 @@ export async function handleStudentLogout(): Promise<void> {
     document.cookie = 'vision_learn_session=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT; Max-Age=0; SameSite=Lax';
   } catch {}
 
-  // 3. Clear heavy IndexedDB tables and CacheStorage in the background without blocking the UI
-  clearAllOfflineData().catch((err) => {
-    console.warn('[OfflineStore] Background offline data purge:', err);
+  // 3 & 4. Clear IndexedDB/CacheStorage (bounded wait) and invalidate server session cookie cleanly
+  const clearCacheTask = Promise.race([
+    clearAllOfflineData().catch((err) => {
+      console.warn('[OfflineStore] Offline data purge:', err);
+    }),
+    new Promise<void>((resolve) => setTimeout(resolve, 600)),
+  ]);
+
+  const serverLogoutTask = fetch('/api/logout', {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    keepalive: true,
+  }).catch((err) => {
+    console.warn('[OfflineStore] Network logout ping:', err);
   });
 
-  // 4. Invalidate server session cookie cleanly
-  try {
-    await fetch('/api/logout', {
-      method: 'POST',
-      headers: { Accept: 'application/json' },
-      keepalive: true,
-    });
-  } catch (err) {
-    console.warn('[OfflineStore] Network logout ping:', err);
-  }
+  await Promise.allSettled([clearCacheTask, serverLogoutTask]);
 
   // 5. Navigate to http://localhost:3000 (or configured main website in production)
   const redirectUrl = process.env.NEXT_PUBLIC_MAIN_WEBSITE_URL ||

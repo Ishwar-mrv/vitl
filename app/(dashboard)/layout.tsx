@@ -34,7 +34,7 @@ import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { SyncStatus } from "@/components/SyncStatus";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { ThemeToggle, applyThemePreference, ThemePreference } from "@/components/ui/ThemeToggle";
-import { getOfflineData, saveOfflineData, OFFLINE_KEYS, handleStudentLogout } from "@/lib/offline-store";
+import { getOfflineData, saveOfflineData, OFFLINE_KEYS, handleStudentLogout, clearAllOfflineData } from "@/lib/offline-store";
 
 const sidebarLinks = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -84,7 +84,7 @@ const NavLink = memo(({
     )}
     <Link
       href={href}
-      prefetch={true}
+      prefetch={false}
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
       className="flex items-center gap-3 flex-1 min-w-0 min-h-[40px]"
@@ -139,7 +139,7 @@ function ClassesSubmenuContent({ onSubLinkClick }: { onSubLinkClick?: () => void
     <div className="pl-4 pr-1 py-1 space-y-1 border-l-2 border-[var(--border)] ml-4 my-1 animate-in fade-in slide-in-from-top-1 duration-150">
       <Link
         href="/curriculum?tab=series"
-        prefetch={true}
+        prefetch={false}
         onClick={onSubLinkClick}
         className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors group ${isSeriesActive
             ? "bg-blue-500/15 text-blue-600 dark:text-[#60A5FA] font-bold"
@@ -151,7 +151,7 @@ function ClassesSubmenuContent({ onSubLinkClick }: { onSubLinkClick?: () => void
       </Link>
       <Link
         href="/curriculum?tab=syllabus"
-        prefetch={true}
+        prefetch={false}
         onClick={onSubLinkClick}
         className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors group ${isSyllabusActive
             ? "bg-blue-500/15 text-blue-600 dark:text-[#60A5FA] font-bold"
@@ -174,7 +174,7 @@ const ClassesSubmenu = memo(({ onSubLinkClick }: { onSubLinkClick?: () => void }
 const MobileBottomLink = memo(({ href, icon: Icon, name, isActive, onNavigate }: any) => (
   <Link
     href={href}
-    prefetch={true}
+    prefetch={false}
     onClick={() => onNavigate?.(href)}
     aria-current={isActive ? "page" : undefined}
     className={`relative flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-1.5 px-1 min-h-[48px] rounded-xl transition-colors duration-100 touch-manipulation active:scale-95 ${
@@ -226,29 +226,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const timeout = window.setTimeout(() => setPendingPath(null), 5000);
     return () => window.clearTimeout(timeout);
   }, [pendingPath]);
-
-  // Pre-warm core routes on idle so mobile & desktop transitions feel instant
-  useEffect(() => {
-    const coreRoutes = [
-      "/dashboard",
-      "/courses",
-      "/calendar",
-      "/attendance",
-      "/tests",
-      "/certificates",
-      "/fees",
-      "/settings",
-    ];
-    const prefetchAll = () => {
-      coreRoutes.forEach((route) => {
-        if (route !== pathname) {
-          router.prefetch(route);
-        }
-      });
-    };
-    const timer = window.setTimeout(prefetchAll, 300);
-    return () => window.clearTimeout(timer);
-  }, [router, pathname]);
 
   const effectivePath = pendingPath || pathname;
 
@@ -359,57 +336,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, [router]);
 
-  // Pre-warm offline cache with authenticated student pages (both HTML documents & RSC streams)
-  // so client-side navigation AND cold offline app launches work seamlessly offline
+  // Cache only the currently visited student page HTML so offline reload/revisit works
+  // without eagerly prefetching unvisited routes in the background
   useEffect(() => {
-    if (typeof window === "undefined" || !("caches" in window) || !navigator.onLine) return;
+    if (typeof window === "undefined" || !("caches" in window) || !navigator.onLine || !pathname) return;
 
-    const pagesToWarm = [
-      "/dashboard",
-      "/courses",
-      "/settings",
-      "/attendance",
-      "/fees",
-      "/tests",
-      "/curriculum",
-      "/offline"
-    ];
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
 
-    const warmCaches = async () => {
+    const cacheCurrentPage = async () => {
       try {
-        const [appCache, rscCache] = await Promise.all([
-          caches.open("app-pages"),
-          caches.open("next-rsc-payloads")
-        ]);
-
-        pagesToWarm.forEach((url) => {
-          // 1. Warm full HTML document
-          fetch(url, { credentials: "same-origin" })
-            .then((response) => {
-              if (response.ok && !response.redirected && response.status === 200) {
-                appCache.put(url, response.clone());
-              }
-            })
-            .catch(() => {});
-
-          // 2. Warm Next.js RSC stream for client-side Link navigations
-          fetch(url, { credentials: "same-origin", headers: { RSC: "1" } })
-            .then((response) => {
-              if (response.ok && !response.redirected && response.status === 200) {
-                rscCache.put(url, response.clone());
-              }
-            })
-            .catch(() => {});
-        });
+        const appCache = await caches.open("app-pages");
+        const hasHtml = await appCache.match(currentUrl);
+        if (!hasHtml) {
+          const response = await fetch(currentUrl, { credentials: "same-origin" });
+          if (response.ok && !response.redirected && response.status === 200) {
+            await appCache.put(currentUrl, response);
+          }
+        }
       } catch (err) {
-        console.warn("[PWA] Error pre-warming caches:", err);
+        console.warn("[PWA] Error caching current page:", err);
       }
     };
 
-    // Run slightly deferred to avoid competing with initial page load
-    const timeout = setTimeout(warmCaches, 1200);
+    const timeout = setTimeout(cacheCurrentPage, 800);
     return () => clearTimeout(timeout);
-  }, []);
+  }, [pathname]);
 
   // Safe client-side offline hydration (prevents React 19 hydration mismatch)
   useEffect(() => {
@@ -430,6 +381,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     let activeChannel: any;
 
     const setupRealtime = async (studentId: string) => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
       // 1. Initial count fetch
       const { count } = await supabase
         .from("user_notifications")
@@ -472,6 +424,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           setStudent(studentData);
           saveOfflineData(OFFLINE_KEYS.PROFILE, studentData);
           await setupRealtime(studentData.id);
+        } else if (res.status === 401) {
+          clearAllOfflineData().catch(() => {});
+          router.replace("/login");
         }
       } catch (err) {
         console.error("Error fetching student profile:", err);
@@ -621,7 +576,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
       >
         <div className="px-5 pt-5 pb-4">
-          <Link href="/dashboard" className="flex items-center gap-2.5 rounded-xl">
+          <Link href="/dashboard" prefetch={false} className="flex items-center gap-2.5 rounded-xl">
             <div className="w-9 h-9 relative flex items-center justify-center shrink-0">
               <Image
                 src="https://res.cloudinary.com/ddiooxxks/image/upload/f_auto,q_auto/logo_unnut8.png"
@@ -707,7 +662,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         style={{ backgroundColor: "var(--surface)", borderColor: "var(--border)" }}
       >
         <div className="p-6 flex justify-between items-center shrink-0">
-          <Link href="/dashboard" className="flex items-center gap-3">
+          <Link href="/dashboard" prefetch={false} className="flex items-center gap-3">
             <div className="w-10 h-10 relative flex items-center justify-center shrink-0">
               <Image
                 src="https://res.cloudinary.com/ddiooxxks/image/upload/f_auto,q_auto/logo_unnut8.png"
@@ -813,6 +768,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
             <Link
               href="/notifications"
+              prefetch={false}
               aria-label={`View notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
               className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl relative touch-manipulation hover:bg-[var(--surface-2)] transition-colors"
               style={{ color: "var(--text-muted)" }}
@@ -830,6 +786,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
             <Link
               href="/settings"
+              prefetch={false}
               aria-label="Open student profile and settings"
               className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-2 rounded-xl hover:opacity-90 transition-opacity touch-manipulation"
             >

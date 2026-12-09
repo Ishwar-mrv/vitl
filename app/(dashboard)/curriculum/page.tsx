@@ -1,7 +1,6 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { verifyToken } from "@/lib/auth-custom";
+import { getActiveStudentSession } from "@/lib/auth-session";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
 import { CurriculumClient } from "@/components/student/CurriculumClient";
 import { CurriculumSkeleton } from "@/components/dashboard/DashboardSkeletons";
@@ -20,20 +19,15 @@ export default async function CurriculumPage({
 }: {
   searchParams: Promise<{ course?: string; tab?: string }>;
 }) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("vision_learn_session")?.value;
-
-  if (!token) redirect("/login");
-
-  const payload = await verifyToken(token);
-  if (!payload) redirect("/login");
+  const session = await getActiveStudentSession();
+  if (!session) redirect("/login");
 
   const params = await searchParams;
 
   return (
     <div className="animate-in fade-in duration-500">
       <Suspense fallback={<CurriculumSkeleton />}>
-        <CurriculumContent userId={payload.id} requestedCourseId={params.course} />
+        <CurriculumContent userId={session.id} requestedCourseId={params.course} />
       </Suspense>
     </div>
   );
@@ -57,12 +51,25 @@ async function CurriculumContent({
   const student = studentRes.data;
   const enrollments = enrollmentsRes.data || [];
 
-  // Match requested course or default to first enrollment
+  // Match requested course (must belong to student's enrollments) or default to first enrollment
   const selectedEnrollment = requestedCourseId
     ? enrollments.find((e: any) => e.course_id === requestedCourseId)
     : enrollments[0];
 
-  const courseId = selectedEnrollment?.course_id || requestedCourseId || enrollments[0]?.course_id;
+  if (requestedCourseId && !selectedEnrollment) {
+    return (
+      <div className="space-y-6">
+        <section>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight mb-1">My Classes</h1>
+          <p className="text-sm text-slate-500 font-medium">
+            You are not enrolled in this course.
+          </p>
+        </section>
+      </div>
+    );
+  }
+
+  const courseId = selectedEnrollment?.course_id || enrollments[0]?.course_id;
 
   if (!courseId) {
     return (

@@ -7,9 +7,11 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // 1. Define Public Paths
-  const isAuthRoute = pathname.startsWith("/login") || pathname.startsWith("/api/auth") || pathname.startsWith("/api/user");
+  const isAuthRoute = pathname.startsWith("/login") || pathname.startsWith("/api/auth");
   const isOfflineRoute = pathname === "/offline" || pathname.startsWith("/offline/");
-  const isPublicAsset = pathname.match(/\.(.*)$/); // Match any file extension
+  const isPublicAsset = /\.(?:ico|png|jpg|jpeg|gif|webp|svg|css|js|woff2?|ttf|eot|webmanifest|map)$/i.test(
+    pathname
+  );
   const isRoot = pathname === "/";
 
   // 2. Handle Logout specially if needed (already handled by route, but just in case)

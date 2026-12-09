@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { LIGHT_LESSON_COLUMNS, requireAuthenticatedStudent } from "@/lib/curriculum-api-auth";
+import {
+  LIGHT_LESSON_COLUMNS,
+  requireAuthenticatedStudent,
+  verifyStudentEnrolledInCourse,
+} from "@/lib/curriculum-api-auth";
 
 export async function GET(
   request: Request,
@@ -18,6 +22,8 @@ export async function GET(
     }
 
     const { userId, supabase } = auth;
+    const enrollmentCheck = await verifyStudentEnrolledInCourse(supabase, userId, courseId);
+    if (enrollmentCheck.errorResponse) return enrollmentCheck.errorResponse;
 
     if (tabName === "resources") {
       const { data, error } = await supabase

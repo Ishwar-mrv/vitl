@@ -42,7 +42,11 @@ export function createPublicSupabaseClient() {
 }
 
 export function createAdminSupabaseClient() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceRoleKey && process.env.NODE_ENV === "production") {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY is required in production.");
+  }
+  const key = serviceRoleKey || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     key,

@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifyToken } from "@/lib/auth-custom";
+import { getActiveStudentSession } from "@/lib/auth-session";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
 import AssignmentsClient from "./AssignmentsClient";
 import { BookOpen } from "lucide-react";
@@ -11,15 +10,10 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function AssignmentsPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("vision_learn_session")?.value;
+  const session = await getActiveStudentSession();
+  if (!session) redirect("/login");
 
-  if (!token) redirect("/login");
-
-  const payload = await verifyToken(token);
-  if (!payload) redirect("/login");
-
-  const studentId = payload.id;
+  const studentId = session.id;
   const supabase = createPublicSupabaseClient();
 
   // 1. Get Student Batch, Enrolled Course IDs & Submissions in parallel

@@ -3,7 +3,6 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { X, Video, ExternalLink, FileText, BookOpen, Clock, Tv, CheckCircle2, HelpCircle, XCircle, Award, RotateCcw, Upload, Loader2, FileUp, Check, ChevronLeft, ChevronRight, ShieldAlert, ZoomIn, ZoomOut, WifiOff, ListOrdered } from "lucide-react";
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
 import { safeCopyToClipboard, safeClearClipboard } from "@/lib/utils";
 import { enhanceCodeBlocks, renderHighlightedHtml } from "@/lib/codeHighlighter";
 import { calculateReadingStats } from "@/lib/readingTime";
@@ -509,12 +508,9 @@ export default function LessonViewer({
     const fetchSubmission = async () => {
       setLoadingSubmission(true);
       try {
-        const { data, error } = await supabase
-          .from("submissions")
-          .select("*")
-          .eq("student_id", studentId)
-          .eq("lesson_id", lesson.id)
-          .maybeSingle();
+        const res = await fetch(`/api/submissions?lessonId=${encodeURIComponent(lesson.id)}`);
+        const payload = res.ok ? await res.json().catch(() => ({})) : {};
+        const data = payload?.submission;
         if (data) {
           setSubmission(data);
           setSubUrl(data.content_url || "");
@@ -560,20 +556,22 @@ export default function LessonViewer({
       submitted_at: new Date().toISOString()
     };
     try {
-      const { data, error } = await supabase
-        .from("submissions")
-        .upsert([{
-          lesson_id: lesson.id,
-          student_id: studentId,
-          content_url: subUrl.trim(),
-          status: 'submitted'
-        }], { onConflict: 'lesson_id,student_id' })
-        .select()
-        .single();
-      if (error) throw error;
-      setSubmission(data || localSub);
+      const res = await fetch("/api/submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source: "lesson",
+          lessonId: lesson.id,
+          contentUrl: subUrl.trim(),
+          status: "submitted",
+        }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload?.error || "Submission failed");
+      const saved = payload?.submission || localSub;
+      setSubmission(saved);
       try {
-        window.localStorage.setItem(`vision_quiz_sub_${lesson.id}`, JSON.stringify(data || localSub));
+        window.localStorage.setItem(`vision_quiz_sub_${lesson.id}`, JSON.stringify(saved));
       } catch {}
       // Auto complete the lesson
       if (!isCompleted) {
@@ -610,21 +608,21 @@ export default function LessonViewer({
     };
 
     try {
-      const { data, error } = await supabase
-        .from("submissions")
-        .upsert([{
-          lesson_id: lesson.id,
-          student_id: studentId,
-          content_url: `Completed Quiz: Score ${scoreStr}`,
-          status: 'submitted',
-          score: scoreStr
-        }], { onConflict: 'lesson_id,student_id' })
-        .select()
-        .single();
-      if (error) throw error;
-      setSubmission(data || localFallback);
+      const res = await fetch("/api/submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "lesson_quiz",
+          lessonId: lesson.id,
+          selectedAnswers,
+        }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload?.error || "Quiz submission failed");
+      const saved = payload?.submission || localFallback;
+      setSubmission(saved);
       try {
-        window.localStorage.setItem(`vision_quiz_sub_${lesson.id}`, JSON.stringify(data || localFallback));
+        window.localStorage.setItem(`vision_quiz_sub_${lesson.id}`, JSON.stringify(saved));
       } catch {}
       // Auto complete the lesson
       if (!isCompleted) {

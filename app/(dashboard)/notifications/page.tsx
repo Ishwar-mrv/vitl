@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifyToken } from "@/lib/auth-custom";
+import { getActiveStudentSession } from "@/lib/auth-session";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
 import StudentNotificationsClient from "./NotificationsClient";
 
@@ -10,13 +9,8 @@ export const metadata = {
 };
 
 export default async function StudentNotificationsPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("vision_learn_session")?.value;
-
-  if (!token) redirect("/login");
-
-  const payload = await verifyToken(token);
-  if (!payload) redirect("/login");
+  const session = await getActiveStudentSession();
+  if (!session) redirect("/login");
 
   const supabase = createPublicSupabaseClient();
 
@@ -33,14 +27,14 @@ export default async function StudentNotificationsPage() {
         type
       )
     `)
-    .eq("user_id", payload.id)
+    .eq("user_id", session.id)
     .order("created_at", { ascending: false });
 
   return (
     <div className="max-w-3xl mx-auto space-y-3.5 animate-in fade-in duration-300">
       <StudentNotificationsClient 
         initialData={userNotifications || []} 
-        studentId={payload.id} 
+        studentId={session.id} 
       />
     </div>
   );

@@ -1,21 +1,15 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifyToken } from "@/lib/auth-custom";
+import { getActiveStudentSession } from "@/lib/auth-session";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
 import MaterialsClient from "./MaterialsClient";
 import { ScreenHeader } from "@/components/ui/MobilePrimitives";
 import { pluralize } from "@/lib/ui-helpers";
 
 export default async function MaterialsPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("vision_learn_session")?.value;
+  const session = await getActiveStudentSession();
+  if (!session) redirect("/login");
 
-  if (!token) redirect("/login");
-
-  const payload = await verifyToken(token);
-  if (!payload) redirect("/login");
-
-  const studentId = payload.id;
+  const studentId = session.id;
   const supabase = createPublicSupabaseClient();
 
   // 1. Get Student Batch & Enrollments in parallel

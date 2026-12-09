@@ -1,60 +1,56 @@
 "use server";
 
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
+import { getActiveStudentSession } from "@/lib/auth-session";
+import { dispatchAdminNotification } from "@/lib/admin-notifications";
 
 export async function notifyAdminOnSubmission(data: {
-  studentId: string;
+  studentId?: string;
   assignmentTitle: string;
   assignmentId?: string;
   lessonId?: string;
 }) {
   try {
-    const supabase = createPublicSupabaseClient();
-
-    // 1. Fetch student name
-    const { data: student } = await supabase
-      .from("students")
-      .select("name")
-      .eq("id", data.studentId)
-      .maybeSingle();
-
-    const studentName = student?.name || "Student";
-    const title = "Nayi Assignment Submission 📥";
-    const message = `${studentName} ne "${data.assignmentTitle}" submit kiya.`;
-
-    // 2. Insert master notification
-    const { data: notification, error: notifErr } = await supabase
-      .from("notifications")
-      .insert({
-        title,
-        message,
-        type: "assignment_submission",
-      })
-      .select("id")
-      .single();
-
-    if (notifErr || !notification) {
-      console.warn("[notifyAdminOnSubmission] Notification insert skipped or error:", notifErr);
-      return { success: false };
+    const session = await getActiveStudentSession();
+    if (!session) {
+      return { success: false, error: "Unauthorized" };
     }
 
-    // 3. Find all admins from profiles
-    const { data: admins } = await supabase
-      .from("profiles")
+    const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createAdminSupabaseClient()
+      : createPublicSupabaseClient();
+
+    let query = supabase
+      .from("submissions")
       .select("id")
-      .eq("role", "admin");
+      .eq("student_id", session.id);
 
-    if (admins && admins.length > 0) {
-      const userLinks = admins.map((a: { id: string }) => ({
-        user_id: a.id,
-        notification_id: notification.id,
-        is_read: false,
-      }));
-
-      await supabase.from("user_notifications").insert(userLinks);
+    if (data.assignmentId) {
+      query = query.eq("assignment_id", data.assignmentId);
+    } else if (data.lessonId) {
+      query = query.eq("lesson_id", data.lessonId);
+    } else {
+      return { success: false, error: "Verified submission target required" };
     }
 
-    return { success: true };
+    const { data: verifiedSubmission } = await query.maybeSingle();
+    if (!verifiedSubmission) {
+      return { success: false, error: "Verified submission not found" };
+    }
+
+    const studentName = session.name || "Student";
+    const safeTitle = String(data.assignmentTitle || "Assignment")
+      .replace(/[\r\n]+/g, " ")
+      .trim()
+      .slice(0, 150);
+
+    const ok = await dispatchAdminNotification({
+      title: "Nayi Assignment Submission 📥",
+      message: `${studentName} ne "${safeTitle}" submit kiya.`,
+      type: "assignment_submission",
+    });
+
+    return { success: ok };
   } catch (err) {
     console.error("[notifyAdminOnSubmission] Error:", err);
     return { success: false };

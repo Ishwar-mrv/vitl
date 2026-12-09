@@ -1,17 +1,11 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifyToken } from "@/lib/auth-custom";
+import { getActiveStudentSession } from "@/lib/auth-session";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
 import { StudentFeesClient } from "@/components/student/StudentFeesClient";
 
 export default async function StudentFeesPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("vision_learn_session")?.value;
-
-  if (!token) redirect("/login");
-
-  const payload = await verifyToken(token);
-  if (!payload) redirect("/login");
+  const session = await getActiveStudentSession();
+  if (!session) redirect("/login");
 
   const supabase = createPublicSupabaseClient();
 
@@ -25,7 +19,7 @@ export default async function StudentFeesPage() {
       installments (*),
       payments (*)
     `)
-    .eq("student_id", payload.id)
+    .eq("student_id", session.id)
     .order("created_at", { ascending: false });
 
   const fee = fees && fees.length > 0 ? fees[0] : null;

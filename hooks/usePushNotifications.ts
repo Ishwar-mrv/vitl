@@ -1,14 +1,12 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { createClient } from '@/lib/supabase-browser';
 
 const VAPID_PUBLIC_KEY = "BP7hk_L8r8pxtnHO2VU4eC993HFvS-jHv2nQta5YR9xG_9OvnsjietcQOKCmB49q2yPo_gJlTw9fvoWHz0A8OVg";
 
 export function usePushNotifications(userId: string | null) {
   const [permission, setPermission] = useState<NotificationPermission>('default');
   const [subscription, setSubscription] = useState<PushSubscription | null>(null);
-  const supabase = createClient();
 
   useEffect(() => {
     if (typeof window === "undefined" || !("Notification" in window) || !("serviceWorker" in navigator)) {
@@ -54,13 +52,12 @@ export function usePushNotifications(userId: string | null) {
 
       setSubscription(sub);
 
-      // Save to Supabase
-      await supabase
-        .from('push_subscriptions')
-        .upsert({
-          user_id: userId,
-          subscription: sub.toJSON()
-        }, { onConflict: 'user_id,subscription' });
+      // Save to Supabase via authenticated session endpoint
+      await fetch('/api/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: sub.toJSON() }),
+      });
 
     } catch (error) {
       console.error('Failed to subscribe to push notifications:', error);

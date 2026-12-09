@@ -11,6 +11,7 @@ const withPWA = require('next-pwa')({
   skipWaiting: true,
   cacheStartUrl: false,
   dynamicStartUrl: false,
+  publicExcludes: ['!noprecache/**/*', '!screenshots/**/*', '!images/course_banner_desk.jpg'],
   importScripts: ['/sw-push.js'],
   fallbacks: {
     document: '/offline', // Fallback to /offline page when network fails
@@ -126,6 +127,9 @@ const withPWA = require('next-pwa')({
       options: {
         cacheName: 'app-pages',
         networkTimeoutSeconds: 2,
+        matchOptions: {
+          ignoreSearch: true
+        },
         expiration: {
           maxEntries: 100,
           maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
@@ -141,6 +145,19 @@ const withPWA = require('next-pwa')({
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
   images: {
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [

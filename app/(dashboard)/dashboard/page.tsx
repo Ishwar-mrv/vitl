@@ -1,22 +1,16 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifyToken } from "@/lib/auth-custom";
+import { getActiveStudentSession } from "@/lib/auth-session";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
-import { getStudentById } from "@/lib/students-store";
+import { getStudentById, stripStudentSecrets } from "@/lib/students-store";
 import DashboardClient from "@/components/dashboard/DashboardClient";
 import { UnadmittedDashboard } from "@/components/dashboard/UnadmittedDashboard";
 
 export default async function DashboardPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("vision_learn_session")?.value;
+  const session = await getActiveStudentSession();
+  if (!session) redirect("/login");
 
-  if (!token) redirect("/login");
-
-  const payload = await verifyToken(token);
-  if (!payload) redirect("/login");
-
-  const userId = payload.id;
-  const fallbackStudent = { student_id: payload.student_id, name: payload.name };
+  const userId = session.id;
+  const fallbackStudent = { id: session.id, student_id: session.student_id, name: session.name };
   const supabase = createPublicSupabaseClient();
   const todayISO = new Date().toISOString().split("T")[0];
 
@@ -33,7 +27,13 @@ export default async function DashboardPage() {
     activityRecordsRes,
     eventsRes,
   ] = await Promise.all([
-    supabase.from("students").select("*").eq("id", userId).single(),
+    supabase
+      .from("students")
+      .select(
+        "id, student_id, name, phone, email, bio, interests, dob, gender, education, course, photo_url, batch, status, admission_status"
+      )
+      .eq("id", userId)
+      .single(),
     supabase.from("enrollments").select(`
       id,
       course_id,
@@ -71,10 +71,28 @@ export default async function DashboardPage() {
       .limit(5),
   ]);
 
-  let student = studentRes.data;
-  if (!student) {
-    student = await getStudentById(userId);
+  interface DashboardStudentRow {
+    id: string;
+    student_id: string;
+    name: string;
+    phone?: string;
+    email?: string | null;
+    bio?: string | null;
+    interests?: string[] | null;
+    dob?: string | null;
+    gender?: string | null;
+    education?: string | null;
+    qualification?: string | null;
+    course?: string | null;
+    category?: string | null;
+    photo_url?: string | null;
+    batch?: string | null;
+    status?: string | null;
+    admission_status?: string | null;
   }
+
+  const rawStudent = (studentRes.data ?? (await getStudentById(userId))) as DashboardStudentRow | null;
+  const student = stripStudentSecrets(rawStudent);
 
   const enrollments = enrollmentsRes.data || [];
 

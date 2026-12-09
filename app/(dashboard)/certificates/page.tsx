@@ -1,17 +1,11 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifyToken } from "@/lib/auth-custom";
+import { getActiveStudentSession } from "@/lib/auth-session";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
 import CertificatesClient from "./CertificatesClient";
 
 export default async function CertificatesPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("vision_learn_session")?.value;
-
-  if (!token) redirect("/login");
-
-  const payload = await verifyToken(token);
-  if (!payload) redirect("/login");
+  const session = await getActiveStudentSession();
+  if (!session) redirect("/login");
 
   const supabase = createPublicSupabaseClient();
 
@@ -20,7 +14,7 @@ export default async function CertificatesPage() {
     supabase
       .from("students")
       .select("id, name, student_id, batch, created_at")
-      .eq("id", payload.id)
+      .eq("id", session.id)
       .single(),
     supabase
       .from("enrollments")
@@ -32,11 +26,11 @@ export default async function CertificatesPage() {
         enrolled_at,
         courses (id, title, course_code, curriculum)
       `)
-      .eq("student_id", payload.id),
+      .eq("student_id", session.id),
     supabase
       .from("user_progress")
       .select("lesson_id")
-      .eq("user_id", payload.id)
+      .eq("user_id", session.id)
       .eq("completed", true),
     supabase
       .from("lms_modules")
@@ -44,7 +38,7 @@ export default async function CertificatesPage() {
     supabase
       .from("test_results")
       .select("test_id, score, total_questions, completed_at, tests(title)")
-      .eq("student_id", payload.id)
+      .eq("student_id", session.id)
   ]);
 
   const student = studentRes.data;
@@ -86,7 +80,7 @@ export default async function CertificatesPage() {
     };
   });
 
-  const studentName = student?.name || payload.name || "Student";
+  const studentName = student?.name || session.name || "Student";
   const studentId = student?.student_id || "VL-2026";
   const mainCourseTitle = enrollments[0]?.courses?.title || "My Course";
 

@@ -1,9 +1,8 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { verifyToken } from "@/lib/auth-custom";
+import { getActiveStudentSession } from "@/lib/auth-session";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
-import { getStudentById } from "@/lib/students-store";
+import { getStudentById, stripStudentSecrets } from "@/lib/students-store";
 import SettingsClient from "@/components/settings/SettingsClient";
 import { ProfilePageSkeleton } from "@/components/dashboard/DashboardSkeletons";
 
@@ -13,20 +12,21 @@ export const metadata = {
 };
 
 export default async function SettingsPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("vision_learn_session")?.value;
+  const session = await getActiveStudentSession();
+  if (!session) redirect("/login");
 
-  if (!token) redirect("/login");
-
-  const payload = await verifyToken(token);
-  if (!payload) redirect("/login");
-
-  const userId = payload.id;
+  const userId = session.id;
   const supabase = createPublicSupabaseClient();
 
   // Fetch Student Profile and Enrollments
   const [studentRes, enrollmentRes] = await Promise.all([
-    supabase.from("students").select("*").eq("id", userId).maybeSingle(),
+    supabase
+      .from("students")
+      .select(
+        "id, student_id, name, phone, email, bio, interests, dob, gender, education, course, photo_url, batch, status, admission_status"
+      )
+      .eq("id", userId)
+      .maybeSingle(),
     supabase.from("enrollments").select(`
       id,
       batch,
@@ -36,17 +36,18 @@ export default async function SettingsPage() {
     `).eq("student_id", userId)
   ]);
 
-  let student = studentRes.data;
-  if (!student) {
-    student = await getStudentById(userId);
-  }
+  const rawStudent = (studentRes.data ?? (await getStudentById(userId))) as Record<
+    string,
+    unknown
+  > | null;
+  let student = stripStudentSecrets(rawStudent);
 
-  // Final fallback to payload info
+  // Final fallback to session info
   if (!student) {
     student = {
-      id: payload.id,
-      student_id: payload.student_id,
-      name: payload.name,
+      id: session.id,
+      student_id: session.student_id,
+      name: session.name,
       status: "active",
       admission_status: "unadmitted",
     };

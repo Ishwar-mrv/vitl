@@ -22,8 +22,6 @@ import {
   FileSpreadsheet,
   Presentation
 } from "lucide-react";
-import { createClient as createPublicSupabaseClient } from "@/lib/supabase-browser";
-import { notifyAdminOnSubmission } from "@/app/actions/submissions";
 import { ProgressBar, EmptyState, InlineFeedback } from "@/components/ui/MobilePrimitives";
 import { formatTitleCase, formatRelativeDate, pluralize } from "@/lib/ui-helpers";
 
@@ -150,8 +148,6 @@ export default function AssignmentsClient({
   useEffect(() => {
     setSubmissions(initialSubmissions);
   }, [initialSubmissions]);
-
-  const supabase = createPublicSupabaseClient();
 
   const getSubmission = (item: any) => {
     if (item.source === "lesson") {
@@ -328,48 +324,33 @@ export default function AssignmentsClient({
     const contentString = JSON.stringify(submissionPayload);
 
     try {
-      const record = {
-        student_id: studentId,
-        content_url: contentString,
-        status: status
-      };
-
-      if (activeAssignment.source === "lesson") {
-        const { error } = await supabase
-          .from("submissions")
-          .upsert([{
-            lesson_id: activeAssignment.id,
-            ...record
-          }], { onConflict: "lesson_id,student_id" });
-        if (error) throw error;
-        setSubmissions(prev => [
-          ...prev.filter(s => s.lesson_id !== activeAssignment.id),
-          { lesson_id: activeAssignment.id, student_id: studentId, content_url: contentString, status }
-        ]);
-      } else {
-        const { error } = await supabase
-          .from("submissions")
-          .upsert([{
-            assignment_id: activeAssignment.id,
-            ...record
-          }], { onConflict: "assignment_id,student_id" });
-        if (error) throw error;
-        setSubmissions(prev => [
-          ...prev.filter(s => s.assignment_id !== activeAssignment.id),
-          { assignment_id: activeAssignment.id, student_id: studentId, content_url: contentString, status }
-        ]);
-      }
-
-      // Notify Admins
-      try {
-        notifyAdminOnSubmission({
-          studentId,
-          assignmentTitle: activeAssignment.title || "Project",
+      const res = await fetch("/api/submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source: activeAssignment.source,
           assignmentId: activeAssignment.source !== "lesson" ? activeAssignment.id : undefined,
           lessonId: activeAssignment.source === "lesson" ? activeAssignment.id : undefined,
-        });
-      } catch (notifyErr) {
-        console.warn("Could not dispatch admin notification:", notifyErr);
+          contentUrl: contentString,
+          status,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to save submission");
+      }
+
+      if (activeAssignment.source === "lesson") {
+        setSubmissions(prev => [
+          ...prev.filter(s => s.lesson_id !== activeAssignment.id),
+          data.submission || { lesson_id: activeAssignment.id, student_id: studentId, content_url: contentString, status }
+        ]);
+      } else {
+        setSubmissions(prev => [
+          ...prev.filter(s => s.assignment_id !== activeAssignment.id),
+          data.submission || { assignment_id: activeAssignment.id, student_id: studentId, content_url: contentString, status }
+        ]);
       }
 
       setPageFeedback({

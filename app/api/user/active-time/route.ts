@@ -1,29 +1,25 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { verifyToken } from "@/lib/auth-custom";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { getActiveStudentSession } from "@/lib/auth-session";
 
 export async function POST(request: Request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get("vision_learn_session")?.value;
-
-    if (!token) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const payload = await verifyToken(token);
-    if (!payload?.id) {
+    const session = await getActiveStudentSession();
+    if (!session?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const body = await request.json().catch(() => ({}));
-    const secondsToAdd = Number(body.secondsToAdd) || 0;
+    const rawSeconds = Number(body.secondsToAdd);
+    if (!Number.isFinite(rawSeconds) || rawSeconds <= 0) {
+      return NextResponse.json({ success: true, active_seconds: 0 });
+    }
+    const secondsToAdd = Math.min(Math.floor(rawSeconds), 14400);
     if (secondsToAdd <= 0) {
       return NextResponse.json({ success: true, active_seconds: 0 });
     }
 
-    const studentId = payload.id;
+    const studentId = session.id;
     const todayStr = new Date().toISOString().split("T")[0];
 
     const supabase = createPublicSupabaseClient();

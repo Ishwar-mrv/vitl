@@ -1,23 +1,17 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { verifyToken } from "@/lib/auth-custom";
+import { getActiveStudentSession } from "@/lib/auth-session";
 import { createPublicSupabaseClient } from "@/lib/supabase-server";
 import StudentAttendanceClient from "@/app/(dashboard)/attendance/StudentAttendanceClient";
 import { AttendanceSkeleton } from "@/components/dashboard/DashboardSkeletons";
 
 export default async function StudentAttendancePage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("vision_learn_session")?.value;
-
-  if (!token) redirect("/login");
-
-  const payload = await verifyToken(token);
-  if (!payload) redirect("/login");
+  const session = await getActiveStudentSession();
+  if (!session) redirect("/login");
 
   return (
     <Suspense fallback={<AttendanceSkeleton />}>
-      <AttendanceContent userId={payload.id} />
+      <AttendanceContent userId={session.id} />
     </Suspense>
   );
 }

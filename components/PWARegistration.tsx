@@ -37,18 +37,19 @@ export function PWARegistration() {
       }
     }
 
-    // Register service worker immediately during initial parse/mount without waiting for window.load
-    if (
-      typeof window !== "undefined" &&
-      "serviceWorker" in navigator &&
-      (window as any).serviceWorkerRegistration === undefined
-    ) {
-      navigator.serviceWorker
-        .register("/sw.js")
-        .then(function (registration) {
+    // Register or reuse service worker immediately and warm pages once active
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      const setupServiceWorker = async () => {
+        try {
+          const existing = await navigator.serviceWorker.getRegistration("/");
+          const registration =
+            existing ||
+            (await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }));
           (window as any).serviceWorkerRegistration = registration;
 
-          // Automatically activate waiting service workers in background without interrupting the user
+          // Trigger immediate update check so newly deployed sw.js is picked up
+          registration.update().catch(() => {});
+
           if (registration.waiting) {
             registration.waiting.postMessage({ type: "SKIP_WAITING" });
           }
@@ -63,36 +64,30 @@ export function PWARegistration() {
               });
             }
           });
-          // Resilient pre-warming of critical student pages (independent caching so one failure doesn't abort others)
-          // Strictly checks !response.redirected so /login is never cached under /dashboard
+
+          // Wait for active SW, then cache only the currently visited page if not yet controlled
+          await navigator.serviceWorker.ready;
+
           if ("caches" in window && navigator.onLine) {
-            caches.open("app-pages").then((cache) => {
-              const pagesToWarm = [
-                "/",
-                "/login",
-                "/dashboard",
-                "/courses",
-                "/attendance",
-                "/fees",
-                "/tests",
-                "/curriculum",
-                "/offline"
-              ];
-              pagesToWarm.forEach((url) => {
-                fetch(url, { credentials: "same-origin" })
-                  .then((response) => {
-                    if (response.ok && !response.redirected && response.status === 200) {
-                      cache.put(url, response.clone());
-                    }
-                  })
-                  .catch(() => { });
-              });
-            });
+            const currentPath = window.location.pathname || "/";
+            const cache = await caches.open("app-pages");
+            const alreadyCached = await cache.match(currentPath, { ignoreSearch: true });
+            if (!alreadyCached) {
+              fetch(currentPath, { credentials: "same-origin" })
+                .then((response) => {
+                  if (response.ok && !response.redirected && response.status === 200) {
+                    cache.put(currentPath, response.clone());
+                  }
+                })
+                .catch(() => {});
+            }
           }
-        })
-        .catch(function (err) {
+        } catch (err) {
           console.log("Service Worker registration failed: ", err);
-        });
+        }
+      };
+
+      setupServiceWorker();
     }
 
     // Check for Service Worker updates whenever app is brought to foreground

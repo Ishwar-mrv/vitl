@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { LIGHT_LESSON_COLUMNS, requireAuthenticatedStudent } from "@/lib/curriculum-api-auth";
+import {
+  LIGHT_LESSON_COLUMNS,
+  requireAuthenticatedStudent,
+  verifyStudentEnrolledInCourse,
+} from "@/lib/curriculum-api-auth";
 import {
   getHighlightDatesSet,
   getMatchingScheduleForLesson,
@@ -21,6 +25,8 @@ export async function GET(
     }
 
     const { userId, supabase } = auth;
+    const enrollmentCheck = await verifyStudentEnrolledInCourse(supabase, userId, courseId);
+    if (enrollmentCheck.errorResponse) return enrollmentCheck.errorResponse;
 
     // Verify module belongs to this course and fetch student's batch/schedule context
     const [modRes, batchCtx] = await Promise.all([
