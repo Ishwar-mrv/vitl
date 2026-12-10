@@ -1,12 +1,16 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 
+function cleanEnvValue(value?: string): string {
+  return (value || '').trim().replace(/^["']|["']$/g, '')
+}
+
 export async function createServerSupabaseClient() {
   const cookieStore = await cookies()
 
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL),
+    cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
     {
       cookies: {
         getAll() {
@@ -28,8 +32,8 @@ export async function createServerSupabaseClient() {
 
 export function createPublicSupabaseClient() {
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL),
+    cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
     {
       cookies: {
         getAll() {
@@ -42,13 +46,13 @@ export function createPublicSupabaseClient() {
 }
 
 export function createAdminSupabaseClient() {
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceRoleKey = cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
   if (!serviceRoleKey && process.env.NODE_ENV === "production") {
     throw new Error("SUPABASE_SERVICE_ROLE_KEY is required in production.");
   }
-  const key = serviceRoleKey || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  const key = serviceRoleKey || cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    cleanEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL),
     key,
     {
       cookies: {

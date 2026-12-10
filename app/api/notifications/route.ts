@@ -4,11 +4,13 @@ import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/sup
 import { getServerVapidConfig, sendWebPushToUsers } from "@/lib/push-server";
 
 function getDbClient() {
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "")
+    .trim()
+    .replace(/^["']|["']$/g, "");
   if (serviceKey && !serviceKey.startsWith("sb_publishable_")) {
     return createAdminSupabaseClient();
   }
-  if (serviceKey?.startsWith("sb_publishable_")) {
+  if (serviceKey.startsWith("sb_publishable_")) {
     console.warn("[notifications] SUPABASE_SERVICE_ROLE_KEY is a publishable key, not a secret/service_role key.");
   }
   return createPublicSupabaseClient();
@@ -49,6 +51,12 @@ async function saveStudentPushSubscription(
     .eq("user_id", userId);
 
   if (fetchError) {
+    if (fetchError.message?.toLowerCase().includes("invalid api key")) {
+      return {
+        errorMessage:
+          "Supabase rejected SUPABASE_SERVICE_ROLE_KEY (Invalid API key). Copy the Legacy service_role key (eyJhbGci...) or active sb_secret_ key for this project without quotes or spaces.",
+      };
+    }
     return { errorMessage: fetchError.message };
   }
 
