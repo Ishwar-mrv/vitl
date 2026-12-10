@@ -46,7 +46,6 @@ self.addEventListener('push', function (event) {
 
   const options = {
     body: payload.body,
-    icon: '/icons/icon-192.png',
     badge: '/icons/badge-72.png',
     silent: false,
     vibrate: [100, 50, 100],
@@ -75,7 +74,7 @@ self.addEventListener('push', function (event) {
     .catch(() =>
       self.registration.showNotification(payload.title, {
         body: payload.body,
-        icon: '/icons/icon-192.png',
+        badge: '/icons/badge-72.png',
         data: options.data,
       })
     );

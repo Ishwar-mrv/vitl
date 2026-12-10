@@ -1,7 +1,7 @@
 {
   "id": "com.visionitinstitute.learn",
   "name": "Vision Learn",
-  "short_name": "VisionLearn",
+  "short_name": "Vision Learn",
   "description": "Premium Learning Management System for Vision IT Computer Institute students. Access courses, attendance, and tests offline.",
   "start_url": "/",
   "scope": "/",
