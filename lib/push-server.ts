@@ -101,7 +101,12 @@ export async function sendWebPushToUsers(
             ? `HTTP ${webpushErr.statusCode}: ${detail}`
             : detail;
         }
-        if (webpushErr.statusCode === 410 || webpushErr.statusCode === 404) {
+        if (
+          webpushErr.statusCode === 410 ||
+          webpushErr.statusCode === 404 ||
+          webpushErr.statusCode === 403 ||
+          webpushErr.statusCode === 401
+        ) {
           if (row.id) {
             await supabase
               .from("push_subscriptions")
