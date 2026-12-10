@@ -52,9 +52,19 @@ self.addEventListener('push', function (event) {
     ],
   };
 
+  const showOsNotification = self.registration
+    .showNotification(payload.title, options)
+    .catch(() =>
+      self.registration.showNotification(payload.title, {
+        body: payload.body,
+        icon: '/icons/icon-192.png',
+        data: options.data,
+      })
+    );
+
   event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(payload.title, options),
+    Promise.allSettled([
+      showOsNotification,
       self.clients
         .matchAll({ type: 'window', includeUncontrolled: true })
         .then((clientList) => {

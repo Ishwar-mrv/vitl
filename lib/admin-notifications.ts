@@ -1,27 +1,11 @@
-import { setVapidDetails, sendNotification, type PushSubscription } from "web-push";
 import { createAdminSupabaseClient, createPublicSupabaseClient } from "./supabase-server";
+import { sendWebPushToUsers } from "./push-server";
 
 interface AdminNotificationInput {
   title: string;
   message: string;
   type: string;
   url?: string;
-}
-
-let vapidConfigured = false;
-function ensureVapidConfigured(): boolean {
-  if (vapidConfigured) return true;
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
-  if (!publicKey || !privateKey) return false;
-  try {
-    setVapidDetails("mailto:support@visionit.com", publicKey, privateKey);
-    vapidConfigured = true;
-    return true;
-  } catch (err) {
-    console.warn("[dispatchAdminNotification] Failed to init VAPID:", err);
-    return false;
-  }
 }
 
 /**
@@ -89,38 +73,13 @@ export async function dispatchAdminNotification(
       await supabase.from("user_notifications").insert(userLinks);
     }
 
-    // Dispatch Web Push to admins if VAPID keys are available in this runtime
-    if (ensureVapidConfigured()) {
-      const { data: subs } = await supabase
-        .from("push_subscriptions")
-        .select("user_id, subscription")
-        .in("user_id", activeAdminIds);
-
-      if (subs && subs.length > 0) {
-        const pushPayload = JSON.stringify({
-          title: input.title,
-          body: input.message,
-          url: input.url || "/notifications",
-          type: input.type,
-        });
-
-        await Promise.allSettled(
-          subs.map(async (row: { user_id: string; subscription: PushSubscription }) => {
-            try {
-              await sendNotification(row.subscription, pushPayload);
-            } catch (err: unknown) {
-              const statusCode = (err as { statusCode?: number })?.statusCode;
-              if (statusCode === 410 || statusCode === 404) {
-                await supabase
-                  .from("push_subscriptions")
-                  .delete()
-                  .match({ user_id: row.user_id, subscription: row.subscription });
-              }
-            }
-          })
-        );
-      }
-    }
+    // Dispatch Web Push to admins when VAPID keys are available
+    await sendWebPushToUsers(supabase, activeAdminIds, {
+      title: input.title,
+      body: input.message,
+      url: input.url || "/notifications",
+      type: input.type,
+    });
 
     return true;
   } catch (err) {

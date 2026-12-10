@@ -213,7 +213,23 @@ export default function StudentNotificationsClient({
     isLoading: isPushBusy,
     error: pushError,
     requestPermission,
+    sendTestPush,
   } = usePushNotifications(studentId ?? null);
+
+  const [isTestingPush, setIsTestingPush] = useState(false);
+
+  const handleTestPush = async () => {
+    setIsTestingPush(true);
+    try {
+      const result = await sendTestPush();
+      setFeedback({
+        type: result.ok ? "success" : "error",
+        message: result.message,
+      });
+    } finally {
+      setIsTestingPush(false);
+    }
+  };
 
   const handleEnablePush = async () => {
     const ok = await requestPermission();
@@ -472,6 +488,25 @@ export default function StudentNotificationsClient({
           <p className="text-xs text-amber-900">
             Push alerts are blocked in your browser settings. Tap the lock icon next to the address bar and allow Notifications to receive class and fee alerts.
           </p>
+        </div>
+      )}
+
+      {hasChecked && permission === "granted" && isSubscribed && (
+        <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <CheckCircle size={17} className="text-emerald-600 shrink-0" />
+            <p className="text-xs text-emerald-900 font-medium">
+              OS Push Alerts synced on this device. Test karein ki notification bar me popup aa raha hai ya nahi.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isTestingPush}
+            onClick={handleTestPush}
+            className="btn-app-secondary px-3.5 text-xs border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-100/60 shrink-0 self-start sm:self-center cursor-pointer"
+          >
+            {isTestingPush ? "Sending Test..." : "Test Notification Bar"}
+          </button>
         </div>
       )}
 

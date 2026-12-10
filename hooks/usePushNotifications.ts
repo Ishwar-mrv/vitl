@@ -7,7 +7,9 @@ const DEFAULT_VAPID_PUBLIC_KEY =
   "BJF3EnDrCGnXJmhkMxu2ovWFVYkGpHdbCy9-79BDlvOx7ettJhb2UhGiGH96CwFga1MOffoX1_Mjehbo_bfXteg";
 
 function getVapidPublicKey(): string {
-  return process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || DEFAULT_VAPID_PUBLIC_KEY;
+  return (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || DEFAULT_VAPID_PUBLIC_KEY)
+    .trim()
+    .replace(/^["']|["']$/g, "");
 }
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
@@ -88,11 +90,18 @@ export function usePushNotifications(userId: string | null) {
         });
         const readyReg = await waitForServiceWorkerReady(reg);
 
-        const expectedKey = urlBase64ToUint8Array(getVapidPublicKey());
+        const vapidKeyStr = getVapidPublicKey();
+        const expectedKey = urlBase64ToUint8Array(vapidKeyStr);
         let sub = await readyReg.pushManager.getSubscription();
+        const storedVapidKey = localStorage.getItem(`vision_push_vapid_key_${userId}`);
 
-        // Rotate stale subscription if VAPID key changed
-        if (sub && sub.options?.applicationServerKey && !keysMatch(sub.options.applicationServerKey, expectedKey)) {
+        // Rotate stale subscription if VAPID key changed (even when browser omits applicationServerKey)
+        const keyMismatch =
+          (sub?.options?.applicationServerKey &&
+            !keysMatch(sub.options.applicationServerKey, expectedKey)) ||
+          (Boolean(sub) && storedVapidKey !== null && storedVapidKey !== vapidKeyStr);
+
+        if (sub && keyMismatch) {
           const staleEndpoint = sub.endpoint;
           await sub.unsubscribe().catch(() => {});
           await fetch(
@@ -110,9 +119,8 @@ export function usePushNotifications(userId: string | null) {
           });
         }
 
-        setSubscription(sub);
-
-        if (!forceSync && lastSyncedUserId === userId && lastSyncedEndpoint === sub.endpoint) {
+        if (!forceSync && lastSyncedUserId === userId && lastSyncedEndpoint === sub.endpoint && storedVapidKey === vapidKeyStr) {
+          setSubscription(sub);
           return true;
         }
 
@@ -124,11 +132,16 @@ export function usePushNotifications(userId: string | null) {
         });
 
         if (res.ok) {
+          setSubscription(sub);
           lastSyncedUserId = userId;
           lastSyncedEndpoint = sub.endpoint;
+          try {
+            localStorage.setItem(`vision_push_vapid_key_${userId}`, vapidKeyStr);
+          } catch {}
           return true;
         }
 
+        setSubscription(null);
         const errData = await res.json().catch(() => ({}));
         const message =
           typeof errData?.error === "string" && errData.error.trim()
@@ -211,6 +224,62 @@ export function usePushNotifications(userId: string | null) {
     }
   }, [registerAndSubscribe]);
 
+  const sendTestPush = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      return { ok: false, message: "Browser does not support notifications." };
+    }
+    if (window.Notification.permission !== "granted") {
+      const granted = await requestPermission();
+      if (!granted) {
+        return {
+          ok: false,
+          message: "Please allow browser notifications first to test system push alerts.",
+        };
+      }
+    } else {
+      await registerAndSubscribe(true);
+    }
+
+    try {
+      const res = await fetch("/api/notifications?action=test", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        return {
+          ok: true,
+          message: `Test push sent (${data.deliveredCount || 1} device). Check your OS / mobile notification bar!`,
+        };
+      }
+
+      const diagRes = await fetch("/api/notifications?pushStatus=1", {
+        credentials: "same-origin",
+      }).catch(() => null);
+      const diag = diagRes?.ok ? await diagRes.json().catch(() => ({})) : {};
+
+      if (diag.hasServiceRoleKey === false) {
+        return {
+          ok: false,
+          message:
+            "Server SUPABASE_SERVICE_ROLE_KEY is missing/invalid (cannot read or save push_subscriptions).",
+        };
+      }
+      if (diag.hasVapidPrivateKey === false) {
+        return {
+          ok: false,
+          message: "Server VAPID_PRIVATE_KEY is missing on Vercel for vision-learn.",
+        };
+      }
+      return {
+        ok: false,
+        message: data.error || "Test push delivery failed.",
+      };
+    } catch {
+      return { ok: false, message: "Network error while sending test push." };
+    }
+  }, [registerAndSubscribe, requestPermission]);
+
   useEffect(() => {
     if (
       typeof window === "undefined" ||
@@ -241,7 +310,10 @@ export function usePushNotifications(userId: string | null) {
         localStorage.getItem("vision_pref_push_notif") !== "false"
       ) {
         if (process.env.NODE_ENV === "development") return;
-        await registerAndSubscribe();
+        const ok = await registerAndSubscribe();
+        if (!cancelled && !ok) {
+          setSubscription(null);
+        }
       }
     };
 
@@ -263,5 +335,6 @@ export function usePushNotifications(userId: string | null) {
     registerAndSubscribe,
     unsubscribePush,
     requestPermission,
+    sendTestPush,
   };
 }

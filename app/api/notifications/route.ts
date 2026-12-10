@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getActiveStudentSession } from "@/lib/auth-session";
 import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
+import { getServerVapidConfig, sendWebPushToUsers } from "@/lib/push-server";
 
 function getDbClient() {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -126,6 +127,7 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
+    const pushStatusOnly = searchParams.get("pushStatus") === "1";
     const countOnly = searchParams.get("countOnly") === "1";
     const filter = searchParams.get("filter") === "unread" ? "unread" : "all";
     const queryStr = searchParams.get("q")?.trim().toLowerCase() || "";
@@ -135,6 +137,23 @@ export async function GET(request: Request) {
     const offset = Number.isFinite(parsedOffset) ? Math.max(parsedOffset, 0) : 0;
 
     const supabase = getDbClient();
+
+    if (pushStatusOnly) {
+      const { publicKey, privateKey } = getServerVapidConfig();
+      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "";
+      const { count } = await supabase
+        .from("push_subscriptions")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", session.id);
+
+      return NextResponse.json({
+        serverSubscriptionCount: count || 0,
+        hasVapidPublicKey: Boolean(publicKey),
+        hasVapidPrivateKey: Boolean(privateKey),
+        hasServiceRoleKey: Boolean(serviceKey && !serviceKey.startsWith("sb_publishable_")),
+      });
+    }
+
     const unreadCount = await fetchUnreadCount(supabase, session.id);
 
     if (countOnly) {
@@ -229,6 +248,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const { searchParams } = new URL(request.url);
+    const action = searchParams.get("action")?.trim();
+    const supabase = getDbClient();
+
+    if (action === "test") {
+      const result = await sendWebPushToUsers(supabase, [session.id], {
+        title: "Vision Learn Test Notification 🔔",
+        body: "System notification bar push alerts sahi kaam kar rahe hain!",
+        url: "/notifications",
+        type: "info",
+        tag: `vision-test-${Date.now()}`,
+      });
+      return NextResponse.json(
+        {
+          success: result.deliveredCount > 0,
+          ...result,
+        },
+        { status: result.deliveredCount > 0 ? 200 : 422 }
+      );
+    }
+
     const body = await request.json().catch(() => ({}));
     const { subscription } = body as { subscription?: unknown };
 
@@ -241,7 +281,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid subscription endpoint" }, { status: 400 });
     }
 
-    const supabase = getDbClient();
     const { errorMessage } = await saveStudentPushSubscription(supabase, session.id, subRecord);
 
     if (errorMessage) {

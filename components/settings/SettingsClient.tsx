@@ -159,8 +159,10 @@ export default function SettingsClient({ student: initialStudent, enrollments: i
     error: pushError,
     requestPermission: enablePushNotifications,
     unsubscribePush: disablePushNotifications,
+    sendTestPush,
   } = usePushNotifications(student?.id ?? null);
   const isPushActive = pushPermission === "granted" && isPushSubscribed;
+  const [isTestingPush, setIsTestingPush] = useState(false);
 
   const applyTheme = (t: string) => {
     if (typeof window === "undefined") return;
@@ -1169,6 +1171,36 @@ export default function SettingsClient({ student: initialStudent, enrollments: i
                       <p className="hidden sm:block text-[10px] text-slate-400 leading-tight mt-0.5">
                         Instant notifications even when Vision Learn is closed
                       </p>
+                      {pushError && (
+                        <p className="text-[11px] font-semibold text-rose-600 mt-1">
+                          {pushError}
+                        </p>
+                      )}
+                      {isPushActive && (
+                        <button
+                          type="button"
+                          disabled={isTestingPush}
+                          onClick={async () => {
+                            setIsTestingPush(true);
+                            setSaveError("");
+                            try {
+                              const res = await sendTestPush();
+                              if (res.ok) {
+                                setToastMessage(res.message);
+                                setSaveSuccess(true);
+                                setTimeout(() => setSaveSuccess(false), 3500);
+                              } else {
+                                setSaveError(res.message);
+                              }
+                            } finally {
+                              setIsTestingPush(false);
+                            }
+                          }}
+                          className="mt-1.5 text-[11px] font-bold text-blue-600 hover:underline cursor-pointer disabled:opacity-50"
+                        >
+                          {isTestingPush ? "Sending Test OS Alert..." : "Send Test OS Push Notification"}
+                        </button>
+                      )}
                     </div>
                     <button
                       type="button"

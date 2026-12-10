@@ -22,6 +22,7 @@ import {
 
 interface PushHookControls {
   permission: NotificationPermission;
+  hasChecked?: boolean;
   isSubscribed: boolean;
   isLoading: boolean;
   error: string | null;
@@ -350,8 +351,15 @@ export function FloatingNotifications({
     const pushDisabled = window.localStorage.getItem("vision_pref_push_notif") === "false";
     const dismissedThisSession = window.sessionStorage.getItem(PUSH_PROMPT_DISMISS_KEY) === "1";
 
+    const needsDefaultOptIn = pushState.permission === "default";
+    const needsSyncRecovery =
+      Boolean(pushState.hasChecked) &&
+      pushState.permission === "granted" &&
+      !pushState.isSubscribed &&
+      Boolean(pushState.error);
+
     if (
-      pushState.permission !== "default" ||
+      (!needsDefaultOptIn && !needsSyncRecovery) ||
       pushState.isSubscribed ||
       pushDisabled ||
       dismissedThisSession ||
@@ -366,7 +374,13 @@ export function FloatingNotifications({
     }, 1800);
 
     return () => window.clearTimeout(timer);
-  }, [studentId, pushState.permission, pushState.isSubscribed]);
+  }, [
+    studentId,
+    pushState.permission,
+    pushState.hasChecked,
+    pushState.isSubscribed,
+    pushState.error,
+  ]);
 
   // Cleanup auto-dismiss timers on unmount
   useEffect(() => {
@@ -515,14 +529,14 @@ export function FloatingNotifications({
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs sm:text-sm font-bold leading-snug" style={{ color: "var(--text)" }}>
-                Enable Live Push Alerts
+                {pushState.permission === "granted" ? "Sync OS Push Alerts" : "Enable Live Push Alerts"}
               </p>
               <p className="text-xs leading-snug mt-0.5" style={{ color: "var(--text-muted)" }}>
                 Classes, attendance, tests aur fee reminders turant device par paayein.
               </p>
-              {promptError && (
+              {(promptError || pushState.error) && (
                 <p className="text-[11px] font-semibold text-rose-500 mt-1.5 leading-snug">
-                  {promptError}
+                  {promptError || pushState.error}
                 </p>
               )}
               <div className="flex items-center gap-2 mt-2.5">
