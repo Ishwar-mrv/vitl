@@ -3,9 +3,107 @@ import { getActiveStudentSession } from "@/lib/auth-session";
 import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
 
 function getDbClient() {
-  return process.env.SUPABASE_SERVICE_ROLE_KEY
-    ? createAdminSupabaseClient()
-    : createPublicSupabaseClient();
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (serviceKey && !serviceKey.startsWith("sb_publishable_")) {
+    return createAdminSupabaseClient();
+  }
+  if (serviceKey?.startsWith("sb_publishable_")) {
+    console.warn("[notifications] SUPABASE_SERVICE_ROLE_KEY is a publishable key, not a secret/service_role key.");
+  }
+  return createPublicSupabaseClient();
+}
+
+interface StoredPushPayload {
+  endpoint: string;
+  expirationTime?: number | null;
+  keys?: { p256dh?: string; auth?: string };
+  [key: string]: unknown;
+}
+
+interface StoredPushSubRow {
+  id?: string;
+  user_id?: string;
+  subscription?: StoredPushPayload | null;
+}
+
+async function saveStudentPushSubscription(
+  supabase: ReturnType<typeof createPublicSupabaseClient>,
+  userId: string,
+  subscription: StoredPushPayload
+): Promise<{ errorMessage: string | null }> {
+  // Remove stale rows for other students sharing the same browser/device endpoint
+  try {
+    await supabase
+      .from("push_subscriptions")
+      .delete()
+      .eq("subscription->>endpoint", subscription.endpoint)
+      .neq("user_id", userId);
+  } catch {
+    // Fallback if JSON path operator isn't supported
+  }
+
+  const { data: existingRows, error: fetchError } = await supabase
+    .from("push_subscriptions")
+    .select("id, subscription")
+    .eq("user_id", userId);
+
+  if (fetchError) {
+    return { errorMessage: fetchError.message };
+  }
+
+  const rows = (existingRows || []) as StoredPushSubRow[];
+  const matching = rows.filter(
+    (row) => row.subscription?.endpoint === subscription.endpoint
+  );
+
+  const exactMatch = matching.find(
+    (row) =>
+      row.subscription?.keys?.p256dh === subscription.keys?.p256dh &&
+      row.subscription?.keys?.auth === subscription.keys?.auth
+  );
+
+  if (exactMatch) {
+    // Clean any accidental duplicate rows for the same endpoint
+    const extras = matching.filter((row) => row !== exactMatch);
+    for (const extra of extras) {
+      if (extra.id) {
+        await supabase.from("push_subscriptions").delete().eq("id", extra.id).eq("user_id", userId);
+      }
+    }
+    return { errorMessage: null };
+  }
+
+  // Delete older rows with same endpoint before inserting refreshed keys
+  for (const stale of matching) {
+    if (stale.id) {
+      await supabase.from("push_subscriptions").delete().eq("id", stale.id).eq("user_id", userId);
+    } else if (stale.subscription) {
+      await supabase
+        .from("push_subscriptions")
+        .delete()
+        .match({ user_id: userId, subscription: stale.subscription });
+    }
+  }
+
+  const { error: insertError } = await supabase
+    .from("push_subscriptions")
+    .insert({ user_id: userId, subscription });
+
+  if (insertError) {
+    const isRls =
+      insertError.code === "42501" ||
+      insertError.message?.toLowerCase().includes("row-level security");
+    if (isRls) {
+      console.error("[notifications] RLS blocked push_subscriptions insert. Ensure SUPABASE_SERVICE_ROLE_KEY is set to a secret/service_role key.");
+      return {
+        errorMessage:
+          "Push subscription could not be saved due to server database permissions (verify SUPABASE_SERVICE_ROLE_KEY).",
+      };
+    }
+    return { errorMessage: insertError.message };
+  }
+
+  return { errorMessage: null };
 }
 
 async function fetchUnreadCount(
@@ -138,36 +236,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid push subscription" }, { status: 400 });
     }
 
-    const subRecord = subscription as { endpoint?: unknown };
+    const subRecord = subscription as StoredPushPayload;
     if (typeof subRecord.endpoint !== "string" || !subRecord.endpoint.startsWith("https://")) {
       return NextResponse.json({ error: "Invalid subscription endpoint" }, { status: 400 });
     }
 
     const supabase = getDbClient();
+    const { errorMessage } = await saveStudentPushSubscription(supabase, session.id, subRecord);
 
-    // Prevent cross-student leakage on shared lab devices using the same browser profile
-    try {
-      await supabase
-        .from("push_subscriptions")
-        .delete()
-        .eq("subscription->>endpoint", subRecord.endpoint)
-        .neq("user_id", session.id);
-    } catch {
-      // Ignore if JSON path operator isn't supported in fallback schema
-    }
-
-    const { error } = await supabase
-      .from("push_subscriptions")
-      .upsert(
-        {
-          user_id: session.id,
-          subscription,
-        },
-        { onConflict: "user_id,subscription" }
-      );
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    if (errorMessage) {
+      return NextResponse.json({ error: errorMessage }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });

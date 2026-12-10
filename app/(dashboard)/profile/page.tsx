@@ -1,5 +1,1 @@
-import { redirect } from "next/navigation";
-
-export default function ProfilePage() {
-  redirect("/settings");
-}
+export { default, metadata } from "../settings/page";

@@ -4,6 +4,7 @@ self.addEventListener('push', function (event) {
     title: 'Vision Learn',
     body: 'You have a new update from Vision Institute.',
     url: '/notifications',
+    type: 'info',
     tag: undefined,
   };
 
@@ -15,6 +16,7 @@ self.addEventListener('push', function (event) {
           title: parsed.title || payload.title,
           body: parsed.body || payload.body,
           url: parsed.url || payload.url,
+          type: parsed.type || payload.type,
           tag: parsed.tag || undefined,
         };
       }
@@ -29,11 +31,12 @@ self.addEventListener('push', function (event) {
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-192.png',
     vibrate: [100, 50, 100],
-    tag: payload.tag,
+    ...(payload.tag ? { tag: payload.tag, renotify: true } : {}),
     data: {
       dateOfArrival: Date.now(),
       primaryKey: '1',
       url: payload.url || '/notifications',
+      type: payload.type || 'info',
     },
     actions: [
       {

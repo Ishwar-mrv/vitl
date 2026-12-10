@@ -26,6 +26,7 @@ import {
   Download
 } from "lucide-react";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { FloatingNotifications } from "@/components/notifications/FloatingNotifications";
 import { SyncStatus } from "@/components/SyncStatus";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { ThemeToggle, applyThemePreference, ThemePreference } from "@/components/ui/ThemeToggle";
@@ -224,6 +225,7 @@ export default function DashboardLayoutClient({
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [isStandaloneApp, setIsStandaloneApp] = useState(false);
   const [pendingPath, setPendingPath] = useState<string | null>(null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const supabase = createClient();
 
   const startNavigation = useCallback(
@@ -267,7 +269,7 @@ export default function DashboardLayoutClient({
     };
   }, []);
 
-  usePushNotifications(student?.id ?? null);
+  const pushState = usePushNotifications(student?.id ?? null);
 
   // Fail closed when student state is absent so restricted items never flash before confirmation
   const isUnadmitted = !student
@@ -353,36 +355,76 @@ export default function DashboardLayoutClient({
     };
   }, [router]);
 
-  // Cache only the currently visited student page HTML so offline reload/revisit works
-  // without eagerly prefetching unvisited routes in the background
+  // Cache current page + proactively cache requested core screens (Home & Profile) for instant offline access
   useEffect(() => {
     if (typeof window === "undefined" || !("caches" in window) || !navigator.onLine || !pathname) return;
 
     const currentUrl = `${window.location.pathname}${window.location.search}`;
 
-    const cacheCurrentPage = async () => {
+    const warmRouteHtml = async (appCache: Cache, targetPath: string) => {
       try {
-        const appCache = await caches.open("app-pages");
-        const hasHtml = await appCache.match(currentUrl);
-        if (!hasHtml) {
-          const response = await fetch(currentUrl, { credentials: "same-origin" });
-          if (response.ok && !response.redirected && response.status === 200) {
-            await appCache.put(currentUrl, response);
-          }
+        const hasHtml = await appCache.match(targetPath, { ignoreSearch: true });
+        if (hasHtml) return;
+        const response = await fetch(targetPath, { credentials: "same-origin" });
+        if (
+          response.ok &&
+          !response.redirected &&
+          response.status === 200 &&
+          new URL(response.url).pathname === targetPath
+        ) {
+          await appCache.put(targetPath, response);
         }
       } catch (err) {
-        console.warn("[PWA] Error caching current page:", err);
+        console.warn(`[PWA] Error caching ${targetPath}:`, err);
       }
     };
 
-    const timeout = setTimeout(cacheCurrentPage, 800);
-    return () => clearTimeout(timeout);
-  }, [pathname]);
+    const cacheCorePages = async () => {
+      try {
+        const appCache = await caches.open("app-pages");
+        await warmRouteHtml(appCache, currentUrl);
 
-  // Safe client-side offline hydration fallback
+        // Ensure Home (/dashboard) and Profile (/settings, /profile) work completely offline even if unvisited
+        const coreSessionFlag = "vision_core_home_profile_cached";
+        if (!sessionStorage.getItem(coreSessionFlag)) {
+          sessionStorage.setItem(coreSessionFlag, "1");
+          router.prefetch("/dashboard");
+          router.prefetch("/settings");
+          router.prefetch("/profile");
+
+          await Promise.allSettled([
+            warmRouteHtml(appCache, "/dashboard"),
+            warmRouteHtml(appCache, "/settings"),
+            warmRouteHtml(appCache, "/profile"),
+            warmRouteHtml(appCache, "/"),
+          ]);
+
+          // Warm RSC payloads for Home & Profile into next-rsc-core
+          const rscCore = await caches.open("next-rsc-core");
+          for (const route of ["/dashboard", "/settings", "/profile", "/"]) {
+            const exists = await rscCore.match(route, { ignoreSearch: true });
+            if (!exists) {
+              fetch(`${route}?_rsc=pwa`, {
+                headers: { RSC: "1" },
+                credentials: "same-origin",
+              }).catch(() => {});
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("[PWA] Error caching core pages:", err);
+      }
+    };
+
+    const timeout = setTimeout(cacheCorePages, 500);
+    return () => clearTimeout(timeout);
+  }, [pathname, router]);
+
+  // Safe client-side offline hydration fallback (preserve previously saved enrollments/course fields)
   useEffect(() => {
     if (initialStudent) {
-      saveOfflineData(OFFLINE_KEYS.PROFILE, initialStudent);
+      const existing = getOfflineData<any>(OFFLINE_KEYS.PROFILE) || {};
+      saveOfflineData(OFFLINE_KEYS.PROFILE, { ...existing, ...initialStudent });
       return;
     }
     const cached = getOfflineData<any>(OFFLINE_KEYS.PROFILE);
@@ -464,13 +506,15 @@ export default function DashboardLayoutClient({
     };
 
     const fetchStudentData = async () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
       try {
         const res = await fetch("/api/auth/profile");
         if (res.ok) {
           const studentData = await res.json();
           if (isCancelled) return;
           setStudent(studentData);
-          saveOfflineData(OFFLINE_KEYS.PROFILE, studentData);
+          const existingProfile = getOfflineData<any>(OFFLINE_KEYS.PROFILE) || {};
+          saveOfflineData(OFFLINE_KEYS.PROFILE, { ...existingProfile, ...studentData });
           await setupRealtime(studentData.id);
         } else if (res.status === 401) {
           clearAllOfflineData().catch(() => {});
@@ -634,10 +678,11 @@ export default function DashboardLayoutClient({
           <Link href="/dashboard" prefetch={false} className="flex items-center gap-2.5 rounded-xl">
             <div className="w-9 h-9 relative flex items-center justify-center shrink-0">
               <Image
-                src="https://res.cloudinary.com/ddiooxxks/image/upload/f_auto,q_auto/logo_unnut8.png"
+                src="/logo.png"
                 alt="Vision IT Logo"
                 width={36}
                 height={36}
+                unoptimized
                 className="object-contain"
                 priority
               />
@@ -720,10 +765,11 @@ export default function DashboardLayoutClient({
           <Link href="/dashboard" prefetch={false} className="flex items-center gap-3">
             <div className="w-10 h-10 relative flex items-center justify-center shrink-0">
               <Image
-                src="https://res.cloudinary.com/ddiooxxks/image/upload/f_auto,q_auto/logo_unnut8.png"
+                src="/logo.png"
                 alt="Vision IT Logo"
                 width={40}
                 height={40}
+                unoptimized
                 className="object-contain"
                 priority
               />
@@ -853,7 +899,7 @@ export default function DashboardLayoutClient({
                 className="w-9 h-9 rounded-full text-white flex items-center justify-center font-bold text-xs uppercase overflow-hidden"
                 style={{ backgroundColor: "var(--primary)" }}
               >
-                {student?.photo_url ? (
+                {student?.photo_url && !avatarFailed ? (
                   <img
                     src={student.photo_url}
                     alt={student?.name || "Student avatar"}
@@ -861,6 +907,7 @@ export default function DashboardLayoutClient({
                     height={36}
                     loading="lazy"
                     decoding="async"
+                    onError={() => setAvatarFailed(true)}
                     className="w-full h-full object-cover"
                   />
                 ) : student?.name ? (
@@ -875,6 +922,13 @@ export default function DashboardLayoutClient({
 
         {/* Global Offline / Sync Status Pill */}
         <SyncStatus />
+
+        {/* Live Floating Alerts & Push Opt-In */}
+        <FloatingNotifications
+          studentId={student?.id ?? null}
+          isUnadmitted={isUnadmitted}
+          pushState={pushState}
+        />
 
         <main className="mobile-main-scroll w-full max-w-7xl mx-auto overflow-x-hidden min-w-0 flex-1">
           {children}

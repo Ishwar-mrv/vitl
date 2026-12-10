@@ -166,6 +166,41 @@ export async function getCachedLesson(lessonId: string): Promise<any | null> {
   }
 }
 
+const PRESERVED_PUBLIC_PATHS = new Set(["/", "/login", "/offline"]);
+
+/**
+ * Purges user-specific dynamic HTML and data caches while keeping public/auth shells
+ * (/, /login, /offline) so splash and login screens remain available offline.
+ */
+async function clearAuthenticatedPageCaches(): Promise<void> {
+  if (!("caches" in window)) return;
+
+  try {
+    await Promise.allSettled([
+      caches.delete("next-rsc-payloads"),
+      caches.delete("api-responses"),
+    ]);
+
+    for (const cacheName of ["app-pages", "next-rsc-core"]) {
+      const cache = await caches.open(cacheName);
+      const keys = await cache.keys();
+      await Promise.all(
+        keys.map((req) => {
+          try {
+            const path = new URL(req.url).pathname;
+            if (PRESERVED_PUBLIC_PATHS.has(path)) {
+              return Promise.resolve(false);
+            }
+          } catch {}
+          return cache.delete(req);
+        })
+      );
+    }
+  } catch (err) {
+    console.warn("[OfflineStore] Failed to clear dynamic caches on logout:", err);
+  }
+}
+
 /**
  * Completely purges all student-specific data from LocalStorage, Dexie IndexedDB,
  * and dynamic Workbox CacheStorage caches upon logout to prevent cross-student
@@ -208,18 +243,8 @@ export async function clearAllOfflineData(): Promise<void> {
     console.warn('[OfflineStore] Failed to clear IndexedDB tables:', err);
   }
 
-  // 3. Purge dynamic user HTML and data caches (keep static assets and fonts)
-  if ('caches' in window) {
-    try {
-      await Promise.allSettled([
-        caches.delete('app-pages'),
-        caches.delete('next-rsc-payloads'),
-        caches.delete('api-responses'),
-      ]);
-    } catch (err) {
-      console.warn('[OfflineStore] Failed to clear dynamic caches on logout:', err);
-    }
-  }
+  // 3. Purge dynamic user HTML and data caches (keep static assets, fonts, /, /login, and /offline)
+  await clearAuthenticatedPageCaches();
 }
 
 /**

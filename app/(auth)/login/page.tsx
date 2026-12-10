@@ -1,11 +1,20 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ShieldCheck, AlertCircle, Loader2, User, Lock, Eye, EyeOff, ArrowLeft } from "lucide-react";
+import { AlertCircle, Loader2, User, Lock, Eye, EyeOff, ArrowLeft, WifiOff } from "lucide-react";
 import Image from "next/image";
 import { clearAllOfflineData } from "@/lib/offline-store";
+
+function subscribeOnlineStatus(callback: () => void) {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,6 +23,11 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const isOffline = useSyncExternalStore(
+    subscribeOnlineStatus,
+    () => !navigator.onLine,
+    () => false
+  );
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -22,12 +36,23 @@ export default function LoginPage() {
       if (prefillId) {
         setStudentId(prefillId);
       }
+
+      if (navigator.onLine) {
+        router.prefetch("/");
+        router.prefetch("/dashboard");
+      }
     }
-  }, []);
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setError("You are currently offline. Connect to the internet to sign in.");
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -92,9 +117,11 @@ export default function LoginPage() {
               style={{ backgroundColor: "#FFFFFF" }}
             >
               <Image 
-                src="https://res.cloudinary.com/ddiooxxks/image/upload/f_auto,q_auto/logo_unnut8.png" 
+                src="/logo.png" 
                 alt="Vision IT Logo" 
                 fill 
+                unoptimized
+                priority
                 className="object-contain p-1.5"
               />
             </div>
@@ -102,6 +129,13 @@ export default function LoginPage() {
               Vision Learn
             </h1>
           </div>
+
+          {isOffline && (
+            <div className="mb-4 p-2.5 text-xs bg-amber-500/12 text-amber-700 dark:text-amber-300 rounded-xl border border-amber-500/30 flex items-center gap-2 font-medium">
+              <WifiOff className="w-4 h-4 shrink-0" />
+              <span>Offline mode — connect to internet to sign in.</span>
+            </div>
+          )}
 
           {error && (
             <div role="alert" className="mb-5 p-3 text-sm bg-rose-500/12 text-rose-600 dark:text-rose-300 rounded-xl border border-rose-500/30 flex items-start gap-2">

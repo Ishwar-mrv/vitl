@@ -32,9 +32,14 @@ export async function dispatchAdminNotification(
   input: AdminNotificationInput
 ): Promise<boolean> {
   try {
-    const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
-      ? createAdminSupabaseClient()
-      : createPublicSupabaseClient();
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    if (serviceKey?.startsWith("sb_publishable_")) {
+      console.warn("[dispatchAdminNotification] SUPABASE_SERVICE_ROLE_KEY is a publishable key, not a secret/service_role key.");
+    }
+    const supabase =
+      serviceKey && !serviceKey.startsWith("sb_publishable_")
+        ? createAdminSupabaseClient()
+        : createPublicSupabaseClient();
 
     const { data: admins } = await supabase
       .from("profiles")
@@ -96,6 +101,7 @@ export async function dispatchAdminNotification(
           title: input.title,
           body: input.message,
           url: input.url || "/notifications",
+          type: input.type,
         });
 
         await Promise.allSettled(

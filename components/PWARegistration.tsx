@@ -2,6 +2,20 @@
 
 import { useEffect } from "react";
 
+async function warmCorePublicRoute(cache: Cache, targetPath: string): Promise<void> {
+  try {
+    const response = await fetch(targetPath, { credentials: "same-origin" });
+    if (
+      response.ok &&
+      !response.redirected &&
+      response.status === 200 &&
+      new URL(response.url).pathname === targetPath
+    ) {
+      await cache.put(targetPath, response.clone());
+    }
+  } catch {}
+}
+
 export function PWARegistration() {
   useEffect(() => {
     if (process.env.NODE_ENV === "development") return;
@@ -65,7 +79,7 @@ export function PWARegistration() {
             }
           });
 
-          // Wait for active SW, then cache only the currently visited page if not yet controlled
+          // Wait for active SW, then cache current page + essential public screens (/, /login, /offline)
           await navigator.serviceWorker.ready;
 
           if ("caches" in window && navigator.onLine) {
@@ -73,13 +87,29 @@ export function PWARegistration() {
             const cache = await caches.open("app-pages");
             const alreadyCached = await cache.match(currentPath, { ignoreSearch: true });
             if (!alreadyCached) {
-              fetch(currentPath, { credentials: "same-origin" })
-                .then((response) => {
-                  if (response.ok && !response.redirected && response.status === 200) {
-                    cache.put(currentPath, response.clone());
-                  }
-                })
-                .catch(() => {});
+              await warmCorePublicRoute(cache, currentPath);
+            }
+
+            // Ensure /, /login, and /offline shells are always cached so splash & login render completely offline
+            const essentialPublicRoutes = ["/", "/login", "/offline"];
+            for (const route of essentialPublicRoutes) {
+              if (route === currentPath) continue;
+              const exists = await cache.match(route, { ignoreSearch: true });
+              if (!exists) {
+                await warmCorePublicRoute(cache, route);
+              }
+            }
+
+            // Warm RSC shell payloads for /, /login, and /offline via SW next-rsc-core rule
+            const rscCoreCache = await caches.open("next-rsc-core");
+            for (const route of essentialPublicRoutes) {
+              const rscExists = await rscCoreCache.match(route, { ignoreSearch: true });
+              if (!rscExists) {
+                fetch(`${route}?_rsc=pwa`, {
+                  headers: { RSC: "1" },
+                  credentials: "same-origin",
+                }).catch(() => {});
+              }
             }
           }
         } catch (err) {

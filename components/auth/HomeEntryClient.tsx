@@ -2,11 +2,12 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { getOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
 
 /**
  * Client-side entry router for authenticated students landing on `/`.
  * Keeping `/` as a 200 OK response (instead of an HTTP 307 redirect) prevents
- * Service Worker `opaqueredirect` caching failures when launching offline.
+ * Service Worker `opaqueredirect` caching failures and preserves the SplashScreen.
  */
 export function HomeEntryClient() {
   const router = useRouter();
@@ -14,12 +15,46 @@ export function HomeEntryClient() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    if (!navigator.onLine) {
-      window.location.replace("/offline");
-      return;
-    }
+    let cancelled = false;
+    const navigateSafely = async () => {
+      if (navigator.onLine) {
+        router.replace("/dashboard");
+        return;
+      }
 
-    router.replace("/dashboard");
+      // Check whether cached Home (/dashboard) data/HTML exists offline
+      const hasSavedHome =
+        Boolean(getOfflineData(OFFLINE_KEYS.DASHBOARD)) ||
+        Boolean(getOfflineData(OFFLINE_KEYS.PROFILE));
+
+      let hasCachedHtml = false;
+      if ("caches" in window) {
+        try {
+          const match = await caches.match("/dashboard", { ignoreSearch: true });
+          hasCachedHtml = Boolean(match);
+        } catch {}
+      }
+
+      if (cancelled) return;
+
+      // Allow SplashScreen animation to play cleanly via client navigation instead of hard reload
+      if (hasSavedHome || hasCachedHtml) {
+        router.replace("/dashboard");
+        return;
+      }
+
+      const splashDone = sessionStorage.getItem("vision_learn_splash_seen");
+      window.setTimeout(() => {
+        if (!cancelled) {
+          router.replace("/login");
+        }
+      }, splashDone ? 100 : 1200);
+    };
+
+    navigateSafely();
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   return (

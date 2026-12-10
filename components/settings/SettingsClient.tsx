@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { saveOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
+import { saveOfflineData, getOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
 import { ScreenHeader, InlineFeedback } from "@/components/ui/MobilePrimitives";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { 
@@ -46,7 +46,43 @@ interface SettingsClientProps {
   course?: any;
 }
 
-export default function SettingsClient({ student, enrollments = [], course }: SettingsClientProps) {
+export default function SettingsClient({ student: initialStudent, enrollments: initialEnrollments = [], course: initialCourse }: SettingsClientProps) {
+  const [cachedOfflineState, setCachedOfflineState] = useState<{
+    student: any;
+    enrollments: any[];
+    course: any;
+  } | null>(null);
+
+  useEffect(() => {
+    if (initialStudent?.id) {
+      const prev = getOfflineData<any>(OFFLINE_KEYS.PROFILE) || {};
+      saveOfflineData(OFFLINE_KEYS.PROFILE, {
+        ...prev,
+        ...initialStudent,
+        enrollments: initialEnrollments.length > 0 ? initialEnrollments : prev.enrollments || [],
+        course: initialCourse || prev.course || null,
+      });
+      return;
+    }
+
+    const cachedProfile = getOfflineData<any>(OFFLINE_KEYS.PROFILE);
+    const cachedDash = getOfflineData<any>(OFFLINE_KEYS.DASHBOARD);
+    if (cachedProfile || cachedDash?.student) {
+      setCachedOfflineState({
+        student: cachedProfile || cachedDash?.student,
+        enrollments: cachedProfile?.enrollments || cachedDash?.enrolledCourses || [],
+        course: cachedProfile?.course || cachedDash?.mainCourse || null,
+      });
+    }
+  }, [initialStudent, initialEnrollments, initialCourse]);
+
+  const student = initialStudent?.id ? initialStudent : (cachedOfflineState?.student || initialStudent);
+  const enrollments =
+    initialEnrollments.length > 0
+      ? initialEnrollments
+      : (cachedOfflineState?.enrollments || []);
+  const course = initialCourse || cachedOfflineState?.course;
+
   // Active Tab state
   const [activeTab, setActiveTab] = useState<string>("profile");
 
@@ -120,6 +156,7 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
     permission: pushPermission,
     isSubscribed: isPushSubscribed,
     isLoading: isPushLoading,
+    error: pushError,
     requestPermission: enablePushNotifications,
     unsubscribePush: disablePushNotifications,
   } = usePushNotifications(student?.id ?? null);
@@ -230,7 +267,8 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
         setTimeout(() => setSaveSuccess(false), 2500);
       } else {
         setSaveError(
-          "Could not enable push alerts. Please allow browser notification permission when prompted."
+          pushError ||
+            "Could not enable push alerts. Please allow browser notification permission when prompted."
         );
       }
     }
@@ -251,10 +289,25 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
 
   // Avatar Photo handling
   const [avatarPreview, setAvatarPreview] = useState<string | null>(student?.photo_url || null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    if (!cachedOfflineState?.student) return;
+    const s = cachedOfflineState.student;
+    if (s.name && !name) setName(s.name);
+    if (s.email && !email) setEmail(s.email);
+    if (s.phone && !phone) setPhone(s.phone);
+    if (s.bio && !bio) setBio(s.bio);
+    if (s.photo_url && !avatarPreview) setAvatarPreview(s.photo_url);
+  }, [cachedOfflineState]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setSaveError("Offline mode: connect to internet to update your photo.");
+        return;
+      }
       if (file.size > 2 * 1024 * 1024) {
         setSaveError("File size exceeds 2MB limit. Please choose a smaller image.");
         return;
@@ -305,6 +358,10 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
   };
 
   const handleSaveChanges = async () => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setSaveError("Offline mode: connect to internet to save profile changes.");
+      return;
+    }
     setIsSaving(true);
     setSaveError("");
     try {
@@ -327,7 +384,8 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
       if (res.ok) {
         const data = await res.json();
         if (data.student) {
-          saveOfflineData(OFFLINE_KEYS.PROFILE, data.student);
+          const prevProfile = getOfflineData<Record<string, unknown>>(OFFLINE_KEYS.PROFILE) || {};
+          saveOfflineData(OFFLINE_KEYS.PROFILE, { ...prevProfile, ...data.student });
         }
         setToastMessage("Profile settings saved successfully!");
         setSaveSuccess(true);
@@ -348,6 +406,11 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setPasswordError("");
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setPasswordError("Offline mode: connect to internet to update your password.");
+      return;
+    }
 
     if (passwordState.newPass !== passwordState.confirm) {
       setPasswordError("New passwords do not match");
@@ -510,7 +573,7 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
                 {/* Avatar Section (single clear action) */}
                 <div className="flex items-center gap-4 pt-1 pb-2 border-b border-[var(--border)]">
                   <div className="w-16 h-16 rounded-full bg-[var(--primary)] text-white flex items-center justify-center font-bold text-xl overflow-hidden border-2 border-[var(--border)] shrink-0">
-                    {avatarPreview ? (
+                    {avatarPreview && !avatarFailed ? (
                       <img
                         src={avatarPreview}
                         alt={name || "Student avatar"}
@@ -518,6 +581,7 @@ export default function SettingsClient({ student, enrollments = [], course }: Se
                         height={64}
                         loading="lazy"
                         decoding="async"
+                        onError={() => setAvatarFailed(true)}
                         className="w-full h-full object-cover"
                       />
                     ) : (

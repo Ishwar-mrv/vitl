@@ -141,16 +141,13 @@ function TypewriterHeading({
 export function WelcomeOnboarding() {
   const router = useRouter();
 
-  // If the app is launched offline on cached `/` with saved student data, open the Offline Learning Hub
+  // Warm /login RSC payload when online so clicking Login works offline
   useEffect(() => {
-    if (typeof window === "undefined" || navigator.onLine) return;
-    const hasSavedStudent =
-      Boolean(getOfflineData(OFFLINE_KEYS.DASHBOARD)) ||
-      Boolean(getOfflineData(OFFLINE_KEYS.PROFILE));
-    if (hasSavedStudent) {
-      window.location.replace("/offline");
+    if (typeof window === "undefined") return;
+    if (navigator.onLine) {
+      router.prefetch("/login");
     }
-  }, []);
+  }, [router]);
 
   // Screen modes: "welcome" | "auth" | "signup"
   const [screen, setScreen] = useState<"welcome" | "auth" | "signup">("welcome");
@@ -456,8 +453,8 @@ export function WelcomeOnboarding() {
                 alt="Vision Learn logo"
                 width={44}
                 height={44}
-                loading="lazy"
-                decoding="async"
+                loading="eager"
+                decoding="sync"
                 className="w-full h-full object-contain rounded-xl"
               />
             </div>

@@ -68,6 +68,44 @@ const withPWA = require('next-pwa')({
       }
     },
     {
+      urlPattern: /\/_next\/image\?/i,
+      handler: 'CacheFirst',
+      options: {
+        cacheName: 'next-images',
+        expiration: {
+          maxEntries: 150,
+          maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
+        },
+        cacheableResponse: {
+          statuses: [0, 200]
+        }
+      }
+    },
+    {
+      // Core App Shell RSC Payloads: ignore _rsc token variations so /, /login, Home & Profile always match offline
+      urlPattern: ({ request, url }: any) => {
+        if (typeof self !== 'undefined' && url?.origin !== self.location.origin) return false;
+        const isRsc = request?.headers?.get?.('RSC') === '1' || url?.searchParams?.has('_rsc');
+        if (!isRsc) return false;
+        return /^\/(?:login|offline|dashboard|settings|profile)?$/i.test(url?.pathname || '');
+      },
+      handler: 'StaleWhileRevalidate',
+      options: {
+        cacheName: 'next-rsc-core',
+        matchOptions: {
+          ignoreSearch: true,
+          ignoreVary: true
+        },
+        expiration: {
+          maxEntries: 20,
+          maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
+        },
+        cacheableResponse: {
+          statuses: [200]
+        }
+      }
+    },
+    {
       // Exclude authentication, session and logout endpoints from Workbox caching
       urlPattern: /^https?:\/\/[^/]+\/api\/(?:auth|logout)(?:\/.*)?$/i,
       handler: 'NetworkOnly',
@@ -128,7 +166,8 @@ const withPWA = require('next-pwa')({
         cacheName: 'app-pages',
         networkTimeoutSeconds: 2,
         matchOptions: {
-          ignoreSearch: true
+          ignoreSearch: true,
+          ignoreVary: true
         },
         expiration: {
           maxEntries: 100,

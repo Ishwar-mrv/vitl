@@ -206,9 +206,31 @@ export default function StudentNotificationsClient({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  const { permission, isLoading: isPushBusy, requestPermission } = usePushNotifications(
-    studentId ?? null
-  );
+  const {
+    permission,
+    hasChecked,
+    isSubscribed,
+    isLoading: isPushBusy,
+    error: pushError,
+    requestPermission,
+  } = usePushNotifications(studentId ?? null);
+
+  const handleEnablePush = async () => {
+    const ok = await requestPermission();
+    if (ok) {
+      setFeedback({ type: "success", message: "Push notifications enabled on this device!" });
+    } else if (typeof window !== "undefined" && "Notification" in window && window.Notification.permission === "denied") {
+      setFeedback({
+        type: "error",
+        message: "Notifications are blocked in your browser settings. Please allow notifications for this site.",
+      });
+    } else {
+      setFeedback({
+        type: "error",
+        message: pushError || "Could not enable push notifications on this device.",
+      });
+    }
+  };
 
   // Sync badge with initial SSR unread count
   useEffect(() => {
@@ -415,7 +437,7 @@ export default function StudentNotificationsClient({
       )}
 
       {/* User-gesture Web Push Opt-In Banner */}
-      {permission === "default" && (
+      {hasChecked && (permission === "default" || (permission === "granted" && !isSubscribed)) && (
         <div className="bg-blue-50/80 border border-blue-200/80 rounded-2xl p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -428,16 +450,28 @@ export default function StudentNotificationsClient({
               <p className="text-xs text-slate-600 mt-0.5">
                 Get instant alerts on this device for class schedules, new tests, and fee notices.
               </p>
+              {pushError && (
+                <p className="text-xs font-semibold text-rose-600 mt-1">{pushError}</p>
+              )}
             </div>
           </div>
           <button
             type="button"
             disabled={isPushBusy}
-            onClick={() => requestPermission()}
+            onClick={handleEnablePush}
             className="btn-app-primary px-4 text-xs shrink-0 self-start sm:self-center cursor-pointer"
           >
             {isPushBusy ? "Enabling..." : "Enable Alerts"}
           </button>
+        </div>
+      )}
+
+      {hasChecked && permission === "denied" && (
+        <div className="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-3.5 sm:px-4 flex items-start gap-3">
+          <AlertTriangle size={17} className="text-amber-600 shrink-0 mt-0.5" />
+          <p className="text-xs text-amber-900">
+            Push alerts are blocked in your browser settings. Tap the lock icon next to the address bar and allow Notifications to receive class and fee alerts.
+          </p>
         </div>
       )}
 

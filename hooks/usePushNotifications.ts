@@ -2,9 +2,9 @@
 
 import { useState, useEffect, useCallback } from "react";
 
-// Prefer env config so VAPID key rotation doesn't require source edits; fallback keeps production working.
+// Must match vision-admin NEXT_PUBLIC_VAPID_PUBLIC_KEY so push delivery validates across both apps.
 const DEFAULT_VAPID_PUBLIC_KEY =
-  "BP7hk_L8r8pxtnHO2VU4eC993HFvS-jHv2nQta5YR9xG_9OvnsjietcQOKCmB49q2yPo_gJlTw9fvoWHz0A8OVg";
+  "BJF3EnDrCGnXJmhkMxu2ovWFVYkGpHdbCy9-79BDlvOx7ettJhb2UhGiGH96CwFga1MOffoX1_Mjehbo_bfXteg";
 
 function getVapidPublicKey(): string {
   return process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || DEFAULT_VAPID_PUBLIC_KEY;
@@ -53,19 +53,24 @@ async function waitForServiceWorkerReady(
 }
 
 export function usePushNotifications(userId: string | null) {
-  const [permission, setPermission] = useState<NotificationPermission>(() => {
-    if (typeof window !== "undefined" && "Notification" in window) {
-      return window.Notification.permission;
-    }
-    return "default";
-  });
+  const [permission, setPermission] = useState<NotificationPermission>("default");
+  const [hasChecked, setHasChecked] = useState(false);
   const [subscription, setSubscription] = useState<PushSubscription | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
 
   const registerAndSubscribe = useCallback(async (forceSync = false): Promise<boolean> => {
-    if (process.env.NODE_ENV === "development") return false;
+    if (process.env.NODE_ENV === "development") {
+      if (forceSync) {
+        setPushError("Push notifications are enabled automatically in production builds.");
+      }
+      return false;
+    }
     if (!userId || typeof window === "undefined") return false;
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      if (forceSync) setPushError("This browser does not support web push notifications.");
+      return false;
+    }
 
     const pushPref = localStorage.getItem("vision_pref_push_notif");
     if (pushPref === "false") return false;
@@ -76,6 +81,7 @@ export function usePushNotifications(userId: string | null) {
 
     const run = async (): Promise<boolean> => {
       setIsLoading(true);
+      setPushError(null);
       try {
         const reg = await navigator.serviceWorker.register("/sw.js", {
           updateViaCache: "none",
@@ -120,10 +126,23 @@ export function usePushNotifications(userId: string | null) {
         if (res.ok) {
           lastSyncedUserId = userId;
           lastSyncedEndpoint = sub.endpoint;
+          return true;
         }
 
-        return res.ok;
+        const errData = await res.json().catch(() => ({}));
+        const message =
+          typeof errData?.error === "string" && errData.error.trim()
+            ? errData.error
+            : "Could not save push subscription on server.";
+        setPushError(message);
+        console.warn("[Push] Server rejected subscription save:", message);
+        return false;
       } catch (error) {
+        const message =
+          error instanceof Error && error.message
+            ? error.message
+            : "Failed to enable push notifications.";
+        setPushError(message);
         console.error("Failed to subscribe to push notifications:", error);
         return false;
       } finally {
@@ -204,7 +223,17 @@ export function usePushNotifications(userId: string | null) {
     let cancelled = false;
     const syncPushState = async () => {
       const currentPermission = window.Notification.permission;
-      if (!cancelled) setPermission(currentPermission);
+      let existingSub: PushSubscription | null = null;
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration("/").catch(() => undefined);
+        existingSub = (await reg?.pushManager?.getSubscription().catch(() => null)) ?? null;
+      }
+
+      if (!cancelled) {
+        setPermission(currentPermission);
+        setSubscription(existingSub);
+        setHasChecked(true);
+      }
 
       if (
         userId &&
@@ -213,10 +242,6 @@ export function usePushNotifications(userId: string | null) {
       ) {
         if (process.env.NODE_ENV === "development") return;
         await registerAndSubscribe();
-      } else if ("serviceWorker" in navigator) {
-        const reg = await navigator.serviceWorker.getRegistration("/").catch(() => undefined);
-        const existingSub = await reg?.pushManager?.getSubscription().catch(() => null);
-        if (!cancelled) setSubscription(existingSub ?? null);
       }
     };
 
@@ -230,9 +255,11 @@ export function usePushNotifications(userId: string | null) {
 
   return {
     permission,
+    hasChecked,
     subscription,
     isSubscribed: Boolean(subscription),
     isLoading,
+    error: pushError,
     registerAndSubscribe,
     unsubscribePush,
     requestPermission,
