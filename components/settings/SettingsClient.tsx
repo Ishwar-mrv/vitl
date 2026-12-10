@@ -5,6 +5,11 @@ import Link from "next/link";
 import { saveOfflineData, getOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
 import { ScreenHeader, InlineFeedback } from "@/components/ui/MobilePrimitives";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import {
+  isNotificationSoundEnabled,
+  playNotificationSound,
+  setNotificationSoundEnabled,
+} from "@/lib/notification-sound";
 import { 
   Home, 
   ChevronRight, 
@@ -159,10 +164,16 @@ export default function SettingsClient({ student: initialStudent, enrollments: i
     error: pushError,
     requestPermission: enablePushNotifications,
     unsubscribePush: disablePushNotifications,
-    sendTestPush,
   } = usePushNotifications(student?.id ?? null);
   const isPushActive = pushPermission === "granted" && isPushSubscribed;
-  const [isTestingPush, setIsTestingPush] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => {
+      setSoundEnabled(isNotificationSoundEnabled());
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, []);
 
   const applyTheme = (t: string) => {
     if (typeof window === "undefined") return;
@@ -1176,31 +1187,6 @@ export default function SettingsClient({ student: initialStudent, enrollments: i
                           {pushError}
                         </p>
                       )}
-                      {isPushActive && (
-                        <button
-                          type="button"
-                          disabled={isTestingPush}
-                          onClick={async () => {
-                            setIsTestingPush(true);
-                            setSaveError("");
-                            try {
-                              const res = await sendTestPush();
-                              if (res.ok) {
-                                setToastMessage(res.message);
-                                setSaveSuccess(true);
-                                setTimeout(() => setSaveSuccess(false), 3500);
-                              } else {
-                                setSaveError(res.message);
-                              }
-                            } finally {
-                              setIsTestingPush(false);
-                            }
-                          }}
-                          className="mt-1.5 text-[11px] font-bold text-blue-600 hover:underline cursor-pointer disabled:opacity-50"
-                        >
-                          {isTestingPush ? "Sending Test OS Alert..." : "Send Test OS Push Notification"}
-                        </button>
-                      )}
                     </div>
                     <button
                       type="button"
@@ -1214,6 +1200,50 @@ export default function SettingsClient({ student: initialStudent, enrollments: i
                       <div 
                         className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform transform ${
                           isPushActive ? "translate-x-5" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Notification Sound Toggle */}
+                <div className="pt-3 border-t border-slate-100">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="text-xs font-bold text-slate-800">
+                          Notification Sound
+                        </p>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                            soundEnabled
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {soundEnabled ? "On" : "Muted"}
+                        </span>
+                      </div>
+                      <p className="hidden sm:block text-[10px] text-slate-400 leading-tight mt-0.5">
+                        Play a chime when floating alerts arrive inside the app
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !soundEnabled;
+                        setSoundEnabled(next);
+                        setNotificationSoundEnabled(next);
+                        if (next) playNotificationSound("success", true);
+                      }}
+                      className={`w-11 h-6 rounded-full relative p-0.5 transition-colors cursor-pointer shrink-0 min-h-[26px] touch-manipulation ${
+                        soundEnabled ? "bg-blue-600" : "bg-slate-300"
+                      }`}
+                      aria-label="Toggle notification sound"
+                    >
+                      <div
+                        className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform transform ${
+                          soundEnabled ? "translate-x-5" : "translate-x-0"
                         }`}
                       />
                     </button>

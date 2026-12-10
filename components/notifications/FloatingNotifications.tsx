@@ -18,7 +18,15 @@ import {
   Award,
   Clock,
   Loader2,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
+import {
+  isNotificationSoundEnabled,
+  playNotificationSound,
+  setNotificationSoundEnabled,
+  unlockNotificationSound,
+} from "@/lib/notification-sound";
 
 interface PushHookControls {
   permission: NotificationPermission;
@@ -55,21 +63,43 @@ interface ApiNotificationRow {
     | null;
 }
 
-const ROUTE_BY_TYPE: Record<string, { href: string; cta: string }> = {
-  test: { href: "/tests", cta: "Open Tests" },
-  assignment: { href: "/assignments", cta: "Open Assignments" },
-  assignment_graded: { href: "/assignments", cta: "View Grade" },
-  material: { href: "/materials", cta: "Open Materials" },
-  schedule: { href: "/calendar", cta: "Open Calendar" },
-  fee_payment: { href: "/fees", cta: "View Fees" },
-  fee_reminder: { href: "/fees", cta: "Pay Fees" },
-  attendance: { href: "/attendance", cta: "View Attendance" },
-  attendance_reminder: { href: "/attendance", cta: "Check Attendance" },
-  daily_absent_reminder: { href: "/attendance", cta: "Check Attendance" },
-  daily_class_reminder: { href: "/calendar", cta: "View Schedule" },
-  course_progress: { href: "/curriculum", cta: "Continue Class" },
-  pending_course_reminder: { href: "/curriculum", cta: "Resume Learning" },
+const ROUTE_BY_TYPE: Record<string, { href: string; cta: string; label: string }> = {
+  test: { href: "/tests", cta: "Open Tests", label: "Test" },
+  assignment: { href: "/assignments", cta: "Open Assignments", label: "Assignment" },
+  assignment_graded: { href: "/assignments", cta: "View Grade", label: "Graded" },
+  material: { href: "/materials", cta: "Open Materials", label: "Material" },
+  schedule: { href: "/calendar", cta: "Open Calendar", label: "Schedule" },
+  fee_payment: { href: "/fees", cta: "View Fees", label: "Payment" },
+  fee_reminder: { href: "/fees", cta: "Pay Fees", label: "Fee Alert" },
+  attendance: { href: "/attendance", cta: "View Attendance", label: "Attendance" },
+  attendance_reminder: { href: "/attendance", cta: "Check Attendance", label: "Reminder" },
+  daily_absent_reminder: { href: "/attendance", cta: "Check Attendance", label: "Absent Alert" },
+  daily_class_reminder: { href: "/calendar", cta: "View Schedule", label: "Class Today" },
+  course_progress: { href: "/curriculum", cta: "Continue Class", label: "Progress" },
+  pending_course_reminder: { href: "/curriculum", cta: "Resume Learning", label: "Resume" },
 };
+
+function ToastCountdownBar({ durationMs }: { durationMs: number }) {
+  const [shrunk, setShrunk] = useState(false);
+
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => setShrunk(true));
+    return () => window.cancelAnimationFrame(id);
+  }, []);
+
+  return (
+    <div className="h-[3px] w-full bg-black/5 dark:bg-white/10 overflow-hidden">
+      <div
+        className="h-full origin-left transition-all ease-linear"
+        style={{
+          backgroundColor: "var(--primary)",
+          width: shrunk ? "0%" : "100%",
+          transitionDuration: `${durationMs}ms`,
+        }}
+      />
+    </div>
+  );
+}
 
 const ICON_BY_TYPE: Record<
   string,
@@ -142,6 +172,7 @@ export function FloatingNotifications({
   const [toasts, setToasts] = useState<FloatingToastItem[]>([]);
   const [showPushPrompt, setShowPushPrompt] = useState(false);
   const [promptError, setPromptError] = useState<string | null>(null);
+  const [soundOn, setSoundOn] = useState(true);
   const recentFingerprintsRef = useRef<Map<string, number>>(new Map());
   const timersRef = useRef<Map<string, number>>(new Map());
 
@@ -201,6 +232,7 @@ export function FloatingNotifications({
       };
 
       setToasts((prev) => [item, ...prev].slice(0, 2));
+      playNotificationSound(incoming.type);
 
       const timer = window.setTimeout(() => {
         dismissToast(localId);
@@ -212,7 +244,13 @@ export function FloatingNotifications({
 
   // Sync unread badge + surface unseen unread DB notifications cleanly
   useEffect(() => {
-    if (!studentId || typeof window === "undefined") return;
+    unlockNotificationSound();
+    const syncSoundId = window.requestAnimationFrame(() => {
+      setSoundOn(isNotificationSoundEnabled());
+    });
+    if (!studentId || typeof window === "undefined") {
+      return () => window.cancelAnimationFrame(syncSoundId);
+    }
 
     let isCancelled = false;
     const storageKey = `vision_seen_toast_notifs_${studentId}`;
@@ -453,24 +491,26 @@ export function FloatingNotifications({
       {toasts.map((toast) => {
         const visual = ICON_BY_TYPE[toast.type] || ICON_BY_TYPE.info;
         const Icon = visual.icon;
-        const ctaLabel = ROUTE_BY_TYPE[toast.type]?.cta || "Open Notice";
+        const routeMeta = ROUTE_BY_TYPE[toast.type];
+        const ctaLabel = routeMeta?.cta || "Open Notice";
+        const typeLabel = routeMeta?.label || "Notice";
 
         return (
           <div
             key={toast.localId}
             role="status"
-            className="pointer-events-auto rounded-2xl border p-3.5 shadow-xl backdrop-blur-md animate-in slide-in-from-top-3 fade-in duration-200"
+            className="pointer-events-auto rounded-2xl border overflow-hidden shadow-[0_18px_42px_-12px_rgba(15,23,42,0.28)] backdrop-blur-xl animate-in slide-in-from-top-3 fade-in duration-200"
             style={{
-              backgroundColor: "color-mix(in srgb, var(--surface) 96%, transparent)",
-              borderColor: "var(--border)",
+              backgroundColor: "color-mix(in srgb, var(--surface) 97%, transparent)",
+              borderColor: "color-mix(in srgb, var(--primary) 22%, var(--border))",
               color: "var(--text)",
             }}
           >
-            <div className="flex items-start gap-3">
+            <div className="p-3.5 flex items-start gap-3">
               <div
-                className={`w-9 h-9 rounded-xl ${visual.accentBg} ${visual.accentText} flex items-center justify-center shrink-0 mt-0.5`}
+                className={`w-10 h-10 rounded-xl ${visual.accentBg} ${visual.accentText} flex items-center justify-center shrink-0 mt-0.5 ring-1 ring-inset ring-black/5 dark:ring-white/10`}
               >
-                <Icon size={17} />
+                <Icon size={18} />
               </div>
 
               <button
@@ -478,6 +518,15 @@ export function FloatingNotifications({
                 onClick={() => handleOpenToast(toast)}
                 className="flex-1 min-w-0 text-left cursor-pointer"
               >
+                <div className="flex items-center gap-1.5 mb-0.5">
+                  <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide ${visual.accentBg} ${visual.accentText}`}>
+                    <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
+                    {typeLabel}
+                  </span>
+                  <span className="text-[10px] font-medium" style={{ color: "var(--text-muted)" }}>
+                    Just now
+                  </span>
+                </div>
                 <p className="text-xs sm:text-sm font-bold leading-snug line-clamp-1" style={{ color: "var(--text)" }}>
                   {toast.title}
                 </p>
@@ -495,16 +544,34 @@ export function FloatingNotifications({
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => dismissToast(toast.localId)}
-                aria-label="Dismiss floating notification"
-                className="min-w-[36px] min-h-[36px] -mt-1 -mr-1 rounded-xl flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
-                style={{ color: "var(--text-muted)" }}
-              >
-                <X size={15} />
-              </button>
+              <div className="flex items-center gap-0.5 -mt-1 -mr-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !soundOn;
+                    setSoundOn(next);
+                    setNotificationSoundEnabled(next);
+                    if (next) playNotificationSound("info", true);
+                  }}
+                  aria-label={soundOn ? "Mute notification sound" : "Unmute notification sound"}
+                  title={soundOn ? "Mute sound" : "Enable sound"}
+                  className="min-w-[32px] min-h-[32px] rounded-xl flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => dismissToast(toast.localId)}
+                  aria-label="Dismiss floating notification"
+                  className="min-w-[32px] min-h-[32px] rounded-xl flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  <X size={15} />
+                </button>
+              </div>
             </div>
+            <ToastCountdownBar durationMs={TOAST_AUTO_DISMISS_MS} />
           </div>
         );
       })}

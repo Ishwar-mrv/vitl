@@ -26,10 +26,29 @@ self.addEventListener('push', function (event) {
     }
   }
 
+  const ACTION_LABEL_BY_TYPE = {
+    test: 'Open Tests',
+    assignment: 'Open Assignments',
+    assignment_graded: 'View Grade',
+    material: 'Open Materials',
+    schedule: 'Open Calendar',
+    fee_payment: 'View Fees',
+    fee_reminder: 'Pay Fees',
+    attendance: 'View Attendance',
+    attendance_reminder: 'Check Attendance',
+    daily_absent_reminder: 'Check Attendance',
+    daily_class_reminder: 'View Schedule',
+    course_progress: 'Continue Class',
+    pending_course_reminder: 'Resume Learning',
+  };
+
+  const primaryActionTitle = ACTION_LABEL_BY_TYPE[payload.type] || 'View Details';
+
   const options = {
     body: payload.body,
     icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
+    badge: '/icons/badge-72.png',
+    silent: false,
     vibrate: [100, 50, 100],
     ...(payload.tag ? { tag: payload.tag, renotify: true } : {}),
     data: {
@@ -41,13 +60,12 @@ self.addEventListener('push', function (event) {
     actions: [
       {
         action: 'explore',
-        title: 'View Details',
-        icon: '/icons/icon-192.png',
+        title: primaryActionTitle,
+        icon: '/icons/badge-72.png',
       },
       {
         action: 'close',
-        title: 'Close',
-        icon: '/icons/icon-192.png',
+        title: 'Dismiss',
       },
     ],
   };
