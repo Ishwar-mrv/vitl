@@ -70,7 +70,14 @@ const NavLink = memo(({
   hasSubmenu,
   isSubmenuOpen,
   onToggleSubmenu
-}: any) => (
+}: any) => {
+  const router = useRouter();
+  const handlePrefetch = () => {
+    try {
+      router.prefetch(href);
+    } catch {}
+  };
+  return (
   <div
     className={`relative flex items-center justify-between px-3.5 min-h-[44px] py-1.5 rounded-xl transition-all duration-150 group ${
       isActive
@@ -98,6 +105,9 @@ const NavLink = memo(({
     <Link
       href={href}
       prefetch={false}
+      onPointerEnter={handlePrefetch}
+      onTouchStart={handlePrefetch}
+      onFocus={handlePrefetch}
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
       className="flex items-center gap-3 flex-1 min-w-0 min-h-[40px]"
@@ -137,11 +147,13 @@ const NavLink = memo(({
       </button>
     )}
   </div>
-));
+  );
+});
 
 function ClassesSubmenuContent({ onSubLinkClick }: { onSubLinkClick?: () => void }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const isOnCurriculum = pathname === "/curriculum";
   const currentTab = searchParams.get("tab") || "series";
 
@@ -153,6 +165,8 @@ function ClassesSubmenuContent({ onSubLinkClick }: { onSubLinkClick?: () => void
       <Link
         href="/curriculum?tab=series"
         prefetch={false}
+        onPointerEnter={() => router.prefetch("/curriculum?tab=series")}
+        onTouchStart={() => router.prefetch("/curriculum?tab=series")}
         onClick={onSubLinkClick}
         className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors group ${isSeriesActive
             ? "bg-blue-500/15 text-blue-600 dark:text-[#60A5FA] font-bold"
@@ -165,6 +179,8 @@ function ClassesSubmenuContent({ onSubLinkClick }: { onSubLinkClick?: () => void
       <Link
         href="/curriculum?tab=syllabus"
         prefetch={false}
+        onPointerEnter={() => router.prefetch("/curriculum?tab=syllabus")}
+        onTouchStart={() => router.prefetch("/curriculum?tab=syllabus")}
         onClick={onSubLinkClick}
         className={`flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors group ${isSyllabusActive
             ? "bg-blue-500/15 text-blue-600 dark:text-[#60A5FA] font-bold"
@@ -187,7 +203,6 @@ const ClassesSubmenu = memo(({ onSubLinkClick }: { onSubLinkClick?: () => void }
 const MobileBottomLink = memo(({ href, icon: Icon, name, isActive, onNavigate }: any) => (
   <Link
     href={href}
-    prefetch={false}
     onClick={() => onNavigate?.(href)}
     aria-current={isActive ? "page" : undefined}
     className={`relative flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-1.5 px-1 min-h-[48px] rounded-xl transition-colors duration-100 touch-manipulation active:scale-95 ${
@@ -869,7 +884,6 @@ export default function DashboardLayoutClient({
 
             <Link
               href="/notifications"
-              prefetch={false}
               aria-label={`View notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
               className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl relative touch-manipulation hover:bg-[var(--surface-2)] transition-colors"
               style={{ color: "var(--text-muted)" }}
@@ -887,7 +901,6 @@ export default function DashboardLayoutClient({
 
             <Link
               href="/settings"
-              prefetch={false}
               aria-label="Open student profile and settings"
               className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-2 rounded-xl hover:opacity-90 transition-opacity touch-manipulation"
             >
