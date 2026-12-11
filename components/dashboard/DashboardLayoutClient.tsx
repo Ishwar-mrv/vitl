@@ -28,6 +28,7 @@ import {
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { FloatingNotifications } from "@/components/notifications/FloatingNotifications";
 import { SyncStatus } from "@/components/SyncStatus";
+import { PullToRefresh } from "@/components/ui/PullToRefresh";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { ThemeToggle, applyThemePreference, ThemePreference } from "@/components/ui/ThemeToggle";
 import { getOfflineData, saveOfflineData, OFFLINE_KEYS, handleStudentLogout, clearAllOfflineData } from "@/lib/offline-store";
@@ -434,6 +435,21 @@ export default function DashboardLayoutClient({
     const timeout = setTimeout(cacheCorePages, 500);
     return () => clearTimeout(timeout);
   }, [pathname, router]);
+
+  // Listen for Service Worker deep-link navigation messages
+  useEffect(() => {
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === "VISION_DEEP_LINK" && typeof event.data.url === "string") {
+        const target = event.data.url;
+        if (target.startsWith("/") && !target.startsWith("//")) {
+          router.push(target);
+        }
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", handleSwMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", handleSwMessage);
+  }, [router]);
 
   // Safe client-side offline hydration fallback (preserve previously saved enrollments/course fields)
   useEffect(() => {
@@ -944,7 +960,7 @@ export default function DashboardLayoutClient({
         />
 
         <main className="mobile-main-scroll w-full max-w-7xl mx-auto overflow-x-hidden min-w-0 flex-1">
-          {children}
+          <PullToRefresh>{children}</PullToRefresh>
         </main>
 
         {/* Mobile Bottom Navigation */}

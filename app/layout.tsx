@@ -25,6 +25,30 @@ export const metadata: Metadata = {
     template: "%s | Vision Learn"
   },
   description: "Official Learning Management System for Vision IT Computer Institute students. Access courses, track attendance, and stay connected.",
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: "https://learn.visionitinstitute.com",
+    siteName: "Vision Learn",
+    title: "Vision Learn | Student Learning Portal",
+    description:
+      "Access your Vision IT Computer Institute courses, notes, attendance, tests, and certificates — online or offline.",
+    images: [
+      {
+        url: "/screenshots/desktop.png",
+        width: 1280,
+        height: 720,
+        alt: "Vision Learn Student Dashboard",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Vision Learn | Student Learning Portal",
+    description:
+      "Access your Vision IT Computer Institute courses, notes, attendance, tests, and certificates — online or offline.",
+    images: ["/screenshots/desktop.png"],
+  },
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

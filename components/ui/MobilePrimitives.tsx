@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, AlertCircle, X } from "lucide-react";
 
@@ -261,6 +261,131 @@ export function PageLoadingSkeleton() {
             </div>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+interface BottomSheetProps {
+  open: boolean;
+  onClose: () => void;
+  title?: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}
+
+/**
+ * Accessible mobile-first Bottom Sheet with swipe-down-to-dismiss, Escape key,
+ * backdrop click, body scroll lock, and safe-area bottom padding.
+ */
+export function BottomSheet({
+  open,
+  onClose,
+  title,
+  subtitle,
+  children,
+}: BottomSheetProps) {
+  const [dragOffset, setDragOffset] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const startYRef = useRef(0);
+  const draggingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseRef.current();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+      setDragOffset(0);
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-slate-950/55 backdrop-blur-xs animate-in fade-in duration-150"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title || "Bottom sheet"}
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border shadow-2xl overflow-hidden animate-in slide-in-from-bottom-6 duration-200 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        style={{
+          backgroundColor: "var(--surface)",
+          borderColor: "var(--border)",
+          color: "var(--text)",
+          transform: dragOffset > 0 ? `translateY(${dragOffset}px)` : undefined,
+          transition: isDragging ? "none" : "transform 180ms ease-out",
+        }}
+        onClick={(e) => e.stopPropagation()}
+        onTouchStart={(e) => {
+          if (e.touches.length !== 1) return;
+          startYRef.current = e.touches[0].clientY;
+          draggingRef.current = true;
+          setIsDragging(true);
+        }}
+        onTouchMove={(e) => {
+          if (!draggingRef.current || e.touches.length !== 1) return;
+          const dy = e.touches[0].clientY - startYRef.current;
+          if (dy > 0) setDragOffset(dy);
+        }}
+        onTouchEnd={() => {
+          draggingRef.current = false;
+          setIsDragging(false);
+          if (dragOffset > 90) {
+            setDragOffset(0);
+            onClose();
+          } else {
+            setDragOffset(0);
+          }
+        }}
+      >
+        <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+          <div className="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600" />
+        </div>
+
+        {(title || subtitle) && (
+          <div
+            className="px-5 py-3 border-b flex items-center justify-between gap-3"
+            style={{ borderColor: "var(--border)" }}
+          >
+            <div className="min-w-0">
+              {title && (
+                <h3 className="text-sm sm:text-base font-bold truncate" style={{ color: "var(--text)" }}>
+                  {title}
+                </h3>
+              )}
+              {subtitle && (
+                <p className="text-xs truncate mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  {subtitle}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              style={{ color: "var(--text-muted)" }}
+            >
+              <X size={18} />
+            </button>
+          </div>
+        )}
+
+        <div className="max-h-[75vh] overflow-y-auto px-5 py-4">{children}</div>
       </div>
     </div>
   );

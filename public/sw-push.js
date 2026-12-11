@@ -103,8 +103,19 @@ self.addEventListener('notificationclick', function (event) {
     return;
   }
 
-  const targetPath = event.notification.data?.url || '/notifications';
-  const targetUrl = new URL(targetPath, self.location.origin).href;
+  const rawPath = event.notification.data?.url || '/notifications';
+  let resolvedUrl;
+  try {
+    resolvedUrl = new URL(rawPath, self.location.origin);
+  } catch {
+    resolvedUrl = new URL('/notifications', self.location.origin);
+  }
+  // Prevent external open-redirect: force same-origin deep link
+  if (resolvedUrl.origin !== self.location.origin) {
+    resolvedUrl = new URL('/notifications', self.location.origin);
+  }
+  const targetUrl = resolvedUrl.href;
+  const relativePath = resolvedUrl.pathname + resolvedUrl.search + resolvedUrl.hash;
 
   event.waitUntil(
     self.clients
@@ -118,7 +129,17 @@ self.addEventListener('notificationclick', function (event) {
 
         if (clientList.length > 0) {
           const client = clientList[0];
-          if ('navigate' in client) {
+          let clientPath = '/';
+          try {
+            clientPath = new URL(client.url).pathname;
+          } catch {}
+
+          // If the app shell is already mounted, use instant SPA deep-link routing instead of full reload
+          if (clientPath !== '/login' && clientPath !== '/offline') {
+            try {
+              client.postMessage({ type: 'VISION_DEEP_LINK', url: relativePath });
+            } catch {}
+          } else if ('navigate' in client) {
             try {
               await client.navigate(targetUrl);
             } catch {}
