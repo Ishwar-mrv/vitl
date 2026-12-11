@@ -1131,10 +1131,18 @@ article .table-responsive-wrapper table,
 
 .table-responsive-wrapper th,
 .table-responsive-wrapper td {
-  min-width: 120px;
-  max-width: 260px;
+  min-width: 135px;
+  max-width: 280px;
   white-space: normal !important;
   overflow-wrap: break-word;
+}
+
+@media (max-width: 640px) {
+  .table-responsive-wrapper th,
+  .table-responsive-wrapper td {
+    min-width: 148px;
+    max-width: 300px;
+  }
 }
 
 .rich-content thead,

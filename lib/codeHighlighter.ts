@@ -452,6 +452,7 @@ export function bindTouchScroll(el: HTMLElement) {
     'touchmove',
     (e: TouchEvent) => {
       if (e.touches.length !== 1) return;
+      if (el.scrollWidth <= el.clientWidth + 1) return;
       const touch = e.touches[0];
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
@@ -644,7 +645,7 @@ export function enhanceCodeBlocks(container?: HTMLElement | Document | null) {
   const root = container || document;
 
   // Bind touch scroll to all code containers (including SSR / pre-rendered ones)
-  const containers = root.querySelectorAll<HTMLElement>('.code-body-container');
+  const containers = root.querySelectorAll<HTMLElement>('.code-body-container, .table-responsive-wrapper');
   containers.forEach(bindTouchScroll);
 
   const preBlocks = root.querySelectorAll<HTMLElement>('.rich-content pre, article pre, .prose pre, .notes-content pre');
