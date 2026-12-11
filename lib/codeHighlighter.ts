@@ -589,7 +589,7 @@ export function renderHighlightedHtml(html: string): string {
       );
 
       return (
-        `<div class="table-responsive-wrapper" style="display:block !important;width:100% !important;max-width:100% !important;min-width:0 !important;box-sizing:border-box !important;overflow-x:auto !important;overflow-y:hidden !important;-webkit-overflow-scrolling:touch !important;overscroll-behavior-x:contain !important;touch-action:pan-x pan-y !important;">` +
+        `<div class="table-responsive-wrapper" style="display:block !important;width:100% !important;max-width:100% !important;min-width:0 !important;box-sizing:border-box !important;overflow-x:auto !important;overflow-y:hidden !important;-webkit-overflow-scrolling:touch !important;overscroll-behavior-x:contain !important;touch-action:pan-x pan-y !important;scroll-behavior:auto !important;">` +
         `<table${cleanedAttrs} style="width:max-content !important;min-width:100% !important;table-layout:auto !important;">${tableInner}</table>` +
         `</div>`
       );
@@ -644,8 +644,8 @@ export function enhanceCodeBlocks(container?: HTMLElement | Document | null) {
   if (typeof window === 'undefined') return;
   const root = container || document;
 
-  // Bind touch scroll to all code containers (including SSR / pre-rendered ones)
-  const containers = root.querySelectorAll<HTMLElement>('.code-body-container, .table-responsive-wrapper');
+  // Bind touch scroll only to code containers; tables use native compositor horizontal scroll
+  const containers = root.querySelectorAll<HTMLElement>('.code-body-container');
   containers.forEach(bindTouchScroll);
 
   const preBlocks = root.querySelectorAll<HTMLElement>('.rich-content pre, article pre, .prose pre, .notes-content pre');

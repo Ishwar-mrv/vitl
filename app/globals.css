@@ -983,6 +983,7 @@ pre[data-code-enhanced="true"] {
   -webkit-overflow-scrolling: touch !important;
   overscroll-behavior-x: contain !important;
   touch-action: pan-x pan-y !important;
+  scroll-behavior: auto !important;
 }
 
 .code-body-container code {
@@ -1087,6 +1088,7 @@ article table {
   -webkit-overflow-scrolling: touch !important;
   overscroll-behavior-x: contain !important;
   touch-action: pan-x pan-y !important;
+  scroll-behavior: auto !important;
   scrollbar-width: thin;
   scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
   margin: 1.5rem 0 !important;
