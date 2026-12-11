@@ -90,6 +90,67 @@ const MemoizedRichContent = memo(function MemoizedRichContent({ html }: { html: 
   );
 });
 
+function LessonDataLoadingCard() {
+  const [percent, setPercent] = useState(12);
+  const [elapsedSec, setElapsedSec] = useState(0);
+
+  useEffect(() => {
+    const start = Date.now();
+    const timer = window.setInterval(() => {
+      const sec = Math.floor((Date.now() - start) / 1000);
+      setElapsedSec(sec);
+      setPercent((prev) => {
+        if (prev >= 94) return 94;
+        const step = prev < 45 ? 11 : prev < 75 ? 6 : 2;
+        return Math.min(94, prev + step);
+      });
+    }, 220);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const etaLabel =
+    elapsedSec < 2
+      ? "Usually takes 1–2 sec"
+      : elapsedSec < 5
+        ? `Fetching notes... (${elapsedSec}s)`
+        : `Slow network — still loading (${elapsedSec}s)`;
+
+  return (
+    <div className="space-y-4 py-4" aria-label="Loading topic content">
+      <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 p-4 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Loader2 size={15} className="animate-spin text-blue-600 shrink-0" />
+            <span className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+              Loading topic data...
+            </span>
+          </div>
+          <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-xs font-extrabold tabular-nums shrink-0">
+            {percent}%
+          </span>
+        </div>
+        <div className="h-2 w-full rounded-full bg-blue-100 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-blue-600 transition-all duration-200 ease-out"
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+        <p className="text-[11px] font-medium text-slate-600">{etaLabel}</p>
+      </div>
+
+      <div className="space-y-4 skeleton-wave">
+        <div className="h-5 w-40 bg-slate-200 rounded-lg" />
+        <div className="h-4 w-3/4 bg-slate-100 rounded-md" />
+        <div className="h-44 sm:h-60 w-full bg-slate-100 rounded-2xl border border-slate-200/70" />
+        <div className="space-y-2.5 pt-2">
+          <div className="h-4 w-full bg-slate-100 rounded" />
+          <div className="h-4 w-11/12 bg-slate-100 rounded" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function LessonViewer({ 
   lesson, 
   isFullScreen, 
@@ -804,16 +865,7 @@ export default function LessonViewer({
         >
           <div className={`${headings.length > 0 && lessonType !== 'video' && lessonType !== 'mcq' && lessonType !== 'quiz' ? 'max-w-6xl' : 'max-w-4xl'} mx-auto w-full min-w-0`}>
              {isLoadingContent && !lesson?.notes_content && !lesson?.content_url ? (
-               <div className="space-y-4 py-4 skeleton-wave" aria-label="Loading topic content">
-                 <div className="h-5 w-40 bg-slate-200 rounded-lg" />
-                 <div className="h-4 w-3/4 bg-slate-100 rounded-md" />
-                 <div className="h-44 sm:h-60 w-full bg-slate-100 rounded-2xl border border-slate-200/70" />
-                 <div className="space-y-2.5 pt-2">
-                   <div className="h-4 w-full bg-slate-100 rounded" />
-                   <div className="h-4 w-11/12 bg-slate-100 rounded" />
-                   <div className="h-4 w-4/5 bg-slate-100 rounded" />
-                 </div>
-               </div>
+               <LessonDataLoadingCard />
              ) : contentError && !lesson?.notes_content && !lesson?.content_url ? (
                <div className="my-8 p-6 sm:p-8 rounded-2xl border border-amber-200/80 bg-amber-50/70 text-center space-y-3 max-w-md mx-auto">
                  <div className="w-11 h-11 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">

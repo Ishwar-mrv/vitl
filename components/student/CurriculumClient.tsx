@@ -76,13 +76,39 @@ import {
 import { pluralize, formatTitleCase } from "@/lib/ui-helpers";
 import { ProgressBar } from "@/components/ui/MobilePrimitives";
 
-const LessonViewer = dynamic(() => import("./LessonViewer"), {
-  loading: () => <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center">
-    <div className="bg-white p-8 rounded-3xl shadow-xl flex flex-col items-center gap-4">
-      <Loader2 className="animate-spin text-indigo-600" size={32} />
-      <p className="text-xs font-black text-slate-900 uppercase tracking-widest">Opening Lesson...</p>
+function OpeningLessonFallback() {
+  const [pct, setPct] = useState(18);
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      setPct((p) => (p >= 92 ? 92 : p + (p < 55 ? 14 : 5)));
+    }, 180);
+    return () => window.clearInterval(t);
+  }, []);
+
+  return (
+    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+      <div className="bg-white p-7 rounded-3xl shadow-xl flex flex-col items-center gap-3.5 w-64">
+        <Loader2 className="animate-spin text-indigo-600" size={30} />
+        <div className="w-full space-y-1.5 text-center">
+          <div className="flex items-center justify-between text-xs font-black text-slate-900 uppercase tracking-wider">
+            <span>Opening Lesson</span>
+            <span className="text-indigo-600 tabular-nums">{pct}%</span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div
+              className="h-full bg-indigo-600 rounded-full transition-all duration-200"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <p className="text-[11px] font-medium text-slate-500">Usually takes 1–2 sec</p>
+        </div>
+      </div>
     </div>
-  </div>
+  );
+}
+
+const LessonViewer = dynamic(() => import("./LessonViewer"), {
+  loading: () => <OpeningLessonFallback />,
 });
 
 const NoteViewer = dynamic(() => import("@/app/(dashboard)/materials/NoteViewer"), {
