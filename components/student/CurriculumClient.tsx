@@ -1273,10 +1273,11 @@ export function CurriculumClient({
       return;
     }
 
-    // 3. Fetch only this single topic's full content
+    // 3. Fetch only this single topic's full content (with courseId hint for single-batch DB query)
     setLoadingActiveLesson(true);
     try {
-      const res = await fetch(`/api/curriculum/lessons/${lesson.id}`);
+      const courseQuery = courseId && courseId !== "default" ? `?courseId=${encodeURIComponent(courseId)}` : "";
+      const res = await fetch(`/api/curriculum/lessons/${lesson.id}${courseQuery}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (data?.lesson) {
@@ -1287,7 +1288,8 @@ export function CurriculumClient({
           relatedMaterials: data.relatedMaterials || [],
         };
         setActiveLesson((prev: any) => (prev?.id === lesson.id || !prev ? mergedLesson : prev));
-        await saveCachedLesson(mergedLesson);
+        // Non-blocking background save to Dexie
+        saveCachedLesson(mergedLesson).catch(() => {});
 
         if (Array.isArray(data.relatedTests) && data.relatedTests.length > 0) {
           setLazyTests((prev) => {
@@ -1302,6 +1304,41 @@ export function CurriculumClient({
             data.relatedMaterials.forEach((m: any) => byId.set(m.id, m));
             return Array.from(byId.values());
           });
+        }
+
+        // Background-prefetch the next 2 sibling lessons in the same chapter/module so Next Lesson is 0ms
+        const siblings = lesson.chapter_id
+          ? (lessonsByChapter[lesson.chapter_id] || [])
+          : (lesson.module_id ? (uncategorizedByModule[lesson.module_id] || []) : []);
+        const idx = siblings.findIndex((l: any) => l?.id === lesson.id);
+        if (idx >= 0 && navigator.onLine) {
+          const upcoming = siblings.slice(idx + 1, idx + 3).filter((l: any) => l?.id && !l.notes_content);
+          if (upcoming.length > 0) {
+            const runPrefetch = () => {
+              upcoming.forEach(async (nextL: any) => {
+                try {
+                  const already = await getCachedLesson(nextL.id);
+                  if (already?.notes_content || already?.content_url) return;
+                  const pRes = await fetch(`/api/curriculum/lessons/${nextL.id}${courseQuery}`);
+                  if (!pRes.ok) return;
+                  const pData = await pRes.json();
+                  if (pData?.lesson) {
+                    await saveCachedLesson({
+                      ...nextL,
+                      ...pData.lesson,
+                      relatedTests: pData.relatedTests || [],
+                      relatedMaterials: pData.relatedMaterials || [],
+                    });
+                  }
+                } catch {}
+              });
+            };
+            if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+              (window as any).requestIdleCallback(runPrefetch, { timeout: 2000 });
+            } else {
+              setTimeout(runPrefetch, 400);
+            }
+          }
         }
       }
     } catch {
