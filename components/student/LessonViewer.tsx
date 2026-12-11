@@ -131,16 +131,7 @@ export default function LessonViewer({
 
     let startDist = 0;
     let baseZoom = zoomLevelRef.current;
-
-    const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length === 2) {
-        startDist = Math.hypot(
-          e.touches[0].clientX - e.touches[1].clientX,
-          e.touches[0].clientY - e.touches[1].clientY
-        );
-        baseZoom = zoomLevelRef.current;
-      }
-    };
+    let isPinching = false;
 
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length === 2 && startDist > 0) {
@@ -155,20 +146,39 @@ export default function LessonViewer({
       }
     };
 
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        startDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        baseZoom = zoomLevelRef.current;
+        if (!isPinching) {
+          isPinching = true;
+          article.addEventListener('touchmove', onTouchMove, { passive: false });
+        }
+      }
+    };
+
     const onTouchEnd = (e: TouchEvent) => {
       if (e.touches.length < 2) {
         startDist = 0;
+        if (isPinching) {
+          isPinching = false;
+          article.removeEventListener('touchmove', onTouchMove);
+        }
       }
     };
 
     article.addEventListener('touchstart', onTouchStart, { passive: true });
-    article.addEventListener('touchmove', onTouchMove, { passive: false });
     article.addEventListener('touchend', onTouchEnd, { passive: true });
+    article.addEventListener('touchcancel', onTouchEnd, { passive: true });
 
     return () => {
       article.removeEventListener('touchstart', onTouchStart);
       article.removeEventListener('touchmove', onTouchMove);
       article.removeEventListener('touchend', onTouchEnd);
+      article.removeEventListener('touchcancel', onTouchEnd);
     };
   }, [lesson?.id, lesson?.notes_content]);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
