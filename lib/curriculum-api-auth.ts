@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
 import { getActiveStudentSession } from "@/lib/auth-session";
 
 export const LIGHT_LESSON_COLUMNS =
@@ -19,7 +19,9 @@ export async function requireAuthenticatedStudent() {
 
   return {
     userId: session.id,
-    supabase: createPublicSupabaseClient(),
+    supabase: process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createAdminSupabaseClient()
+      : createPublicSupabaseClient(),
   } as const;
 }
 

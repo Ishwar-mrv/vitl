@@ -840,26 +840,33 @@ export function CurriculumClient({
     return () => clearInterval(timer);
   }, []);
 
-  // Sync with real-time schedules
+  // Sync with real-time schedules via authenticated API route
   useEffect(() => {
     const fetchSchedules = async () => {
-      const { data: rawSchedules } = await supabase
-        .from("schedules")
-        .select("title, batch, type, date, start_time")
-        .eq("course_id", courseId);
-
-      if (rawSchedules) {
-        setAllSchedules(rawSchedules);
-        const normalizedActiveBatch = activeBatch?.trim().toLowerCase();
-        const filtered = rawSchedules
-          .filter(s => {
+      if (!courseId || courseId === "default") return;
+      try {
+        const res = await fetch(`/api/curriculum/${encodeURIComponent(courseId)}/tab?name=schedules`, {
+          credentials: "same-origin",
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const rawSchedules = json?.schedules;
+        if (Array.isArray(rawSchedules)) {
+          setAllSchedules(rawSchedules);
+          const normalizedActiveBatch = activeBatch?.trim().toLowerCase();
+          const filtered = rawSchedules.filter((s: any) => {
             const sBatch = s.batch?.trim().toLowerCase();
-            const batchMatch = !sBatch || sBatch === "all batches" || sBatch === "all" || !normalizedActiveBatch ||
+            const batchMatch =
+              !sBatch ||
+              sBatch === "all batches" ||
+              sBatch === "all" ||
+              !normalizedActiveBatch ||
               sBatch === normalizedActiveBatch;
             return batchMatch;
           });
-        setCurrentSchedules(filtered);
-      }
+          setCurrentSchedules(filtered);
+        }
+      } catch {}
     };
 
     const channel = supabase

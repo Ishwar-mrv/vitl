@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getActiveStudentSession } from "@/lib/auth-session";
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
 import { parseMcqQuestionsFromNotes } from "@/lib/mcq-parser";
 import TestsClient from "@/app/(dashboard)/tests/TestsClient";
 
@@ -9,7 +9,9 @@ export default async function TestsPage() {
   if (!session) redirect("/login");
 
   const studentId = session.id;
-  const supabase = createPublicSupabaseClient();
+  const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createAdminSupabaseClient()
+    : createPublicSupabaseClient();
 
   // 1. Fetch Student Batch, Enrollments, Results, Submissions & Progress in parallel
   const [studentRes, enrollmentRes, resultsRes, submissionsRes, progressRes] = await Promise.all([

@@ -301,7 +301,9 @@ export async function registerStudent(params: {
 
 export async function getStudentForAuth(studentId: string): Promise<StudentRecord | null> {
   const cleanId = studentId.trim();
-  const supabase = createPublicSupabaseClient();
+  const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createAdminSupabaseClient()
+    : createPublicSupabaseClient();
 
   // 1. Try Supabase get_student_for_auth RPC
   try {

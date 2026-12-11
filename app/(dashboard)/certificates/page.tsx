@@ -1,13 +1,15 @@
 import { redirect } from "next/navigation";
 import { getActiveStudentSession } from "@/lib/auth-session";
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
 import CertificatesClient from "./CertificatesClient";
 
 export default async function CertificatesPage() {
   const session = await getActiveStudentSession();
   if (!session) redirect("/login");
 
-  const supabase = createPublicSupabaseClient();
+  const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createAdminSupabaseClient()
+    : createPublicSupabaseClient();
 
   // Fetch student, enrollments, user progress, modules, and test results in parallel
   const [studentRes, enrollmentsRes, progressRes, modulesRes, testResultsRes] = await Promise.all([

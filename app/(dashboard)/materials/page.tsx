@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getActiveStudentSession } from "@/lib/auth-session";
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
 import MaterialsClient from "./MaterialsClient";
 import { ScreenHeader } from "@/components/ui/MobilePrimitives";
 import { pluralize } from "@/lib/ui-helpers";
@@ -10,7 +10,9 @@ export default async function MaterialsPage() {
   if (!session) redirect("/login");
 
   const studentId = session.id;
-  const supabase = createPublicSupabaseClient();
+  const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createAdminSupabaseClient()
+    : createPublicSupabaseClient();
 
   // 1. Get Student Batch & Enrollments in parallel
   const [studentRes, enrollmentsRes] = await Promise.all([

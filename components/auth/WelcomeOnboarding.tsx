@@ -32,7 +32,6 @@ import {
   Check,
   Copy
 } from "lucide-react";
-import { createClient } from "@/lib/supabase-browser";
 import { getOfflineData, OFFLINE_KEYS } from "@/lib/offline-store";
 
 function TypewriterText({

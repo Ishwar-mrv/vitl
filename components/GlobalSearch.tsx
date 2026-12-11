@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Search, X, BookOpen, PlayCircle, FileText, PenTool, Bell, Command, Loader2, ArrowRight, Lock } from "lucide-react";
-import { createClient } from "@/lib/supabase-browser";
 import { useRouter } from "next/navigation";
 
 export function GlobalSearch() {
@@ -21,7 +20,6 @@ export function GlobalSearch() {
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
-  const supabase = createClient();
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -60,7 +58,7 @@ export function GlobalSearch() {
     }
   }, [isOpen]);
 
-  // Perform search
+  // Perform search via authenticated server API (never direct browser anon table queries)
   const performSearch = useCallback(async (searchQuery: string) => {
     if (searchQuery.length < 2) {
       setResults({ courses: [], lessons: [], materials: [], tests: [], notifications: [] });
@@ -68,87 +66,28 @@ export function GlobalSearch() {
     }
 
     setIsLoading(true);
-    const q = `%${searchQuery}%`;
-
     try {
-      // 1. Get current student profile to get their ID and enrollments
-      const profileRes = await fetch("/api/auth/profile");
-      if (!profileRes.ok) throw new Error("Not authenticated");
-      const student = await profileRes.json();
-
-      // 2. Get enrolled course IDs
-      const { data: enrollments } = await supabase
-        .from("enrollments")
-        .select("course_id")
-        .eq("student_id", student.id);
-      
-      const enrolledCourseIds = enrollments?.map((e: any) => e.course_id) || [];
-
-      if (enrolledCourseIds.length === 0) {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}`, {
+        credentials: "same-origin",
+      });
+      if (!res.ok) {
         setResults({ courses: [], lessons: [], materials: [], tests: [], notifications: [] });
         return;
       }
-
-      // 3. Perform filtered search
-      const [courses, lessons, materials, tests, notifRes, schedulesRes] = await Promise.all([
-        supabase.from("courses").select("id, title, course_code").in("id", enrolledCourseIds).ilike("title", q).limit(3),
-        supabase.from("lessons").select("id, title, type, lesson_type").in("course_id", enrolledCourseIds).ilike("title", q).limit(5),
-        supabase.from("materials").select("id, title").in("course_id", enrolledCourseIds).eq("is_published", true).ilike("title", q).limit(5),
-        supabase.from("tests").select("id, title").in("course_id", enrolledCourseIds).eq("is_published", true).ilike("title", q).limit(5),
-        fetch(`/api/notifications?q=${encodeURIComponent(searchQuery)}&limit=3`, { credentials: "same-origin" })
-          .then((r) => (r.ok ? r.json() : { notifications: [] }))
-          .catch(() => ({ notifications: [] })),
-        supabase.from("schedules").select("title, date, start_time").in("course_id", enrolledCourseIds)
-      ]);
-
-      const filteredNotifications = Array.isArray(notifRes?.notifications)
-        ? notifRes.notifications.slice(0, 3)
-        : [];
-
-      const schedulesList = schedulesRes.data || [];
-      const checkIsLessonLocked = (lessonTitle: string) => {
-        const normalize = (str: string) => str.toLowerCase().replace(/[^a-z0-9]/g, '').trim();
-        const lTitle = normalize(lessonTitle);
-        
-        const schedule = schedulesList.find((st: any) => {
-          const sTitle = normalize(st.title);
-          return sTitle.includes(lTitle);
-        });
-        
-        if (!schedule) return true; // No schedule = locked
-        
-        try {
-          const now = new Date();
-          const schedDate = new Date(schedule.date);
-          const schedTime = schedule.start_time || "00:00";
-          const [sh, sm] = schedTime.split(':');
-          schedDate.setHours(parseInt(sh), parseInt(sm), 0);
-          return now < schedDate;
-        } catch (e) {
-          return true;
-        }
-      };
-
+      const data = await res.json();
       setResults({
-        courses: courses.data || [],
-        lessons: (lessons.data || []).map((l: any) => ({
-          ...l,
-          isLocked: checkIsLessonLocked(l.title)
-        })),
-        materials: materials.data || [],
-        tests: tests.data || [],
-        notifications: filteredNotifications.map((un: any) => ({
-          id: un.id,
-          title: un.notifications?.title,
-          message: un.notifications?.message
-        }))
+        courses: Array.isArray(data.courses) ? data.courses : [],
+        lessons: Array.isArray(data.lessons) ? data.lessons : [],
+        materials: Array.isArray(data.materials) ? data.materials : [],
+        tests: Array.isArray(data.tests) ? data.tests : [],
+        notifications: Array.isArray(data.notifications) ? data.notifications : [],
       });
     } catch (err) {
       console.error("Search error:", err);
     } finally {
       setIsLoading(false);
     }
-  }, [supabase]);
+  }, []);
 
   // Debounce search
   useEffect(() => {

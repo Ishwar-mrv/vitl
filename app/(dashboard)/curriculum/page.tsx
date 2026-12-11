@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getActiveStudentSession } from "@/lib/auth-session";
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
 import { CurriculumClient } from "@/components/student/CurriculumClient";
 import { CurriculumSkeleton } from "@/components/dashboard/DashboardSkeletons";
 import {
@@ -40,7 +40,9 @@ async function CurriculumContent({
   userId: string; 
   requestedCourseId?: string;
 }) {
-  const supabase = createPublicSupabaseClient();
+  const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createAdminSupabaseClient()
+    : createPublicSupabaseClient();
 
   // 1. Fetch Student & Enrollments in parallel
   const [studentRes, enrollmentsRes] = await Promise.all([

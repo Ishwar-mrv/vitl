@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
 import { getActiveStudentSession } from "@/lib/auth-session";
 
 export async function POST(request: Request) {
@@ -22,7 +22,9 @@ export async function POST(request: Request) {
     const studentId = session.id;
     const todayStr = new Date().toISOString().split("T")[0];
 
-    const supabase = createPublicSupabaseClient();
+    const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createAdminSupabaseClient()
+      : createPublicSupabaseClient();
 
     // 1. Fetch current active_seconds for today (with 6s timeout)
     const selectPromise = supabase

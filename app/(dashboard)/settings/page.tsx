@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getActiveStudentSession } from "@/lib/auth-session";
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
 import { getStudentById, stripStudentSecrets } from "@/lib/students-store";
 import SettingsClient from "@/components/settings/SettingsClient";
 import { ProfilePageSkeleton } from "@/components/dashboard/DashboardSkeletons";
@@ -16,7 +16,9 @@ export default async function SettingsPage() {
   if (!session) redirect("/login");
 
   const userId = session.id;
-  const supabase = createPublicSupabaseClient();
+  const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createAdminSupabaseClient()
+    : createPublicSupabaseClient();
 
   // Fetch Student Profile and Enrollments
   const [studentRes, enrollmentRes] = await Promise.all([

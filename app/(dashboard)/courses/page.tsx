@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getActiveStudentSession } from "@/lib/auth-session";
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
 import { CoursesClient } from "@/components/student/CoursesClient";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,9 @@ export default async function CoursesPage() {
   if (!session) redirect("/login");
 
   const studentId = session.id;
-  const supabase = createPublicSupabaseClient();
+  const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createAdminSupabaseClient()
+    : createPublicSupabaseClient();
 
   // 1. Fetch enrollments, student's progress, and available courses catalog in parallel
   const [enrollmentsRes, userProgressRes, allCoursesRes] = await Promise.all([

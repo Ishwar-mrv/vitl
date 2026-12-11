@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getActiveStudentSession } from "@/lib/auth-session";
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
 import AssignmentsClient from "./AssignmentsClient";
 import { BookOpen } from "lucide-react";
 import { ScreenHeader, EmptyState } from "@/components/ui/MobilePrimitives";
@@ -14,7 +14,9 @@ export default async function AssignmentsPage() {
   if (!session) redirect("/login");
 
   const studentId = session.id;
-  const supabase = createPublicSupabaseClient();
+  const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createAdminSupabaseClient()
+    : createPublicSupabaseClient();
 
   // 1. Get Student Batch, Enrolled Course IDs & Submissions in parallel
   const [studentRes, enrollmentRes, submissionsRes] = await Promise.all([

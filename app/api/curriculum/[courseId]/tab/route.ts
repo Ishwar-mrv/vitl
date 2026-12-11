@@ -88,6 +88,16 @@ export async function GET(
       return NextResponse.json({ tab: "tests", tests: data || [] });
     }
 
+    if (tabName === "schedules") {
+      const { data, error } = await supabase
+        .from("schedules")
+        .select("title, batch, type, date, start_time")
+        .eq("course_id", courseId);
+
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ tab: "schedules", schedules: data || [] });
+    }
+
     return NextResponse.json({ error: "Unsupported tab" }, { status: 400 });
   } catch (error: any) {
     return NextResponse.json(

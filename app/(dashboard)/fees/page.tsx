@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getActiveStudentSession } from "@/lib/auth-session";
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
 import { getStudentLayoutContext } from "@/lib/students-store";
 import { StudentFeesClient } from "@/components/student/StudentFeesClient";
 
@@ -13,7 +13,9 @@ export default async function StudentFeesPage() {
     redirect("/dashboard");
   }
 
-  const supabase = createPublicSupabaseClient();
+  const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createAdminSupabaseClient()
+    : createPublicSupabaseClient();
 
   // 1. Fetch Student Fee Record (ordered by latest)
   const { data: fees } = await supabase

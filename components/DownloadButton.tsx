@@ -1,10 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Download, Check, Loader2, CloudDownload } from 'lucide-react';
-import { CacheManager } from '@/lib/cache-manager';
+import { Check, Loader2, CloudDownload } from 'lucide-react';
 import { db } from '@/lib/db';
-import { supabase } from '@/lib/supabase';
 
 interface DownloadButtonProps {
   courseId: string;
@@ -20,19 +18,21 @@ export function DownloadButton({ courseId, courseTitle }: DownloadButtonProps) {
     setProgress(10);
 
     try {
-      // 1. Fetch all modules and lessons
-      const { data: modules, error } = await supabase
-        .from('lms_modules')
-        .select(`id, title, lessons (*)`)
-        .eq('course_id', courseId);
-
-      if (error) throw error;
+      // 1. Fetch all modules and lessons via authenticated enrolled API
+      const res = await fetch(`/api/curriculum/${encodeURIComponent(courseId)}/offline-bundle`, {
+        credentials: 'same-origin',
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const payload = await res.json();
+      const modules = payload?.modules;
       setProgress(40);
 
       // 2. Save to Dexie
-      if (modules) {
-        const lessons = modules.flatMap(m => m.lessons.map((l: any) => ({ ...l, module_id: m.id, last_fetched: Date.now() })));
-        await db.lessons.bulkPut(lessons);
+      if (Array.isArray(modules)) {
+        const lessons = modules.flatMap((m: { id: string; lessons?: Array<Record<string, unknown>> }) =>
+          (m.lessons || []).map((l) => ({ ...l, module_id: m.id, last_fetched: Date.now() }))
+        );
+        await db.lessons.bulkPut(lessons as never[]);
         
         await db.courses.put({
           id: courseId,

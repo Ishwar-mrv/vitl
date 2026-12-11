@@ -11,10 +11,10 @@ export default async function DashboardPage() {
 
   const userId = session.id;
   const fallbackStudent = { id: session.id, student_id: session.student_id, name: session.name };
-  const supabase = createPublicSupabaseClient();
-  const notifDb = process.env.SUPABASE_SERVICE_ROLE_KEY
+  const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
     ? createAdminSupabaseClient()
-    : supabase;
+    : createPublicSupabaseClient();
+  const notifDb = supabase;
   const todayISO = new Date().toISOString().split("T")[0];
 
   // 1. Fetch all user-scoped data + modules + upcoming events in ONE parallel batch

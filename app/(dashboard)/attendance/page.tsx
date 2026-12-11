@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getActiveStudentSession } from "@/lib/auth-session";
-import { createPublicSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createPublicSupabaseClient } from "@/lib/supabase-server";
 import StudentAttendanceClient from "@/app/(dashboard)/attendance/StudentAttendanceClient";
 import { AttendanceSkeleton } from "@/components/dashboard/DashboardSkeletons";
 
@@ -17,7 +17,9 @@ export default async function StudentAttendancePage() {
 }
 
 async function AttendanceContent({ userId }: { userId: string }) {
-  const supabase = createPublicSupabaseClient();
+  const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createAdminSupabaseClient()
+    : createPublicSupabaseClient();
 
   // Fetch Attendance Records, Student and Enrollments in parallel
   const [studentRes, enrollmentRes, attendanceRes, batchesRes] = await Promise.all([

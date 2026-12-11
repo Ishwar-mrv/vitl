@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, BookOpen } from "lucide-react";
 import Link from "next/link";
 import { getActiveStudentSession } from "@/lib/auth-session";
-import { createServerSupabaseClient } from "@/lib/supabase-server";
+import { createAdminSupabaseClient, createServerSupabaseClient } from "@/lib/supabase-server";
 import CurriculumTracker from "./CurriculumTracker";
 
 export default async function CoursePage({ params }: { params: Promise<{ id: string }> }) {
@@ -11,7 +11,9 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
   const session = await getActiveStudentSession();
   if (!session) redirect("/login");
 
-  const supabase = await createServerSupabaseClient();
+  const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createAdminSupabaseClient()
+    : await createServerSupabaseClient();
 
   // Fetch Enrollment & Course
   const [enrollmentRes, progressRes] = await Promise.all([

@@ -1,5 +1,4 @@
 import { db, type Lesson, type UserProgress } from '@/lib/db';
-import { supabase } from '@/lib/supabase';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { CacheManager } from '@/lib/cache-manager';
@@ -32,25 +31,21 @@ export function useCachedCurriculum(courseId: string, userId: string, options: {
     const fetchAll = async () => {
       if (!courseId || !userId) return;
 
-      await Promise.all([
-        CacheManager.fetchWithCache(`modules_${courseId}`, db.lessons, async () => {
-          const { data, error } = await supabase
-            .from('lms_modules')
-            .select(`id, title, order_index, lessons (*)`)
-            .eq('course_id', courseId)
-            .order('order_index');
-
-          if (data) {
-            const lessons = data.flatMap(m => m.lessons.map((l: any) => ({ ...l, module_id: m.id })));
-            return { data: lessons, error };
-          }
-          return { data, error };
-        }),
-        CacheManager.fetchWithCache(`progress_${userId}`, db.progress, async () => {
-          const { data, error } = await supabase.from('user_progress').select('*').eq('user_id', userId);
-          return { data, error };
-        })
-      ]);
+      await CacheManager.fetchWithCache(`modules_${courseId}`, db.lessons, async () => {
+        const res = await fetch(`/api/curriculum/${encodeURIComponent(courseId)}/offline-bundle`, {
+          credentials: 'same-origin',
+        });
+        if (!res.ok) return { data: null, error: new Error(`HTTP ${res.status}`) };
+        const json = await res.json();
+        const data = json?.modules;
+        if (Array.isArray(data)) {
+          const lessons = data.flatMap((m: { id: string; lessons?: Lesson[] }) =>
+            (m.lessons || []).map((l) => ({ ...l, module_id: m.id }))
+          );
+          return { data: lessons, error: null };
+        }
+        return { data: [], error: null };
+      });
 
       setIsInitialLoading(false);
     };
