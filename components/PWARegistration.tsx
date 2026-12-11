@@ -111,6 +111,51 @@ export function PWARegistration() {
                 }).catch(() => {});
               }
             }
+
+            // When inside the authenticated app shell, warm all UI route shells + JS chunks in idle time
+            // (excludes /api/* database content; warmCorePublicRoute ignores redirects if unauthenticated)
+            const appShellRoutes = [
+              "/dashboard",
+              "/courses",
+              "/curriculum",
+              "/attendance",
+              "/calendar",
+              "/tests",
+              "/assignments",
+              "/materials",
+              "/fees",
+              "/certificates",
+              "/notifications",
+              "/profile",
+              "/settings",
+            ];
+
+            if (currentPath !== "/login" && currentPath !== "/offline") {
+              const warmFullAppShell = async () => {
+                for (const route of appShellRoutes) {
+                  if (!navigator.onLine) break;
+                  if (route !== currentPath) {
+                    const htmlExists = await cache.match(route, { ignoreSearch: true });
+                    if (!htmlExists) {
+                      await warmCorePublicRoute(cache, route);
+                    }
+                  }
+                  const rscExists = await rscCoreCache.match(route, { ignoreSearch: true });
+                  if (!rscExists) {
+                    await fetch(`${route}?_rsc=pwa`, {
+                      headers: { RSC: "1" },
+                      credentials: "same-origin",
+                    }).catch(() => {});
+                  }
+                }
+              };
+
+              if ("requestIdleCallback" in window) {
+                (window as any).requestIdleCallback(() => void warmFullAppShell(), { timeout: 2500 });
+              } else {
+                setTimeout(() => void warmFullAppShell(), 600);
+              }
+            }
           }
         } catch (err) {
           console.log("Service Worker registration failed: ", err);

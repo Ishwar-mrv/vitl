@@ -87,7 +87,7 @@ const withPWA = require('next-pwa')({
         if (typeof self !== 'undefined' && url?.origin !== self.location.origin) return false;
         const isRsc = request?.headers?.get?.('RSC') === '1' || url?.searchParams?.has('_rsc');
         if (!isRsc) return false;
-        return /^\/(?:login|offline|dashboard|settings|profile)?$/i.test(url?.pathname || '');
+        return /^\/(?:login|offline|dashboard|courses|curriculum|attendance|calendar|tests|assignments|materials|fees|certificates|notifications|profile|settings)?$/i.test(url?.pathname || '');
       },
       handler: 'StaleWhileRevalidate',
       options: {
