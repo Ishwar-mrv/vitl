@@ -567,9 +567,16 @@ export function renderHighlightedHtml(html: string): string {
   const sanitized = sanitizeRichHtml(html);
   const mediaOptimized = optimizeHtmlMedia(sanitized);
 
+  // Unwrap any pre-existing plain <div style="...overflow-x:auto..."><table>...</table></div>
+  // so tables never sit inside nested horizontal scroll containers, then wrap in .table-responsive-wrapper.
+  const unwrapped = mediaOptimized.replace(
+    /<div\b[^>]*style\s*=\s*(["'])[^"']*overflow-x\s*:\s*auto[^"']*\1[^>]*>\s*(<table\b[\s\S]*?<\/table>)\s*<\/div>/gi,
+    '$2'
+  );
+
   // Wrap tables directly in a horizontal scroll container so mobile swipe works on first render
   // and survives React re-renders without relying on post-mount DOM mutation.
-  const tablesWrapped = mediaOptimized.replace(
+  const tablesWrapped = unwrapped.replace(
     /<table\b([^>]*)>([\s\S]*?)<\/table>/gi,
     (_fullMatch, tableAttrs: string, tableInner: string) => {
       const cleanedAttrs = tableAttrs.replace(

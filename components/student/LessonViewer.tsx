@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, memo } from "react";
 import { X, Video, ExternalLink, FileText, BookOpen, Clock, Tv, CheckCircle2, HelpCircle, XCircle, Award, RotateCcw, Upload, Loader2, FileUp, Check, ChevronLeft, ChevronRight, ShieldAlert, ZoomIn, ZoomOut, WifiOff, ListOrdered } from "lucide-react";
 import Link from "next/link";
 import { safeCopyToClipboard, safeClearClipboard } from "@/lib/utils";
@@ -80,6 +80,15 @@ interface LessonViewerProps {
   contentError?: string | null;
   onRetryLoad?: () => void;
 }
+
+const MemoizedRichContent = memo(function MemoizedRichContent({ html }: { html: string }) {
+  return (
+    <div
+      dangerouslySetInnerHTML={{ __html: html }}
+      className="rich-content w-full min-w-0 overflow-x-clip"
+    />
+  );
+});
 
 export default function LessonViewer({ 
   lesson, 
@@ -791,7 +800,7 @@ export default function LessonViewer({
         <div 
           ref={scrollRef}
           onScroll={handleScroll}
-          className={`flex-1 overflow-y-auto overflow-x-clip w-full max-w-full min-w-0 bg-white scrollbar-hide relative min-h-0 ${isFullScreen ? 'p-3 sm:p-5' : 'p-3 sm:p-5'}`}
+          className={`flex-1 overflow-y-auto overflow-x-clip overscroll-x-contain w-full max-w-full min-w-0 bg-white scrollbar-hide relative min-h-0 ${isFullScreen ? 'p-3 sm:p-5' : 'p-3 sm:p-5'}`}
         >
           <div className={`${headings.length > 0 && lessonType !== 'video' && lessonType !== 'mcq' && lessonType !== 'quiz' ? 'max-w-6xl' : 'max-w-4xl'} mx-auto w-full min-w-0`}>
              {isLoadingContent && !lesson?.notes_content && !lesson?.content_url ? (
@@ -1326,10 +1335,7 @@ export default function LessonViewer({
                       style={{ '--notes-font-size': `${zoomLevel}px` } as React.CSSProperties}
                     >
                        {highlightedContent ? (
-                         <div 
-                           dangerouslySetInnerHTML={{ __html: highlightedContent }} 
-                           className="rich-content w-full min-w-0 overflow-x-clip"
-                         />
+                         <MemoizedRichContent html={highlightedContent} />
                        ) : (lesson.lesson_type || lesson.type)?.toLowerCase().includes('offline') ? (
                          <div>
                             <p className="text-indigo-600 font-bold mb-4">Offline Class Details:</p>
