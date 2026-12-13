@@ -40,8 +40,8 @@ export function formatTitleCase(text?: string | null): string {
   const words = text.trim().split(/\s+/);
   return words
     .map((word, index) => {
-      // Preserve parenthesized acronyms like (DCA), (ADCA), MS, HTML, CSS, AI, IT
-      if (/^\(?[A-Z0-9]{2,6}\)?$/.test(word)) return word;
+      // Preserve parenthesized/punctuated acronyms like (DCA), CGST,, SGST,, IGST), HTML, CSS
+      if (/^\(?[A-Z0-9]{2,6}[),.:;]?$/.test(word)) return word;
       const lower = word.toLowerCase();
       if (index > 0 && index < words.length - 1 && SMALL_WORDS.has(lower)) {
         return lower;
@@ -49,6 +49,25 @@ export function formatTitleCase(text?: string | null): string {
       return lower.charAt(0).toUpperCase() + lower.slice(1);
     })
     .join(" ");
+}
+
+/**
+ * Extracts only the lesson name from hierarchical schedule titles like
+ * "Module > Chapter: Lesson Name" -> "Lesson Name".
+ */
+export function extractLessonName(title?: string | null): string {
+  if (!title) return "";
+  let s = title.trim();
+  const gtIdx = s.lastIndexOf(">");
+  if (gtIdx !== -1) {
+    s = s.slice(gtIdx + 1).trim();
+    const colonIdx = s.indexOf(":");
+    if (colonIdx !== -1) {
+      const afterColon = s.slice(colonIdx + 1).trim();
+      if (afterColon) s = afterColon;
+    }
+  }
+  return s;
 }
 
 /**

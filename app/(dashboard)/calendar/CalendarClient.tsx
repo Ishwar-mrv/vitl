@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ScreenHeader } from "@/components/ui/MobilePrimitives";
-import { formatTitleCase, formatTime12h, formatRelativeDate, pluralize } from "@/lib/ui-helpers";
+import { formatTitleCase, extractLessonName, formatTime12h, formatRelativeDate, pluralize } from "@/lib/ui-helpers";
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -166,7 +166,7 @@ export default function CalendarClient({
 
     return initialEvents.map((e, idx) => ({
       id: e.id || `dbev-${idx}`,
-      title: e.title || "Scheduled Session",
+      title: extractLessonName(e.title) || "Scheduled Session",
       type: (e.type || "class").toLowerCase().trim(),
       event_date: e.event_date || e.date || todayStr,
       start_time: e.start_time ? formatDisplayTime(e.start_time) : "10:00 AM",
@@ -1009,7 +1009,7 @@ export default function CalendarClient({
                       {/* Title & Module */}
                       <div className="min-w-0 flex-1 px-0.5 sm:px-1">
                         <span className="text-xs font-semibold text-slate-800 truncate block">
-                          {item.title}
+                          {formatTitleCase(item.title)}
                         </span>
                         <span className="sm:hidden text-[10px] text-slate-400 truncate block mt-0.5">
                           {item.module}

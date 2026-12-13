@@ -6,6 +6,7 @@ import { getOfflineData, saveOfflineData, OFFLINE_KEYS } from "@/lib/offline-sto
 import {
   pluralize,
   formatTitleCase,
+  extractLessonName,
   formatTime12h,
   formatRelativeDate,
   getAttendanceStatus,
@@ -731,7 +732,7 @@ export default function DashboardClient({
                         </div>
                         <div className="min-w-0 flex-1">
                           <h4 className="text-sm font-bold line-clamp-2 leading-snug" style={{ color: "var(--text)" }}>
-                            {formatTitleCase(item.title)}
+                            {formatTitleCase(extractLessonName(item.title))}
                           </h4>
                           <p className="text-xs flex items-center gap-1 mt-0.5" style={{ color: "var(--text-muted)" }}>
                             <Clock size={12} style={{ color: "var(--primary)" }} className="shrink-0" />
